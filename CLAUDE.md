@@ -17,6 +17,7 @@ Roadmap and architecture: `docs/specs/2026-11-11-roadmap-design.md`. Implementat
 - `npm run typecheck`: all type checks
 - `npm run dev -w @hh/web`: API on http://localhost:3100
 - `cd apps/mobile && npx expo run:ios`: build and run the iOS dev client
+  - From a script or agent shell, set `LANG=en_US.UTF-8` first. Without a UTF-8 locale, CocoaPods crashes with "Unicode Normalization not appropriate for ASCII-8BIT".
 - `cd apps/mobile && npx expo install <package>`: add an Expo or native package at the SDK-compatible version
 
 ## Rules
