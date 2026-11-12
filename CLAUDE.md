@@ -15,7 +15,7 @@ Roadmap and architecture: `docs/specs/2026-11-11-roadmap-design.md`. Implementat
 
 - `npm test`: all unit tests
 - `npm run typecheck`: all type checks
-- `npm run dev -w @hh/web`: API on http://localhost:3000
+- `npm run dev -w @hh/web`: API on http://localhost:3100
 - `cd apps/mobile && npx expo run:ios`: build and run the iOS dev client
 - `cd apps/mobile && npx expo install <package>`: add an Expo or native package at the SDK-compatible version
 
