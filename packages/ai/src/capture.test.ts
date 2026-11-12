@@ -1,0 +1,52 @@
+import { describe, expect, it, vi } from "vitest";
+import type { CaptureDraft } from "@hh/shared";
+import { CAPTURE_MODEL, CaptureFailedError, parseCapture, type CaptureClient } from "./capture";
+
+const mealDraft: CaptureDraft = {
+  kind: "meal",
+  meal: { meal_type: "breakfast", items: [{ name: "Banana", quantity: 1, unit: "medium", grams: 118, kcal: 105, protein_g: 1, carbs_g: 27, fat_g: 0, confidence: "high" }] },
+  workout: null,
+  question: null,
+};
+const usage = { input_tokens: 1200, output_tokens: 300 };
+
+function fakeClient(response: Record<string, unknown>) {
+  const parse = vi.fn().mockResolvedValue(response);
+  return { client: { beta: { messages: { parse } } } as unknown as CaptureClient, parse };
+}
+
+describe("parseCapture", () => {
+  it("returns the draft, model, and usage on success", async () => {
+    const { client } = fakeClient({ stop_reason: "end_turn", parsed_output: mealDraft, model: CAPTURE_MODEL, usage });
+    await expect(parseCapture(client, { text: "a banana" })).resolves.toEqual({ draft: mealDraft, model: CAPTURE_MODEL, usage });
+  });
+
+  it("sends the image before the text and asks for high effort", async () => {
+    const { client, parse } = fakeClient({ stop_reason: "end_turn", parsed_output: mealDraft, model: CAPTURE_MODEL, usage });
+    await parseCapture(client, { text: "breakfast", image: { media_type: "image/jpeg", data: "QUJD" } });
+    const request = parse.mock.calls[0][0];
+    expect(request.model).toBe("claude-opus-5-5");
+    expect(request.output_config.effort).toBe("high");
+    expect(request.messages[0].content).toEqual([
+      { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "QUJD" } },
+      { type: "text", text: "breakfast" },
+    ]);
+  });
+
+  it("uses a default instruction when only an image is sent", async () => {
+    const { client, parse } = fakeClient({ stop_reason: "end_turn", parsed_output: mealDraft, model: CAPTURE_MODEL, usage });
+    await parseCapture(client, { image: { media_type: "image/png", data: "QUJD" } });
+    expect(parse.mock.calls[0][0].messages[0].content[1]).toEqual({ type: "text", text: "Log what is in this photo." });
+  });
+
+  it.each([
+    ["refusal", { stop_reason: "refusal", parsed_output: null }],
+    ["truncated", { stop_reason: "max_tokens", parsed_output: null }],
+    ["unparseable", { stop_reason: "end_turn", parsed_output: null }],
+    ["incoherent", { stop_reason: "end_turn", parsed_output: { ...mealDraft, meal: null } }],
+  ])("throws CaptureFailedError(%s)", async (reason, partial) => {
+    const { client } = fakeClient({ model: CAPTURE_MODEL, usage, ...partial });
+    await expect(parseCapture(client, { text: "x" })).rejects.toMatchObject({ name: "CaptureFailedError", reason });
+    await expect(parseCapture(client, { text: "x" })).rejects.toBeInstanceOf(CaptureFailedError);
+  });
+});
