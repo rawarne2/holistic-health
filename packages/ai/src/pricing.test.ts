@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { estimateCostUsd } from "./pricing";
+
+describe("estimateCostUsd", () => {
+  it("prices input and output tokens for claude-opus-5-5", () => {
+    expect(estimateCostUsd("claude-opus-5-5", { input_tokens: 1_000_000, output_tokens: 1_000_000 })).toBeCloseTo(24, 6);
+  });
+  it("prices a typical photo capture", () => {
+    expect(estimateCostUsd("claude-opus-5-5", { input_tokens: 3500, output_tokens: 700 })).toBeCloseTo(0.028, 6);
+  });
+  it("prices cache reads and cache writes", () => {
+    expect(
+      estimateCostUsd("claude-opus-5-5", { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1_000_000, cache_creation_input_tokens: 1_000_000 }),
+    ).toBeCloseTo(5.2, 6);
+  });
+  it("returns null for a model with no listed price", () => {
+    expect(estimateCostUsd("some-other-model", { input_tokens: 10, output_tokens: 10 })).toBeNull();
+  });
+});
