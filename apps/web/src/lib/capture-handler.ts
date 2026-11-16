@@ -1,5 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { CaptureFailedError, estimateCostUsd, type CaptureResult } from "@hh/ai";
+import { AiProviderError, CaptureFailedError, estimateCostUsd, type CaptureResult } from "@hh/ai";
 import { CaptureRequestSchema, type CaptureRequest } from "@hh/shared";
 import type { AuthedUser } from "@/lib/auth";
 
@@ -40,12 +39,11 @@ export async function handleCapture(request: Request, deps: CaptureDeps): Promis
     if (error instanceof CaptureFailedError) {
       return Response.json({ error: "capture_failed", reason: error.reason }, { status: 422 });
     }
-    if (error instanceof Anthropic.RateLimitError) {
-      return Response.json({ error: "busy" }, { status: 429 });
-    }
-    if (error instanceof Anthropic.APIError) {
-      console.error("Claude API error", error.status, error.message);
-      return Response.json({ error: "ai_unavailable" }, { status: 502 });
+    if (error instanceof AiProviderError) {
+      console.error("AI provider error", error.kind, error.status ?? "", error.cause ?? error.message);
+      return error.kind === "busy"
+        ? Response.json({ error: "busy" }, { status: 429 })
+        : Response.json({ error: "ai_unavailable" }, { status: 502 });
     }
     throw error;
   }

@@ -8,7 +8,7 @@ Roadmap and architecture: `docs/specs/2026-11-11-roadmap-design.md`. Implementat
 - `apps/mobile`: Expo SDK 58 app (Expo Router, TypeScript). Read `apps/mobile/AGENTS.md` before touching Expo APIs.
 - `apps/web`: Next.js 16 on Vercel. API routes under `src/app/api`, plus public pages.
 - `packages/shared`: Zod schemas and types used by both apps.
-- `packages/ai`: all Claude calls, prompts, and cost math. No host-specific code.
+- `packages/ai`: all AI model calls, prompts, and cost math. One file per provider in `src/providers` (Gemini is the default, Claude is kept). No host-specific code.
 - `supabase/`: SQL migrations and security tests.
 
 ## Commands (from the repo root)
@@ -29,8 +29,9 @@ Roadmap and architecture: `docs/specs/2026-11-11-roadmap-design.md`. Implementat
 ## Rules
 
 - Every table has row-level security. Every schema change is a migration in `supabase/migrations` with a matching check in `supabase/tests`.
-- The mobile app never calls Claude directly. It calls `apps/web`, which verifies the user's Supabase token.
-- Claude is called only through `@anthropic-ai/sdk` in `packages/ai`. Every call records tokens and cost in `ai_usage`.
+- The mobile app never calls an AI model directly. It calls `apps/web`, which verifies the user's Supabase token.
+- AI models are called only from `packages/ai`, through the provider's official SDK. `AI_PROVIDER` in `apps/web/.env.local` picks `gemini` (default) or `claude`. Every call records tokens and list-price cost in `ai_usage`.
+- Sign-in is email + password for now. Emailed codes need a custom Supabase email template (a paid feature); codes and Sign in with Apple are launch work.
 - Secrets live in `.env.local` files and Vercel settings, never in git. Values named `EXPO_PUBLIC_*` ship inside the app, so only public values go there.
 - Workspace packages export TypeScript source. Use extensionless relative imports inside them.
 - Write the failing test first for logic in `packages/*` and `apps/web/src/lib`.

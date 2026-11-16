@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CaptureDraft } from "@hh/shared";
-import { CAPTURE_MODEL, CaptureFailedError, parseCapture, type CaptureClient } from "./capture";
+import Anthropic from "@anthropic-ai/sdk";
+import { CaptureFailedError } from "../capture";
+import { CLAUDE_CAPTURE_MODEL as CAPTURE_MODEL, parseCaptureWithClaude as parseCapture, type ClaudeCaptureClient as CaptureClient } from "./claude";
 
 const mealDraft: CaptureDraft = {
   kind: "meal",
@@ -15,7 +17,7 @@ function fakeClient(response: Record<string, unknown>) {
   return { client: { beta: { messages: { parse } } } as unknown as CaptureClient, parse };
 }
 
-describe("parseCapture", () => {
+describe("parseCaptureWithClaude", () => {
   it("returns the draft, model, and usage on success", async () => {
     const { client } = fakeClient({ stop_reason: "end_turn", parsed_output: mealDraft, model: CAPTURE_MODEL, usage });
     await expect(parseCapture(client, { text: "a banana" })).resolves.toEqual({ draft: mealDraft, model: CAPTURE_MODEL, usage });
@@ -48,5 +50,14 @@ describe("parseCapture", () => {
     const { client } = fakeClient({ model: CAPTURE_MODEL, usage, ...partial });
     await expect(parseCapture(client, { text: "x" })).rejects.toMatchObject({ name: "CaptureFailedError", reason });
     await expect(parseCapture(client, { text: "x" })).rejects.toBeInstanceOf(CaptureFailedError);
+  });
+
+  it.each([
+    [Anthropic.RateLimitError, "busy"],
+    [Anthropic.InternalServerError, "unavailable"],
+  ])("turns %o into AiProviderError(%s)", async (ErrorClass, kind) => {
+    const parse = vi.fn().mockRejectedValue(Object.create(ErrorClass.prototype));
+    const client = { beta: { messages: { parse } } } as unknown as CaptureClient;
+    await expect(parseCapture(client, { text: "x" })).rejects.toMatchObject({ name: "AiProviderError", kind });
   });
 });

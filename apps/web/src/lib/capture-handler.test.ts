@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CaptureFailedError, type CaptureResult } from "@hh/ai";
+import { AiProviderError, CaptureFailedError, type CaptureResult } from "@hh/ai";
 import type { AuthedUser } from "@/lib/auth";
 import { handleCapture, type CaptureDeps } from "./capture-handler";
 
@@ -11,7 +11,7 @@ const result: CaptureResult = {
     workout: null,
     question: null,
   },
-  model: "claude-opus-5-5",
+  model: "gemini-3.8-flash",
   usage: { input_tokens: 1000, output_tokens: 500 },
 };
 
@@ -60,11 +60,11 @@ describe("handleCapture", () => {
     expect(d.parse).toHaveBeenCalledWith({ text: "an apple" });
     expect(d.recordUsage).toHaveBeenCalledWith(user, {
       route: "capture",
-      model: "claude-opus-5-5",
+      model: "gemini-3.8-flash",
       input_tokens: 1000,
       output_tokens: 500,
       cache_read_tokens: 0,
-      cost_usd: 0.014,
+      cost_usd: 0.002625,
     });
   });
 
@@ -74,6 +74,18 @@ describe("handleCapture", () => {
     expect(response.status).toBe(422);
     expect(await response.json()).toEqual({ error: "capture_failed", reason: "incoherent" });
     expect(d.recordUsage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["busy", 429, "busy"],
+    ["unavailable", 502, "ai_unavailable"],
+  ] as const)("maps an AI provider that is %s to HTTP %i", async (kind, status, error) => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const d = deps({ parse: vi.fn().mockRejectedValue(new AiProviderError(kind)) });
+    const response = await handleCapture(post({ text: "an apple" }), d);
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ error });
+    spy.mockRestore();
   });
 
   it("still returns the draft when recording usage fails", async () => {
