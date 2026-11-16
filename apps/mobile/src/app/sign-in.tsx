@@ -44,6 +44,7 @@ export default function SignInScreen() {
   }
 
   const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }];
+  const submitDisabled = busy || (codeSent ? code.trim() === '' : email.trim() === '');
 
   return (
     <ThemedView style={styles.container}>
@@ -83,7 +84,8 @@ export default function SignInScreen() {
 
           <Pressable
             accessibilityRole="button"
-            disabled={busy || (codeSent ? code.trim() === '' : email.trim() === '')}
+            disabled={submitDisabled}
+            style={submitDisabled ? styles.disabled : null}
             onPress={codeSent ? verifyCode : sendCode}>
             <ThemedView type="backgroundSelected" style={styles.button}>
               <ThemedText type="smallBold">
@@ -109,5 +111,6 @@ const styles = StyleSheet.create({
   content: { flex: 1, justifyContent: 'center', padding: Spacing.four, gap: Spacing.three },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
   button: { padding: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
+  disabled: { opacity: 0.5 },
   error: { color: '#D92D20' },
 });

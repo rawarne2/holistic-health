@@ -19,6 +19,12 @@ Roadmap and architecture: `docs/specs/2026-11-11-roadmap-design.md`. Implementat
 - `cd apps/mobile && npx expo run:ios`: build and run the iOS dev client
   - From a script or agent shell, set `LANG=en_US.UTF-8` first. Without a UTF-8 locale, CocoaPods crashes with "Unicode Normalization not appropriate for ASCII-8BIT".
 - `cd apps/mobile && npx expo install <package>`: add an Expo or native package at the SDK-compatible version
+- `cd apps/mobile && npx expo start --dev-client`: start the JavaScript bundler for an already-built dev client
+
+## Toolchain
+
+- Expo SDK 58 needs Xcode 26.4 or newer, which needs macOS Tahoe 26.2 or newer. On Xcode 26.3 the build fails inside `expo-modules-jsi` with a Swift concurrency error. Last verified with Xcode 27.2 on macOS 27.3.
+- The mobile app is native-only (`platforms` in `apps/mobile/app.json` lists iOS and Android). Do not open the bundler's address (localhost:8081) in a web browser: Expo then tries to render the app as a website and the bundler crashes with "window is not defined".
 
 ## Rules
 
