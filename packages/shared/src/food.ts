@@ -23,6 +23,7 @@ export const FoodSchema = z.object({
   fat_g_per_100: z.number(),
   serving_label: z.string().nullable(),
   serving_amount: z.number().nullable(),
+  label_photo_path: z.string().nullable(),
   is_mine: z.boolean(),
   times_logged: z.number(),
   last_logged_at: z.string().nullable(),

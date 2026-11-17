@@ -23,6 +23,7 @@ const egg: Food = {
   fat_g_per_100: 9.51,
   serving_label: null,
   serving_amount: null,
+  label_photo_path: null,
   is_mine: false,
   times_logged: 0,
   last_logged_at: null,

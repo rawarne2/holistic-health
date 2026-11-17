@@ -85,6 +85,7 @@ export default function LogScreen() {
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           ListFooterComponent={
             <View style={styles.footer}>
+              <Button label="Scan a nutrition label" kind="secondary" onPress={() => router.push('/label-scan')} />
               <Button label="Create a food" kind="secondary" onPress={() => router.push('/food-new')} />
               <Button label="Describe or photograph instead" kind="secondary" onPress={() => router.push('/capture')} />
             </View>

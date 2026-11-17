@@ -42,6 +42,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="capture" options={{ presentation: 'modal' }} />
         <Stack.Screen name="food-new" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="label-scan" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={session === null}>
         <Stack.Screen name="sign-in" />

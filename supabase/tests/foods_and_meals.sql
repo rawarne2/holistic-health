@@ -58,6 +58,14 @@ begin
   select s.name into first_name from public.search_foods('zzqxalmond') s limit 1;
   if first_name is distinct from 'Zzqx granola' then raise exception 'FAIL: label food not found by detail: %', first_name; end if;
 
+  -- search returns the label photo path for a label food
+  update public.foods set label_photo_path = '00000000-0000-0000-0000-00000000000a/20000000-0000-0000-0000-00000000000a.jpg'
+   where id = '20000000-0000-0000-0000-00000000000a';
+  select s.label_photo_path into first_name from public.search_foods('zzqxalmond') s limit 1;
+  if first_name is distinct from '00000000-0000-0000-0000-00000000000a/20000000-0000-0000-0000-00000000000a.jpg' then
+    raise exception 'FAIL: search did not return the label photo path: %', first_name;
+  end if;
+
   -- search never returns another user's food
   select count(*) into n from public.search_foods('zzqxegg');
   if n <> 0 then raise exception 'FAIL: search leaked another user''s food'; end if;

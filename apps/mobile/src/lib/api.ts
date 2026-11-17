@@ -1,4 +1,12 @@
-import { CaptureDraftSchema, type CaptureDraft, type CaptureRequest } from '@hh/shared';
+import {
+  CaptureDraftSchema,
+  LabelDraftSchema,
+  type CaptureDraft,
+  type CaptureRequest,
+  type LabelDraft,
+  type LabelRequest,
+} from '@hh/shared';
+import type { z } from 'zod';
 
 import { supabase } from '@/lib/supabase';
 
@@ -10,33 +18,44 @@ const REQUEST_TIMEOUT_MS = 55_000;
 const FAILURE_MESSAGES: Record<string, string> = {
   unauthorized: 'Please sign in again.',
   capture_failed: 'Could not read that. Try another photo or describe it in words.',
+  label_failed: 'Could not read that label. Try a sharper photo with the panel filling the frame.',
   busy: 'The service is busy. Try again in a moment.',
   ai_unavailable: 'The AI service is unavailable. Try again in a moment.',
 };
 
-/** Sends a photo and/or text to the capture API and returns the draft log entry. */
-export async function postCapture(body: CaptureRequest): Promise<CaptureDraft> {
+/** A failed AI request, with the API's reason when it gave one (for example "not_a_label"). */
+export class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    readonly reason: string | null,
+  ) {
+    super(message);
+    this.name = 'ApiRequestError';
+  }
+}
+
+/** Posts to one of our AI routes as the signed-in user and returns its validated draft. */
+async function postAi<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  if (!token) {
-    throw new Error(FAILURE_MESSAGES.unauthorized);
-  }
+  if (!token) throw new ApiRequestError(FAILURE_MESSAGES.unauthorized, null);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let response: Response;
   try {
-    response = await fetch(`${API_URL}/api/capture`, {
+    response = await fetch(`${API_URL}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
       signal: controller.signal,
     });
   } catch {
-    throw new Error(
+    throw new ApiRequestError(
       controller.signal.aborted
         ? 'That took too long. Try again in a moment.'
         : 'Could not reach the server. Check your connection and try again.',
+      null,
     );
   } finally {
     clearTimeout(timer);
@@ -44,7 +63,20 @@ export async function postCapture(body: CaptureRequest): Promise<CaptureDraft> {
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(FAILURE_MESSAGES[payload?.error] ?? `Something went wrong (${response.status}).`);
+    throw new ApiRequestError(
+      FAILURE_MESSAGES[payload?.error] ?? `Something went wrong (${response.status}).`,
+      typeof payload?.reason === 'string' ? payload.reason : null,
+    );
   }
-  return CaptureDraftSchema.parse(payload.draft);
+  return schema.parse(payload.draft);
+}
+
+/** Sends a photo and/or text to the capture API and returns the draft log entry. */
+export function postCapture(body: CaptureRequest): Promise<CaptureDraft> {
+  return postAi('/api/capture', body, CaptureDraftSchema);
+}
+
+/** Sends a nutrition label photo (and optionally the package front) and returns what was read. */
+export function postLabel(body: LabelRequest): Promise<LabelDraft> {
+  return postAi('/api/label', body, LabelDraftSchema);
 }
