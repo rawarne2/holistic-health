@@ -107,9 +107,24 @@ type Props = {
   onSave: (values: FoodFormValues) => void;
   /** Extra buttons under Save, such as "Scan a label instead". */
   footer?: ReactNode;
+  /**
+   * Show example values ("Greek yogurt", "170") in empty fields. Turn off when reviewing a scanned
+   * label, where an example could be mistaken for something that was read.
+   */
+  showExamples?: boolean;
 };
 
-export function FoodForm({ initial, needsCheck = [], photoUri, saveLabel, saving, error, onSave, footer }: Props) {
+export function FoodForm({
+  initial,
+  needsCheck = [],
+  photoUri,
+  saveLabel,
+  saving,
+  error,
+  onSave,
+  footer,
+  showExamples = true,
+}: Props) {
   const [form, setForm] = useState<FoodFormText>({ ...EMPTY, ...initial });
   const set = (key: keyof FoodFormText) => (value: string) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -150,7 +165,7 @@ export function FoodForm({ initial, needsCheck = [], photoUri, saveLabel, saving
       label={label}
       value={form[key]}
       onChangeText={set(key)}
-      placeholder={placeholder}
+      placeholder={showExamples ? placeholder : ''}
       numeric={numeric}
       flagged={needsCheck.includes(key) && form[key].trim() === ''}
     />
@@ -244,7 +259,7 @@ function Field({ label, value, onChangeText, placeholder, numeric, flagged }: Fi
 
 const styles = StyleSheet.create({
   form: { gap: Spacing.three },
-  photo: { width: '100%', height: 260, borderRadius: Spacing.three },
+  photo: { width: '100%', height: 220, borderRadius: Spacing.three },
   row: { flexDirection: 'row', gap: Spacing.three },
   grow: { flex: 1 },
   amount: { width: 140 },

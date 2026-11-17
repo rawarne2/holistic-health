@@ -6,9 +6,14 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 
-/** One food in a search or My foods list: what it is, and calories for a typical amount. */
-type Props = { food: Food; onPress: () => void; /** A label photo to show beside the food, if it has one. */ thumbnailUri?: string };
+type Props = {
+  food: Food;
+  onPress: () => void;
+  /** A label photo to show beside the food, if it has one. */
+  thumbnailUri?: string;
+};
 
+/** One food in a search or My foods list: what it is, and calories for a typical amount. */
 export function FoodRow({ food, onPress, thumbnailUri }: Props) {
   const amount = food.serving_amount ?? 100;
   const amountLabel = food.serving_label ?? `100 ${food.basis_unit}`;

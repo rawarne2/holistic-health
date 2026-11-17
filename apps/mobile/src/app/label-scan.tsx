@@ -140,6 +140,7 @@ export default function LabelScanScreen() {
                   initial={review === 'manual' ? undefined : formTextFromLabel(review)}
                   needsCheck={review === 'manual' ? [] : fieldsToCheck(review)}
                   photoUri={label?.uri ?? null}
+                  showExamples={review === 'manual'}
                   saveLabel="Save to My foods"
                   saving={save.isPending}
                   error={save.isError ? save.error.message : null}
@@ -176,7 +177,7 @@ function PhotoSlot({ title, photo, onCamera, onLibrary, onRemove }: PhotoSlotPro
           <Button label={photo ? 'Retake' : 'Take photo'} onPress={onCamera} />
         </View>
         <View style={styles.grow}>
-          <Button label="Choose photo" kind="secondary" onPress={onLibrary} />
+          <Button label="Choose photo" onPress={onLibrary} />
         </View>
       </View>
       {onRemove ? (
