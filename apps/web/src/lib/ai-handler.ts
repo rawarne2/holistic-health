@@ -1,0 +1,81 @@
+import { AiProviderError, estimateCostUsd, type TokenUsage } from "@hh/ai";
+import type { z } from "zod";
+import type { AuthedUser } from "@/lib/auth";
+
+export type UsageRow = {
+  route: string;
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cost_usd: number | null;
+};
+
+export type AiRouteDeps = {
+  authenticate: (request: Request) => Promise<AuthedUser | null>;
+  recordUsage: (user: AuthedUser, row: UsageRow) => Promise<void>;
+};
+
+type AiRouteSpec<Input, Draft> = {
+  /** Name recorded in ai_usage.route. */
+  route: string;
+  schema: z.ZodType<Input>;
+  run: (input: Input) => Promise<{ draft: Draft; model: string; usage: TokenUsage }>;
+  /** Turns a "the model answered, but unusably" error into the response body; null for any other error. */
+  describeFailure: (error: unknown) => { error: string; reason: string } | null;
+};
+
+/**
+ * The steps every AI route shares: check the caller is signed in, validate the body, call the
+ * model, map failures to HTTP statuses, and record tokens and cost without ever losing the draft.
+ */
+export async function handleAiRoute<Input, Draft>(
+  request: Request,
+  deps: AiRouteDeps,
+  spec: AiRouteSpec<Input, Draft>,
+): Promise<Response> {
+  const user = await deps.authenticate(request);
+  if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "invalid_json" }, { status: 400 });
+  }
+  const parsed = spec.schema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json({ error: "invalid_request", detail: parsed.error.issues[0]?.message }, { status: 400 });
+  }
+
+  let result: Awaited<ReturnType<typeof spec.run>>;
+  try {
+    result = await spec.run(parsed.data);
+  } catch (error) {
+    const failure = spec.describeFailure(error);
+    if (failure) return Response.json(failure, { status: 422 });
+    if (error instanceof AiProviderError) {
+      console.error("AI provider error", spec.route, error.kind, error.status ?? "", error.cause ?? error.message);
+      return error.kind === "busy"
+        ? Response.json({ error: "busy" }, { status: 429 })
+        : Response.json({ error: "ai_unavailable" }, { status: 502 });
+    }
+    throw error;
+  }
+
+  // The user already has their draft; a failed usage write must not take it away.
+  try {
+    await deps.recordUsage(user, {
+      route: spec.route,
+      model: result.model,
+      input_tokens: result.usage.input_tokens,
+      output_tokens: result.usage.output_tokens,
+      cache_read_tokens: result.usage.cache_read_input_tokens ?? 0,
+      cost_usd: estimateCostUsd(result.model, result.usage),
+    });
+  } catch (error) {
+    console.error("Could not record AI usage", error);
+  }
+
+  return Response.json({ draft: result.draft });
+}

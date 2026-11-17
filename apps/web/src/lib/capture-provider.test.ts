@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCaptureProvider } from "./capture-provider";
+import { createCaptureProvider, createLabelProvider } from "./capture-provider";
 
 describe("createCaptureProvider", () => {
   it("reports the AI as unavailable when the Gemini key is missing", async () => {
@@ -9,5 +9,13 @@ describe("createCaptureProvider", () => {
 
   it("builds a provider without calling the network when a key is set", () => {
     expect(typeof createCaptureProvider({ GEMINI_API_KEY: "test-key", GEMINI_MODEL: "" })).toBe("function");
+  });
+
+  it("reports label reading as unavailable when the Gemini key is missing, even with AI_PROVIDER=claude", async () => {
+    const provider = createLabelProvider({ AI_PROVIDER: "claude" });
+    await expect(provider({ label: { media_type: "image/jpeg", data: "QUJD" } })).rejects.toMatchObject({
+      name: "AiProviderError",
+      kind: "unavailable",
+    });
   });
 });

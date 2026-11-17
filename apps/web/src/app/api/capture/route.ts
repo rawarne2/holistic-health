@@ -2,6 +2,7 @@ import type { CaptureProvider } from "@hh/ai";
 import { authenticate } from "@/lib/auth";
 import { handleCapture } from "@/lib/capture-handler";
 import { createCaptureProvider } from "@/lib/capture-provider";
+import { recordUsage } from "@/lib/usage";
 
 // High-effort reading of a photo can take a while; allow up to a minute.
 export const maxDuration = 60;
@@ -17,12 +18,5 @@ function captureProvider(): CaptureProvider {
 }
 
 export async function POST(request: Request) {
-  return handleCapture(request, {
-    authenticate,
-    parse: (input) => captureProvider()(input),
-    recordUsage: async (user, row) => {
-      const { error } = await user.supabase.from("ai_usage").insert(row);
-      if (error) throw new Error(error.message);
-    },
-  });
+  return handleCapture(request, { authenticate, recordUsage, parse: (input) => captureProvider()(input) });
 }
