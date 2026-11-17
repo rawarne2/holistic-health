@@ -142,6 +142,8 @@ function Field({ label, value, onChangeText, placeholder, numeric = false }: Fie
         style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
         value={value}
         onChangeText={onChangeText}
+        // Re-read the field when it loses focus, so a missed change event can never save stale text.
+        onEndEditing={(event) => onChangeText(event.nativeEvent.text)}
         placeholder={placeholder}
         placeholderTextColor={theme.textSecondary}
         keyboardType={numeric ? 'decimal-pad' : 'default'}
