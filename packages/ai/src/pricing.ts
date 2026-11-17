@@ -15,6 +15,7 @@ const PRICES: Record<string, ModelPrice> = {
   "gemini-3.8-flash": { input: 0.75, output: 3.75, cacheRead: 0.075 },
   "gemini-3.6-flash": { input: 0.75, output: 3.75, cacheRead: 0.075 },
   "gemini-4-hydrogen": { input: 1.5, output: 7.5, cacheRead: 0.075 },
+  "gemini-3.5-flash-lite": { input: 0.3, output: 2.5, cacheRead: 0.03 },
 };
 
 // Anthropic only: writing to the 5-minute prompt cache costs 1.25x the normal input price.
