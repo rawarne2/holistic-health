@@ -8,7 +8,7 @@ import { estimateCostUsd, readLabelWithGemini, GEMINI_LABEL_MODEL } from "../src
 const args = process.argv.slice(2);
 const modelFlag = args.indexOf("--model");
 const model = modelFlag === -1 ? GEMINI_LABEL_MODEL : args[modelFlag + 1];
-const files = args.filter((arg, index) => arg !== "--model" && index !== modelFlag + 1);
+const files = modelFlag === -1 ? args : args.filter((_, index) => index !== modelFlag && index !== modelFlag + 1);
 if (files.length === 0) {
   console.error("Usage: measure-label.ts <label photo> [front photo] [--model <model>]");
   process.exit(1);
