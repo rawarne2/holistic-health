@@ -78,15 +78,40 @@ export function defaultPortion(
   return { label: `100 ${food.basis_unit}`, amount: 100 };
 }
 
-/** Converts what a label states per serving into the per-100 values foods are stored with. */
-export function per100FromServing(perServing: Nutrients, servingAmount: number): Per100 {
+/** Nutrients a label may list beyond calories and macros. Null means "not on the label". */
+export type ExtraNutrients = {
+  fiber_g?: number | null;
+  sugar_g?: number | null;
+  sat_fat_g?: number | null;
+  sodium_mg?: number | null;
+};
+
+export type ExtraPer100 = {
+  fiber_g_per_100?: number | null;
+  sugar_g_per_100?: number | null;
+  sat_fat_g_per_100?: number | null;
+  sodium_mg_per_100?: number | null;
+};
+
+const EXTRA_KEYS = ["fiber_g", "sugar_g", "sat_fat_g", "sodium_mg"] as const;
+
+/**
+ * Converts what a label states per serving into the per-100 values foods are stored with.
+ * Optional nutrients are converted only when given; a null stays null.
+ */
+export function per100FromServing(perServing: Nutrients & ExtraNutrients, servingAmount: number): Per100 & ExtraPer100 {
   const factor = 100 / servingAmount;
-  return {
+  const result: Per100 & ExtraPer100 = {
     kcal_per_100: round2(perServing.kcal * factor),
     protein_g_per_100: round2(perServing.protein_g * factor),
     carbs_g_per_100: round2(perServing.carbs_g * factor),
     fat_g_per_100: round2(perServing.fat_g * factor),
   };
+  for (const key of EXTRA_KEYS) {
+    const value = perServing[key];
+    if (value !== undefined) result[`${key}_per_100`] = value === null ? null : round2(value * factor);
+  }
+  return result;
 }
 
 /**
