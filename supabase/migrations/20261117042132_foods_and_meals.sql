@@ -1,5 +1,4 @@
 -- Milestone 1, slice 1: food database, search, and meal logging.
--- Draft: becomes a migration when slice 1 is built.
 
 create extension if not exists pg_trgm with schema extensions;
 
