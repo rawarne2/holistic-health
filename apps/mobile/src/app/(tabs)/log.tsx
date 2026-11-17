@@ -1,97 +1,107 @@
-import { useMutation } from '@tanstack/react-query';
-import * as ImagePicker from 'expo-image-picker';
+import type { Food } from '@hh/shared';
+import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
+import { FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { DraftView } from '@/components/draft-view';
+import { Button } from '@/components/button';
+import { FoodRow } from '@/components/food-row';
+import { PortionSheet } from '@/components/portion-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { BottomTabInset, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { postCapture } from '@/lib/api';
-import { prepareImage } from '@/lib/image';
+import { myFoods, searchFoods } from '@/lib/foods';
+import { useDebounced } from '@/lib/use-debounced';
+
+const MIN_QUERY_LENGTH = 2;
 
 export default function LogScreen() {
   const theme = useTheme();
   const [text, setText] = useState('');
-  const [photoError, setPhotoError] = useState<string | null>(null);
-  const capture = useMutation({ mutationFn: postCapture });
-  const note = text.trim();
+  const [selected, setSelected] = useState<Food | null>(null);
+  const [justLogged, setJustLogged] = useState<string | null>(null);
 
-  async function captureFrom(source: 'camera' | 'library') {
-    setPhotoError(null);
-    try {
-      if (source === 'camera') {
-        const permission = await ImagePicker.requestCameraPermissionsAsync();
-        if (!permission.granted) {
-          setPhotoError('Camera access is off. Turn it on in Settings to take photos.');
-          return;
-        }
-      }
-      const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
-      const result =
-        source === 'camera'
-          ? await ImagePicker.launchCameraAsync(options)
-          : await ImagePicker.launchImageLibraryAsync(options);
-      if (result.canceled || result.assets.length === 0) {
-        return;
-      }
-      const image = await prepareImage(result.assets[0]);
-      capture.mutate(note ? { image, text: note } : { image });
-    } catch (error) {
-      setPhotoError(error instanceof Error ? error.message : 'Could not use that photo.');
-    }
+  const query = useDebounced(text.trim(), 250);
+  const searching = query.length >= MIN_QUERY_LENGTH;
+
+  const results = useQuery({
+    queryKey: ['foods', 'search', query],
+    queryFn: () => searchFoods(query),
+    enabled: searching,
+  });
+  const mine = useQuery({ queryKey: ['foods', 'mine'], queryFn: myFoods });
+
+  const active = searching ? results : mine;
+  const foods = active.data ?? [];
+
+  function onLogged(food: Food) {
+    setSelected(null);
+    setText('');
+    setJustLogged(food.name);
+  }
+
+  let emptyMessage: string | null = null;
+  if (active.isError) {
+    emptyMessage = active.error.message;
+  } else if (active.isPending && (searching || mine.fetchStatus !== 'idle')) {
+    emptyMessage = 'Searching…';
+  } else if (foods.length === 0) {
+    emptyMessage = searching ? `No match for "${query}".` : 'Search for a food, or create your own.';
   }
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <ThemedText type="subtitle">Log</ThemedText>
-          <ThemedText themeColor="textSecondary">
-            Photograph a meal or a gym machine, or type what you ate or did.
-          </ThemedText>
-
-          <TextInput
-            style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-            value={text}
-            onChangeText={setText}
-            placeholder="e.g. two eggs and toast, or 3 sets of 10 squats at 135"
-            placeholderTextColor={theme.textSecondary}
-            multiline
-          />
-
-          <Button label="Log from text" disabled={note === '' || capture.isPending} onPress={() => capture.mutate({ text: note })} />
-          <Button label="Take a photo" disabled={capture.isPending} onPress={() => captureFrom('camera')} />
-          <Button label="Choose a photo" disabled={capture.isPending} onPress={() => captureFrom('library')} />
-
-          {capture.isPending ? <ThemedText themeColor="textSecondary">Reading your capture…</ThemedText> : null}
-          {photoError ? <ThemedText style={styles.error}>{photoError}</ThemedText> : null}
-          {capture.isError ? <ThemedText style={styles.error}>{capture.error.message}</ThemedText> : null}
-          {capture.data ? <DraftView draft={capture.data} /> : null}
-        </ScrollView>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <FlatList
+          data={foods}
+          keyExtractor={(food) => food.id}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.content}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <ThemedText type="subtitle">Log</ThemedText>
+              <TextInput
+                style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+                value={text}
+                onChangeText={(next) => {
+                  setText(next);
+                  setJustLogged(null);
+                }}
+                placeholder="Search foods"
+                placeholderTextColor={theme.textSecondary}
+                autoCorrect={false}
+                clearButtonMode="while-editing"
+                returnKeyType="search"
+                accessibilityLabel="Search foods"
+              />
+              {justLogged ? <ThemedText themeColor="textSecondary">Logged {justLogged}.</ThemedText> : null}
+              {!searching && foods.length > 0 ? <ThemedText type="smallBold">My foods</ThemedText> : null}
+              {emptyMessage ? <ThemedText themeColor="textSecondary">{emptyMessage}</ThemedText> : null}
+            </View>
+          }
+          renderItem={({ item }) => <FoodRow food={item} onPress={() => setSelected(item)} />}
+          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          ListFooterComponent={
+            <View style={styles.footer}>
+              <Button label="Create a food" kind="secondary" onPress={() => router.push('/food-new')} />
+              <Button label="Describe or photograph instead" kind="secondary" onPress={() => router.push('/capture')} />
+            </View>
+          }
+        />
       </SafeAreaView>
+      <PortionSheet food={selected} onClose={() => setSelected(null)} onLogged={onLogged} />
     </ThemedView>
-  );
-}
-
-function Button({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={disabled ? styles.disabled : null}>
-      <ThemedView type="backgroundSelected" style={styles.button}>
-        <ThemedText type="smallBold">{label}</ThemedText>
-      </ThemedView>
-    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.three },
-  input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16, minHeight: 80, textAlignVertical: 'top' },
-  button: { padding: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
-  disabled: { opacity: 0.5 },
-  error: { color: '#D92D20' },
+  content: { padding: Spacing.four, paddingBottom: BottomTabInset + Spacing.four },
+  header: { gap: Spacing.three, marginBottom: Spacing.three },
+  input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
+  separator: { height: Spacing.two },
+  footer: { gap: Spacing.two, marginTop: Spacing.four },
 });
