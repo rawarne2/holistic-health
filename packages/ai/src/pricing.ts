@@ -13,6 +13,8 @@ const PRICES: Record<string, ModelPrice> = {
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
   // Google lists these as doubling on 2027-01-01 (to 1.5 / 7.5 / 0.15).
   "gemini-3.8-flash": { input: 0.75, output: 3.75, cacheRead: 0.075 },
+  "gemini-3.6-flash": { input: 0.75, output: 3.75, cacheRead: 0.075 },
+  "gemini-4-hydrogen": { input: 1.5, output: 7.5, cacheRead: 0.075 },
 };
 
 // Anthropic only: writing to the 5-minute prompt cache costs 1.25x the normal input price.

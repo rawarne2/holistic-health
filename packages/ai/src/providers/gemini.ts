@@ -10,7 +10,10 @@ import {
 } from "../capture";
 import { CAPTURE_SYSTEM_PROMPT } from "../prompts/capture-system";
 
-export const GEMINI_CAPTURE_MODEL = "gemini-3.8-flash";
+// Measured 2026-11-17 on a free-tier key: gemini-3.6-flash answered a capture in about 6 s,
+// gemini-4-hydrogen in about 19 s, and gemini-3.8-flash timed out with HTTP 504 after 2 minutes.
+// Re-check with `packages/ai/scripts/compare-models.ts` before changing this.
+export const GEMINI_CAPTURE_MODEL = "gemini-3.6-flash";
 
 /** The one SDK method this provider needs, so tests can pass a fake. */
 export type GeminiCaptureClient = { models: Pick<GoogleGenAI["models"], "generateContent"> };
@@ -47,7 +50,8 @@ export async function parseCaptureWithGemini(
     if (error instanceof ApiError) {
       throw new AiProviderError(error.status === 429 ? "busy" : "unavailable", error.status, { cause: error });
     }
-    throw error;
+    // Anything else from the SDK call is a timeout or a network failure.
+    throw new AiProviderError("unavailable", undefined, { cause: error });
   }
 
   const finishReason = response.candidates?.[0]?.finishReason;

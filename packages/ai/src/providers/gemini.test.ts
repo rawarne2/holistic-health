@@ -35,7 +35,7 @@ describe("parseCaptureWithGemini", () => {
     const { client, generateContent } = fakeClient(ok());
     await parseCaptureWithGemini(client, { text: "breakfast", image: { media_type: "image/jpeg", data: "QUJD" } });
     const request = generateContent.mock.calls[0][0];
-    expect(request.model).toBe("gemini-3.8-flash");
+    expect(request.model).toBe("gemini-3.6-flash");
     expect(request.contents).toEqual([
       { role: "user", parts: [{ inlineData: { mimeType: "image/jpeg", data: "QUJD" } }, { text: "breakfast" }] },
     ]);
@@ -74,5 +74,11 @@ describe("parseCaptureWithGemini", () => {
     const generateContent = vi.fn().mockRejectedValue(new ApiError({ status, message: "boom" }));
     const client = { models: { generateContent } } as unknown as GeminiCaptureClient;
     await expect(parseCaptureWithGemini(client, { text: "x" })).rejects.toMatchObject({ name: "AiProviderError", kind, status });
+  });
+
+  it("treats a timeout or network failure as the AI being unavailable", async () => {
+    const generateContent = vi.fn().mockRejectedValue(new Error("The operation was aborted due to timeout"));
+    const client = { models: { generateContent } } as unknown as GeminiCaptureClient;
+    await expect(parseCaptureWithGemini(client, { text: "x" })).rejects.toMatchObject({ name: "AiProviderError", kind: "unavailable" });
   });
 });

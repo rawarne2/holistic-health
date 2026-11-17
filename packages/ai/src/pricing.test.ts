@@ -18,6 +18,11 @@ describe("estimateCostUsd", () => {
       estimateCostUsd("gemini-3.8-flash", { input_tokens: 1_000_000, output_tokens: 1_000_000, cache_read_input_tokens: 1_000_000 }),
     ).toBeCloseTo(4.575, 6);
   });
+  it("prices gemini-3.6-flash the same as gemini-3.8-flash, and gemini-4-hydrogen higher", () => {
+    const usage = { input_tokens: 1_000_000, output_tokens: 1_000_000 };
+    expect(estimateCostUsd("gemini-3.6-flash", usage)).toBeCloseTo(4.5, 6);
+    expect(estimateCostUsd("gemini-4-hydrogen", usage)).toBeCloseTo(9, 6);
+  });
   it("returns null for a model with no listed price", () => {
     expect(estimateCostUsd("some-other-model", { input_tokens: 10, output_tokens: 10 })).toBeNull();
   });
