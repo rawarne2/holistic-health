@@ -1,4 +1,5 @@
 import { nutrientsFor, type Food } from '@hh/shared';
+import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -6,7 +7,9 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 
 /** One food in a search or My foods list: what it is, and calories for a typical amount. */
-export function FoodRow({ food, onPress }: { food: Food; onPress: () => void }) {
+type Props = { food: Food; onPress: () => void; /** A label photo to show beside the food, if it has one. */ thumbnailUri?: string };
+
+export function FoodRow({ food, onPress, thumbnailUri }: Props) {
   const amount = food.serving_amount ?? 100;
   const amountLabel = food.serving_label ?? `100 ${food.basis_unit}`;
   const secondLine = [food.detail, food.brand].filter(Boolean).join(' · ');
@@ -15,6 +18,9 @@ export function FoodRow({ food, onPress }: { food: Food; onPress: () => void }) 
   return (
     <Pressable accessibilityRole="button" onPress={onPress}>
       <ThemedView type="backgroundElement" style={styles.row}>
+        {thumbnailUri ? (
+          <Image source={{ uri: thumbnailUri }} style={styles.thumbnail} contentFit="cover" accessibilityLabel={`${food.name} label`} />
+        ) : null}
         <View style={styles.text}>
           <ThemedText type="smallBold">{food.name}</ThemedText>
           {secondLine ? (
@@ -41,6 +47,7 @@ export function FoodRow({ food, onPress }: { food: Food; onPress: () => void }) 
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: Spacing.three, padding: Spacing.three, borderRadius: Spacing.three },
+  thumbnail: { width: 44, height: 56, borderRadius: Spacing.one },
   text: { flex: 1, gap: Spacing.half },
   numbers: { alignItems: 'flex-end', gap: Spacing.half },
 });

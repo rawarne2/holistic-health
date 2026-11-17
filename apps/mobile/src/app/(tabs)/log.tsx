@@ -12,7 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { myFoods, searchFoods } from '@/lib/foods';
+import { labelPhotoUrls, myFoods, searchFoods } from '@/lib/foods';
 import { useDebounced } from '@/lib/use-debounced';
 
 const MIN_QUERY_LENGTH = 2;
@@ -35,6 +35,15 @@ export default function LogScreen() {
 
   const active = searching ? results : mine;
   const foods = active.data ?? [];
+
+  // Short-lived links to the label photos of the foods on screen; links last an hour.
+  const photoPaths = foods.flatMap((food) => (food.label_photo_path ? [food.label_photo_path] : [])).sort();
+  const photos = useQuery({
+    queryKey: ['foods', 'label-urls', photoPaths],
+    queryFn: () => labelPhotoUrls(photoPaths),
+    enabled: photoPaths.length > 0,
+    staleTime: 50 * 60 * 1000,
+  });
 
   function onLogged(food: Food) {
     setSelected(null);
@@ -81,7 +90,13 @@ export default function LogScreen() {
               {emptyMessage ? <ThemedText themeColor="textSecondary">{emptyMessage}</ThemedText> : null}
             </View>
           }
-          renderItem={({ item }) => <FoodRow food={item} onPress={() => setSelected(item)} />}
+          renderItem={({ item }) => (
+            <FoodRow
+              food={item}
+              thumbnailUri={item.label_photo_path ? photos.data?.[item.label_photo_path] : undefined}
+              onPress={() => setSelected(item)}
+            />
+          )}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           ListFooterComponent={
             <View style={styles.footer}>
