@@ -2,6 +2,7 @@
 
 Health app: nutrition and workout logging, an AI coach, and form check.
 Roadmap and architecture: `docs/specs/2026-11-11-roadmap-design.md`. Implementation plans: `docs/plans/`.
+Launch-only work goes in `docs/pre-release-checklist.md`.
 
 ## Layout
 
