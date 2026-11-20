@@ -1,0 +1,136 @@
+import { nutrientsFor, sumNutrients, type Food, type MealType, type Nutrients, type Per100 } from "./food";
+
+export type NumbersFrom = "database" | "label" | "estimate";
+
+/** One item waiting in the meal tray. It carries its own per-100 numbers, so it never needs its food again. */
+export type TrayItem = {
+  /** A local id for lists and edits; not stored. */
+  key: string;
+  foodId: string | null;
+  name: string;
+  detail: string | null;
+  brand: string | null;
+  basisUnit: "g" | "ml";
+  per100: Per100;
+  /** Grams or millilitres. */
+  amount: number;
+  portionLabel: string;
+  numbersFrom: NumbersFrom;
+};
+
+/** A meal item as it comes back from the database. */
+export type LoggedItem = {
+  food_id: string | null;
+  name: string;
+  detail: string | null;
+  brand: string | null;
+  amount: number;
+  basis_unit: "g" | "ml";
+  portion_label: string | null;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  numbers_from: NumbersFrom;
+};
+
+/** What the tray is working on. `eatenAt` and `mealType` stay null until you choose them. */
+export type TrayState = {
+  items: TrayItem[];
+  /** ISO time; null means "now". */
+  eatenAt: string | null;
+  /** null means "guess from the time eaten". */
+  mealType: MealType | null;
+  /** Set while editing a logged meal. */
+  editingMealId: string | null;
+};
+
+export const emptyTray: TrayState = { items: [], eatenAt: null, mealType: null, editingMealId: null };
+
+const round1 = (value: number) => Math.round(value * 10) / 10;
+
+export function trayItemFromFood(food: Food, amount: number, portionLabel: string, key: string): TrayItem {
+  return {
+    key,
+    foodId: food.id,
+    name: food.name,
+    detail: food.detail,
+    brand: food.brand,
+    basisUnit: food.basis_unit,
+    per100: {
+      kcal_per_100: food.kcal_per_100,
+      protein_g_per_100: food.protein_g_per_100,
+      carbs_g_per_100: food.carbs_g_per_100,
+      fat_g_per_100: food.fat_g_per_100,
+    },
+    amount,
+    portionLabel,
+    // Your own foods carry numbers you took from a label; shared foods come from the database.
+    numbersFrom: food.source === "label" || food.source === "manual" ? "label" : "database",
+  };
+}
+
+export function trayItemFromLogged(item: LoggedItem, key: string): TrayItem {
+  const factor = 100 / item.amount;
+  return {
+    key,
+    foodId: item.food_id,
+    name: item.name,
+    detail: item.detail,
+    brand: item.brand,
+    basisUnit: item.basis_unit,
+    per100: {
+      kcal_per_100: round1(item.kcal * factor),
+      protein_g_per_100: round1(item.protein_g * factor),
+      carbs_g_per_100: round1(item.carbs_g * factor),
+      fat_g_per_100: round1(item.fat_g * factor),
+    },
+    amount: item.amount,
+    portionLabel: item.portion_label ?? `${item.amount} ${item.basis_unit}`,
+    numbersFrom: item.numbers_from,
+  };
+}
+
+export function itemNutrients(item: TrayItem): Nutrients {
+  return nutrientsFor(item.per100, item.amount);
+}
+
+export function trayTotals(items: TrayItem[]): Nutrients {
+  return sumNutrients(items.map(itemNutrients));
+}
+
+/** The rows `save_meal` expects, in tray order. */
+export function mealItemRows(items: TrayItem[]): LoggedItem[] {
+  return items.map((item) => ({
+    food_id: item.foodId,
+    name: item.name,
+    detail: item.detail,
+    brand: item.brand,
+    amount: item.amount,
+    basis_unit: item.basisUnit,
+    portion_label: item.portionLabel,
+    ...itemNutrients(item),
+    numbers_from: item.numbersFrom,
+  }));
+}
+
+type SignatureItem = { food_id: string | null; amount: number; name: string };
+
+/** Two meals with the same foods and amounts, in any order, share a signature. */
+export function mealSignature(items: SignatureItem[]): string {
+  return items
+    .map((item) => `${item.food_id ?? `name:${item.name.toLowerCase()}`}@${item.amount}`)
+    .sort()
+    .join("|");
+}
+
+/** Meals newest first, with any meal identical to a newer one left out. */
+export function uniqueMeals<M extends { meal_items: SignatureItem[] }>(meals: M[]): M[] {
+  const seen = new Set<string>();
+  return meals.filter((meal) => {
+    const signature = mealSignature(meal.meal_items);
+    if (seen.has(signature)) return false;
+    seen.add(signature);
+    return true;
+  });
+}
