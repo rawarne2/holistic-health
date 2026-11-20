@@ -46,7 +46,8 @@
           "cameraPermission": "Take photos of meals and gym equipment to log them.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,
