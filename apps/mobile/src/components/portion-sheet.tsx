@@ -83,7 +83,9 @@ function PortionForm({
 
   const choices = portionChoices(food, portions.data ?? []);
   const quantity = Number.parseFloat(quantityText);
-  const amount = Number.parseFloat(amountText);
+  // Until you pick a portion or change the amount, keep the starting amount and label exactly.
+  const untouched = initial !== null && portion === null && amountText === trimNumber(initial.amount);
+  const amount = untouched ? initial.amount : Number.parseFloat(amountText);
   const valid = Number.isFinite(amount) && amount > 0;
   const nutrients = nutrientsFor(food, valid ? amount : 0);
 
@@ -106,7 +108,12 @@ function PortionForm({
   }
 
   function done() {
-    const label = portion ? `${quantityText.trim() || '1'} x ${portion.label}` : `${trimNumber(amount)} ${food.basis_unit}`;
+    const label =
+      untouched && initial.portionLabel
+        ? initial.portionLabel
+        : portion
+          ? `${quantityText.trim() || '1'} x ${portion.label}`
+          : `${trimNumber(amount)} ${food.basis_unit}`;
     onDone(trayItemFromFood(food, amount, label, initial?.key ?? newTrayKey()));
   }
 
@@ -166,7 +173,7 @@ function PortionForm({
                 keyboardType="decimal-pad"
                 accessibilityLabel={`Amount in ${food.basis_unit}`}
               />
-              {initial?.portionLabel ? (
+              {initial?.portionLabel && !initial.key ? (
                 <ThemedText type="small" themeColor="textSecondary">
                   Last time: {initial.portionLabel}
                 </ThemedText>

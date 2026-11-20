@@ -23,6 +23,8 @@ export function TrayProvider({ children }: { children: ReactNode }) {
   const restored = useRef(false);
   // A clear that arrives before the saved tray is read (signed out at launch) must win over it.
   const clearedEarly = useRef(false);
+  // The tray as of the last render, so a late restore can see items added in the meantime.
+  const latest = useRef(tray);
 
   const dispatch = useCallback((action: TrayAction) => {
     if (action.type === 'clear' && !restored.current) clearedEarly.current = true;
@@ -33,6 +35,8 @@ export function TrayProvider({ children }: { children: ReactNode }) {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((saved) => {
         if (clearedEarly.current) return AsyncStorage.removeItem(STORAGE_KEY);
+        // Items added before the saved tray was read win over it; keep them on the phone instead.
+        if (latest.current.items.length > 0) return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(latest.current));
         if (!saved) return;
         const parsed: unknown = JSON.parse(saved);
         if (looksLikeTray(parsed)) baseDispatch({ type: 'restore', state: { ...emptyTray, ...parsed } });
@@ -44,6 +48,7 @@ export function TrayProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    latest.current = tray;
     if (!restored.current) return; // don't overwrite the saved tray before it is read
     void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(tray)).catch(() => {});
   }, [tray]);
