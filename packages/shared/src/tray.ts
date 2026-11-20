@@ -47,7 +47,8 @@ export type TrayState = {
 
 export const emptyTray: TrayState = { items: [], eatenAt: null, mealType: null, editingMealId: null };
 
-const round1 = (value: number) => Math.round(value * 10) / 10;
+/** Per-100 numbers worked back from logged values keep 4 decimals, so logging them again gives the same numbers. */
+const round4 = (value: number) => Math.round(value * 1e4) / 1e4;
 
 export function trayItemFromFood(food: Food, amount: number, portionLabel: string, key: string): TrayItem {
   return {
@@ -71,6 +72,7 @@ export function trayItemFromFood(food: Food, amount: number, portionLabel: strin
 }
 
 export function trayItemFromLogged(item: LoggedItem, key: string): TrayItem {
+  if (!(item.amount > 0)) throw new Error("A logged item needs an amount above 0");
   const factor = 100 / item.amount;
   return {
     key,
@@ -80,10 +82,10 @@ export function trayItemFromLogged(item: LoggedItem, key: string): TrayItem {
     brand: item.brand,
     basisUnit: item.basis_unit,
     per100: {
-      kcal_per_100: round1(item.kcal * factor),
-      protein_g_per_100: round1(item.protein_g * factor),
-      carbs_g_per_100: round1(item.carbs_g * factor),
-      fat_g_per_100: round1(item.fat_g * factor),
+      kcal_per_100: round4(item.kcal * factor),
+      protein_g_per_100: round4(item.protein_g * factor),
+      carbs_g_per_100: round4(item.carbs_g * factor),
+      fat_g_per_100: round4(item.fat_g * factor),
     },
     amount: item.amount,
     portionLabel: item.portion_label ?? `${item.amount} ${item.basis_unit}`,

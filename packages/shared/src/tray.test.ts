@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   emptyTray,
   itemNutrients,
+  mealItemRows,
   mealSignature,
   resolvedEatenAt,
   resolvedMealType,
@@ -75,6 +76,70 @@ describe("trayItemFromLogged", () => {
     expect(item.per100).toEqual({ kcal_per_100: 143, protein_g_per_100: 12.6, carbs_g_per_100: 0.8, fat_g_per_100: 9.6 });
     expect(itemNutrients(item)).toEqual({ kcal: 71.5, protein_g: 6.3, carbs_g: 0.4, fat_g: 4.8 });
   });
+
+  const logged = (amount: number, nutrients: { kcal: number; protein_g: number; carbs_g: number; fat_g: number }) => ({
+    food_id: null,
+    name: "Thing",
+    detail: null,
+    brand: null,
+    amount,
+    basis_unit: "g" as const,
+    portion_label: null,
+    ...nutrients,
+    numbers_from: "label" as const,
+  });
+
+  it.each([
+    ["a large amount with few carbs", logged(500, { kcal: 100, protein_g: 20, carbs_g: 3.6, fat_g: 10 })],
+    ["a mid amount with a tiny calorie count", logged(250, { kcal: 0.4, protein_g: 0.1, carbs_g: 0.1, fat_g: 0.1 })],
+    ["a one-gram amount with tiny values", logged(1, { kcal: 0.5, protein_g: 0.1, carbs_g: 0.2, fat_g: 0.3 })],
+  ])("gives back exactly the logged numbers for %s", (_label, item) => {
+    const { kcal, protein_g, carbs_g, fat_g } = item;
+    expect(itemNutrients(trayItemFromLogged(item, "k"))).toEqual({ kcal, protein_g, carbs_g, fat_g });
+  });
+
+  it("throws when the logged amount is not above 0", () => {
+    expect(() => trayItemFromLogged(logged(0, { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }), "k")).toThrow(
+      /amount/,
+    );
+  });
+});
+
+describe("mealItemRows", () => {
+  it("returns the rows save_meal expects, with the computed numbers", () => {
+    const a = trayItemFromFood(egg, 100, "2 x 1 large", "a");
+    const b = { ...trayItemFromFood({ ...egg, source: "label" }, 50, "1 x 1 large", "b"), foodId: null, brand: "Farm" };
+    expect(mealItemRows([a, b])).toEqual([
+      {
+        food_id: egg.id,
+        name: "Egg",
+        detail: "whole, raw, fresh",
+        brand: null,
+        amount: 100,
+        basis_unit: "g",
+        portion_label: "2 x 1 large",
+        kcal: 143,
+        protein_g: 12.6,
+        carbs_g: 0.7,
+        fat_g: 9.5,
+        numbers_from: "database",
+      },
+      {
+        food_id: null,
+        name: "Egg",
+        detail: "whole, raw, fresh",
+        brand: "Farm",
+        amount: 50,
+        basis_unit: "g",
+        portion_label: "1 x 1 large",
+        kcal: 71.5,
+        protein_g: 6.3,
+        carbs_g: 0.4,
+        fat_g: 4.8,
+        numbers_from: "label",
+      },
+    ]);
+  });
 });
 
 describe("trayTotals", () => {
@@ -137,6 +202,18 @@ describe("trayReducer", () => {
       mealType: "breakfast",
       editingMealId: "m1",
     });
+  });
+});
+
+describe("trayReducer restore", () => {
+  it("returns the given state", () => {
+    const saved = {
+      items: [trayItemFromFood(egg, 100, "2 x 1 large", "a")],
+      eatenAt: "2026-11-20T08:00:00.000Z",
+      mealType: "snack" as const,
+      editingMealId: "m1",
+    };
+    expect(trayReducer(emptyTray, { type: "restore", state: saved })).toEqual(saved);
   });
 });
 
