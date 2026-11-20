@@ -1,4 +1,4 @@
-import { nutrientsFor, sumNutrients, type Food, type MealType, type Nutrients, type Per100 } from "./food";
+import { mealTypeForHour, nutrientsFor, sumNutrients, type Food, type MealType, type Nutrients, type Per100 } from "./food";
 
 export type NumbersFrom = "database" | "label" | "estimate";
 
@@ -133,4 +133,45 @@ export function uniqueMeals<M extends { meal_items: SignatureItem[] }>(meals: M[
     seen.add(signature);
     return true;
   });
+}
+
+export type TrayAction =
+  | { type: "add"; items: TrayItem[] }
+  | { type: "update"; item: TrayItem }
+  | { type: "remove"; key: string }
+  | { type: "setEatenAt"; eatenAt: string }
+  | { type: "setMealType"; mealType: MealType }
+  | { type: "edit"; mealId: string; eatenAt: string; mealType: MealType; items: TrayItem[] }
+  | { type: "clear" }
+  | { type: "restore"; state: TrayState };
+
+export function trayReducer(state: TrayState, action: TrayAction): TrayState {
+  switch (action.type) {
+    case "add":
+      return { ...state, items: [...state.items, ...action.items] };
+    case "update":
+      return { ...state, items: state.items.map((item) => (item.key === action.item.key ? action.item : item)) };
+    case "remove":
+      return { ...state, items: state.items.filter((item) => item.key !== action.key) };
+    case "setEatenAt":
+      return { ...state, eatenAt: action.eatenAt };
+    case "setMealType":
+      return { ...state, mealType: action.mealType };
+    case "edit":
+      return { items: action.items, eatenAt: action.eatenAt, mealType: action.mealType, editingMealId: action.mealId };
+    case "clear":
+      return emptyTray;
+    case "restore":
+      return action.state;
+  }
+}
+
+/** The time the meal will be logged at. */
+export function resolvedEatenAt(state: TrayState, now: Date): Date {
+  return state.eatenAt ? new Date(state.eatenAt) : now;
+}
+
+/** The meal label: the one you chose, else a guess from the time eaten. */
+export function resolvedMealType(state: TrayState, now: Date): MealType {
+  return state.mealType ?? mealTypeForHour(resolvedEatenAt(state, now).getHours());
 }

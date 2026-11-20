@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  emptyTray,
   itemNutrients,
   mealSignature,
+  resolvedEatenAt,
+  resolvedMealType,
   trayItemFromFood,
   trayItemFromLogged,
+  trayReducer,
   trayTotals,
   uniqueMeals,
   type Food,
@@ -95,5 +99,61 @@ describe("uniqueMeals", () => {
 
   it("uses the name for items with no food", () => {
     expect(mealSignature([item(null, 10, "Tacos")])).not.toBe(mealSignature([item(null, 10, "Pizza")]));
+  });
+});
+
+describe("trayReducer", () => {
+  const a = trayItemFromFood(egg, 100, "2 x 1 large", "a");
+  const b = trayItemFromFood(egg, 50, "1 x 1 large", "b");
+
+  it("adds, updates, and removes items", () => {
+    let state = trayReducer(emptyTray, { type: "add", items: [a, b] });
+    expect(state.items.map((i) => i.key)).toEqual(["a", "b"]);
+    state = trayReducer(state, { type: "update", item: { ...a, amount: 150 } });
+    expect(state.items[0].amount).toBe(150);
+    state = trayReducer(state, { type: "remove", key: "a" });
+    expect(state.items.map((i) => i.key)).toEqual(["b"]);
+  });
+
+  it("sets time and label, and clear empties everything", () => {
+    let state = trayReducer(emptyTray, { type: "add", items: [a] });
+    state = trayReducer(state, { type: "setEatenAt", eatenAt: "2026-11-20T08:00:00.000Z" });
+    state = trayReducer(state, { type: "setMealType", mealType: "snack" });
+    expect(state).toMatchObject({ eatenAt: "2026-11-20T08:00:00.000Z", mealType: "snack" });
+    expect(trayReducer(state, { type: "clear" })).toEqual(emptyTray);
+  });
+
+  it("starts editing a logged meal with its own time and label", () => {
+    const state = trayReducer(trayReducer(emptyTray, { type: "add", items: [b] }), {
+      type: "edit",
+      mealId: "m1",
+      eatenAt: "2026-11-20T07:30:00.000Z",
+      mealType: "breakfast",
+      items: [a],
+    });
+    expect(state).toEqual({
+      items: [a],
+      eatenAt: "2026-11-20T07:30:00.000Z",
+      mealType: "breakfast",
+      editingMealId: "m1",
+    });
+  });
+});
+
+describe("resolvedEatenAt and resolvedMealType", () => {
+  const now = new Date(2026, 10, 20, 12, 30);
+
+  it("uses now and guesses the label when nothing was chosen", () => {
+    expect(resolvedEatenAt(emptyTray, now)).toEqual(now);
+    expect(resolvedMealType(emptyTray, now)).toBe("lunch");
+  });
+
+  it("guesses the label from a chosen time", () => {
+    const state = { ...emptyTray, eatenAt: new Date(2026, 10, 20, 8, 0).toISOString() };
+    expect(resolvedMealType(state, now)).toBe("breakfast");
+  });
+
+  it("keeps a label you chose", () => {
+    expect(resolvedMealType({ ...emptyTray, mealType: "snack" }, now)).toBe("snack");
   });
 });
