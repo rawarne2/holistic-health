@@ -1,5 +1,5 @@
-import { defaultPortion, mealTypeForHour, nutrientsFor, type Food, type MealType, type Portion } from '@hh/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { defaultPortion, nutrientsFor, trayItemFromFood, type Food, type Portion, type TrayItem } from '@hh/shared';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,11 +8,9 @@ import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { newTrayKey } from '@/ctx/tray';
 import { useTheme } from '@/hooks/use-theme';
 import { foodPortions } from '@/lib/foods';
-import { logMeal } from '@/lib/meals';
-
-const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
 const trimNumber = (value: number) => String(Math.round(value * 10) / 10);
 
@@ -32,36 +30,56 @@ function portionChoices(food: Food, portions: Portion[]): Portion[] {
   });
 }
 
-type Props = { food: Food | null; onClose: () => void; onLogged: (food: Food) => void };
+type Initial = { amount: number; portionLabel: string | null; key?: string };
 
-/** Pick how much of a food you had and which meal it was, then log it. */
-export function PortionSheet({ food, onClose, onLogged }: Props) {
+type Props = {
+  food: Food | null;
+  /** Start from this amount and label instead of the food's default (Recents, or editing a tray item). */
+  initial?: Initial | null;
+  onClose: () => void;
+  onDone: (item: TrayItem) => void;
+};
+
+/** Pick how much of a food you had, then add it to the meal tray (or update it there). */
+export function PortionSheet({ food, initial = null, onClose, onDone }: Props) {
   return (
     <Modal visible={food !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {food ? <PortionForm key={food.id} food={food} onClose={onClose} onLogged={onLogged} /> : null}
+      {food ? (
+        <PortionForm key={initial?.key ?? food.id} food={food} initial={initial} onClose={onClose} onDone={onDone} />
+      ) : null}
     </Modal>
   );
 }
 
-function PortionForm({ food, onClose, onLogged }: { food: Food; onClose: () => void; onLogged: (food: Food) => void }) {
+function PortionForm({
+  food,
+  initial,
+  onClose,
+  onDone,
+}: {
+  food: Food;
+  initial: Initial | null;
+  onClose: () => void;
+  onDone: (item: TrayItem) => void;
+}) {
   const theme = useTheme();
-  const queryClient = useQueryClient();
   const portions = useQuery({ queryKey: ['foods', 'portions', food.id], queryFn: () => foodPortions(food.id) });
 
-  const [portion, setPortion] = useState<Portion | null>(() => defaultPortion(food, []));
+  const [portion, setPortion] = useState<Portion | null>(() => (initial ? null : defaultPortion(food, [])));
   const [quantityText, setQuantityText] = useState('1');
-  const [amountText, setAmountText] = useState(() => trimNumber(defaultPortion(food, []).amount));
-  const [mealType, setMealType] = useState<MealType>(() => mealTypeForHour(new Date().getHours()));
+  const [amountText, setAmountText] = useState(() => trimNumber(initial ? initial.amount : defaultPortion(food, []).amount));
 
-  // Once the food's named portions arrive, start from the first one ("1 large" beats "100 g").
+  // Once the food's named portions arrive, start from the first one ("1 large" beats "100 g"),
+  // unless we were given an amount to start from.
   useEffect(() => {
+    if (initial) return;
     if (portions.data && portions.data.length > 0) {
       const first = defaultPortion(food, portions.data);
       setPortion(first);
       setQuantityText('1');
       setAmountText(trimNumber(first.amount));
     }
-  }, [portions.data, food]);
+  }, [portions.data, food, initial]);
 
   const choices = portionChoices(food, portions.data ?? []);
   const quantity = Number.parseFloat(quantityText);
@@ -87,26 +105,10 @@ function PortionForm({ food, onClose, onLogged }: { food: Food; onClose: () => v
     setPortion(null); // an exact amount typed by hand is no longer a named portion
   }
 
-  const log = useMutation({
-    mutationFn: () =>
-      logMeal({
-        mealType,
-        items: [
-          {
-            food,
-            amount,
-            portionLabel: portion ? `${quantityText.trim() || '1'} x ${portion.label}` : `${trimNumber(amount)} ${food.basis_unit}`,
-          },
-        ],
-      }),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['foods'] }),
-        queryClient.invalidateQueries({ queryKey: ['meals'] }),
-      ]);
-      onLogged(food);
-    },
-  });
+  function done() {
+    const label = portion ? `${quantityText.trim() || '1'} x ${portion.label}` : `${trimNumber(amount)} ${food.basis_unit}`;
+    onDone(trayItemFromFood(food, amount, label, initial?.key ?? newTrayKey()));
+  }
 
   const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }];
 
@@ -164,15 +166,11 @@ function PortionForm({ food, onClose, onLogged }: { food: Food; onClose: () => v
                 keyboardType="decimal-pad"
                 accessibilityLabel={`Amount in ${food.basis_unit}`}
               />
-            </View>
-          </View>
-
-          <View style={styles.block}>
-            <ThemedText type="smallBold">Meal</ThemedText>
-            <View style={styles.chips}>
-              {MEAL_TYPES.map((type) => (
-                <Chip key={type} label={type} selected={mealType === type} onPress={() => setMealType(type)} />
-              ))}
+              {initial?.portionLabel ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Last time: {initial.portionLabel}
+                </ThemedText>
+              ) : null}
             </View>
           </View>
 
@@ -183,9 +181,7 @@ function PortionForm({ food, onClose, onLogged }: { food: Food; onClose: () => v
             </ThemedText>
           </ThemedView>
 
-          {log.isError ? <ThemedText style={styles.error}>{log.error.message}</ThemedText> : null}
-
-          <Button label={log.isPending ? 'Logging…' : 'Log'} disabled={!valid || log.isPending} onPress={() => log.mutate()} />
+          <Button label={initial?.key ? 'Update' : 'Add to meal'} disabled={!valid} onPress={done} />
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
@@ -213,5 +209,4 @@ const styles = StyleSheet.create({
   field: { flex: 1, gap: Spacing.one },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
   summary: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
-  error: { color: '#D92D20' },
 });

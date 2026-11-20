@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { SessionProvider, useSession } from '@/ctx/session';
+import { TrayProvider, useTray } from '@/ctx/tray';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -16,7 +17,9 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
-          <RootNavigator />
+          <TrayProvider>
+            <RootNavigator />
+          </TrayProvider>
         </SessionProvider>
       </QueryClientProvider>
     </ThemeProvider>
@@ -25,6 +28,12 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { session, isLoading } = useSession();
+  const { dispatch } = useTray();
+
+  // Clear the tray on sign-out, so the next person to sign in doesn't see it.
+  useEffect(() => {
+    if (!isLoading && session === null) dispatch({ type: 'clear' });
+  }, [isLoading, session, dispatch]);
 
   useEffect(() => {
     if (!isLoading) {
@@ -43,6 +52,8 @@ function RootNavigator() {
         <Stack.Screen name="capture" options={{ presentation: 'modal' }} />
         <Stack.Screen name="food-new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="label-scan" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="tray" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="scan-packaging" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={session === null}>
         <Stack.Screen name="sign-in" />

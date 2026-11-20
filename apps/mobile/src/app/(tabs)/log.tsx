@@ -1,4 +1,4 @@
-import type { Food } from '@hh/shared';
+import type { Food, TrayItem } from '@hh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -11,6 +11,7 @@ import { PortionSheet } from '@/components/portion-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Spacing } from '@/constants/theme';
+import { useTray } from '@/ctx/tray';
 import { useTheme } from '@/hooks/use-theme';
 import { labelPhotoUrls, myFoods, searchFoods } from '@/lib/foods';
 import { useDebounced } from '@/lib/use-debounced';
@@ -19,6 +20,7 @@ const MIN_QUERY_LENGTH = 2;
 
 export default function LogScreen() {
   const theme = useTheme();
+  const { dispatch } = useTray();
   const [text, setText] = useState('');
   const [selected, setSelected] = useState<Food | null>(null);
   const [justLogged, setJustLogged] = useState<string | null>(null);
@@ -45,10 +47,11 @@ export default function LogScreen() {
     staleTime: 50 * 60 * 1000,
   });
 
-  function onLogged(food: Food) {
+  function onDone(item: TrayItem) {
+    dispatch({ type: 'add', items: [item] });
     setSelected(null);
     setText('');
-    setJustLogged(food.name);
+    setJustLogged(item.name);
   }
 
   let emptyMessage: string | null = null;
@@ -85,7 +88,7 @@ export default function LogScreen() {
                 returnKeyType="search"
                 accessibilityLabel="Search foods"
               />
-              {justLogged ? <ThemedText themeColor="textSecondary">Logged {justLogged}.</ThemedText> : null}
+              {justLogged ? <ThemedText themeColor="textSecondary">Added {justLogged} to the meal.</ThemedText> : null}
               {!searching && foods.length > 0 ? <ThemedText type="smallBold">My foods</ThemedText> : null}
               {emptyMessage ? <ThemedText themeColor="textSecondary">{emptyMessage}</ThemedText> : null}
             </View>
@@ -107,7 +110,7 @@ export default function LogScreen() {
           }
         />
       </SafeAreaView>
-      <PortionSheet food={selected} onClose={() => setSelected(null)} onLogged={onLogged} />
+      <PortionSheet food={selected} onClose={() => setSelected(null)} onDone={onDone} />
     </ThemedView>
   );
 }

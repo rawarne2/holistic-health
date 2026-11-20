@@ -13,6 +13,7 @@ import { PortionSheet } from '@/components/portion-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useTray } from '@/ctx/tray';
 import { ApiRequestError, postLabel } from '@/lib/api';
 import { createFood, saveLabelPhoto } from '@/lib/foods';
 import { prepareImage } from '@/lib/image';
@@ -35,6 +36,7 @@ async function pickPhoto(source: 'camera' | 'library'): Promise<Photo | null> {
 /** Photograph a nutrition label, check what was read, name it, and save it to My foods. */
 export default function LabelScanScreen() {
   const queryClient = useQueryClient();
+  const { dispatch } = useTray();
   const [label, setLabel] = useState<Photo | null>(null);
   const [front, setFront] = useState<Photo | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -154,7 +156,14 @@ export default function LabelScanScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-      <PortionSheet food={created} onClose={() => router.back()} onLogged={() => router.back()} />
+      <PortionSheet
+        food={created}
+        onClose={() => router.back()}
+        onDone={(item) => {
+          dispatch({ type: 'add', items: [item] });
+          router.back();
+        }}
+      />
     </ThemedView>
   );
 }

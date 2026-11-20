@@ -11,10 +11,12 @@ import { PortionSheet } from '@/components/portion-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useTray } from '@/ctx/tray';
 import { createFood } from '@/lib/foods';
 
 export default function NewFoodScreen() {
   const queryClient = useQueryClient();
+  const { dispatch } = useTray();
   const [created, setCreated] = useState<Food | null>(null);
 
   const save = useMutation({
@@ -49,7 +51,14 @@ export default function NewFoodScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-      <PortionSheet food={created} onClose={() => router.back()} onLogged={() => router.back()} />
+      <PortionSheet
+        food={created}
+        onClose={() => router.back()}
+        onDone={(item) => {
+          dispatch({ type: 'add', items: [item] });
+          router.back();
+        }}
+      />
     </ThemedView>
   );
 }

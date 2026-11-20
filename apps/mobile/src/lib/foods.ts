@@ -1,4 +1,5 @@
 import { FoodSchema, PortionSchema, type ExtraPer100, type Food, type Per100, type Portion } from '@hh/shared';
+import { z } from 'zod';
 
 import { base64ToBytes } from '@/lib/base64';
 import { supabase } from '@/lib/supabase';
@@ -17,6 +18,19 @@ export async function myFoods(): Promise<Food[]> {
   const { data, error } = await supabase.rpc('my_foods');
   if (error) throw new Error(error.message);
   return FoodSchema.array().parse(data);
+}
+
+const RecentFoodSchema = FoodSchema.extend({
+  last_amount: z.number().nullable(),
+  last_portion_label: z.string().nullable(),
+});
+export type RecentFood = z.infer<typeof RecentFoodSchema>;
+
+/** Foods you logged or created, most recently used first, with the portion you last logged. */
+export async function recentFoods(): Promise<RecentFood[]> {
+  const { data, error } = await supabase.rpc('recent_foods');
+  if (error) throw new Error(error.message);
+  return RecentFoodSchema.array().parse(data);
 }
 
 export async function foodPortions(foodId: string): Promise<Portion[]> {

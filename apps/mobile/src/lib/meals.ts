@@ -1,4 +1,4 @@
-import { MealTypeSchema, nutrientsFor, type Food, type MealType } from '@hh/shared';
+import { mealItemRows, MealTypeSchema, uniqueMeals, type MealType, type TrayItem } from '@hh/shared';
 import { z } from 'zod';
 
 import { dayRange } from '@/lib/day';
@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 
 const MealItemSchema = z.object({
   id: z.string(),
+  food_id: z.string().nullable(),
   position: z.number(),
   name: z.string(),
   detail: z.string().nullable(),
@@ -30,37 +31,29 @@ const MealSchema = z.object({
 export type Meal = z.infer<typeof MealSchema>;
 export type MealItem = z.infer<typeof MealItemSchema>;
 
-export type MealItemInput = { food: Food; amount: number; portionLabel: string };
+const MEAL_COLUMNS =
+  'id, eaten_at, meal_type, meal_items(id, food_id, position, name, detail, brand, amount, basis_unit, portion_label, kcal, protein_g, carbs_g, fat_g, numbers_from)';
 
-/** Saves a meal. Each item's name and numbers are copied from its food at this moment. */
-export async function logMeal(input: { mealType: MealType; items: MealItemInput[]; eatenAt?: Date }): Promise<void> {
-  const { data: meal, error } = await supabase
-    .from('meal_logs')
-    .insert({ meal_type: input.mealType, eaten_at: (input.eatenAt ?? new Date()).toISOString() })
-    .select('id')
-    .single();
+const sortItems = (meal: Meal): Meal => ({
+  ...meal,
+  meal_items: [...meal.meal_items].sort((a, b) => a.position - b.position),
+});
+
+/** Creates a meal, or rewrites the meal `mealId` when editing. Returns the meal's id. */
+export async function saveMeal(input: {
+  mealId: string | null;
+  eatenAt: Date;
+  mealType: MealType;
+  items: TrayItem[];
+}): Promise<string> {
+  const { data, error } = await supabase.rpc('save_meal', {
+    p_meal_id: input.mealId,
+    p_eaten_at: input.eatenAt.toISOString(),
+    p_meal_type: input.mealType,
+    p_items: mealItemRows(input.items),
+  });
   if (error) throw new Error(error.message);
-
-  const rows = input.items.map(({ food, amount, portionLabel }, position) => ({
-    meal_log_id: meal.id,
-    food_id: food.id,
-    position,
-    name: food.name,
-    detail: food.detail,
-    brand: food.brand,
-    amount,
-    basis_unit: food.basis_unit,
-    portion_label: portionLabel,
-    ...nutrientsFor(food, amount),
-    // Your own foods carry numbers you took from a label; shared foods come from the database.
-    numbers_from: food.source === 'label' || food.source === 'manual' ? 'label' : 'database',
-  }));
-  const { error: itemsError } = await supabase.from('meal_items').insert(rows);
-  if (itemsError) {
-    // Don't leave an empty meal behind.
-    await supabase.from('meal_logs').delete().eq('id', meal.id);
-    throw new Error(itemsError.message);
-  }
+  return z.string().parse(data);
 }
 
 /** The meals eaten on the local calendar day containing `date`, earliest first. */
@@ -68,16 +61,23 @@ export async function mealsForDay(date: Date): Promise<Meal[]> {
   const { start, end } = dayRange(date);
   const { data, error } = await supabase
     .from('meal_logs')
-    .select(
-      'id, eaten_at, meal_type, meal_items(id, position, name, detail, brand, amount, basis_unit, portion_label, kcal, protein_g, carbs_g, fat_g, numbers_from)',
-    )
+    .select(MEAL_COLUMNS)
     .gte('eaten_at', start)
     .lt('eaten_at', end)
     .order('eaten_at');
   if (error) throw new Error(error.message);
-  return MealSchema.array()
-    .parse(data)
-    .map((meal) => ({ ...meal, meal_items: [...meal.meal_items].sort((a, b) => a.position - b.position) }));
+  return MealSchema.array().parse(data).map(sortItems);
+}
+
+/** Your most recent meals, newest first, with repeats of a newer meal left out. */
+export async function recentMeals(limit = 40): Promise<Meal[]> {
+  const { data, error } = await supabase
+    .from('meal_logs')
+    .select(MEAL_COLUMNS)
+    .order('eaten_at', { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return uniqueMeals(MealSchema.array().parse(data).map(sortItems));
 }
 
 export async function deleteMeal(id: string): Promise<void> {
