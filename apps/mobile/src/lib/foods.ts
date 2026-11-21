@@ -13,13 +13,6 @@ export async function searchFoods(query: string): Promise<Food[]> {
   return FoodSchema.array().parse(data);
 }
 
-/** Your own foods and foods you have logged, most recently used first. */
-export async function myFoods(): Promise<Food[]> {
-  const { data, error } = await supabase.rpc('my_foods');
-  if (error) throw new Error(error.message);
-  return FoodSchema.array().parse(data);
-}
-
 const RecentFoodSchema = FoodSchema.extend({
   last_amount: z.number().nullable(),
   last_portion_label: z.string().nullable(),
