@@ -10,7 +10,7 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -20,7 +20,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTray } from '@/ctx/tray';
-import { deleteMeal, saveMeal } from '@/lib/meals';
+import { deleteMeal, isMealNotFound, saveMeal } from '@/lib/meals';
 
 const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -35,9 +35,9 @@ function asFood(item: TrayItem): Food {
     source: item.numbersFrom === 'database' ? 'usda_sr_legacy' : 'manual',
     basis_unit: item.basisUnit,
     ...item.per100,
-    // Offer the item's current portion as a chip.
-    serving_label: item.portionLabel,
-    serving_amount: item.amount,
+    // No serving chip: the sheet already starts on the item's current label and amount.
+    serving_label: null,
+    serving_amount: null,
     label_photo_path: null,
     is_mine: false,
     times_logged: 0,
@@ -69,19 +69,45 @@ export default function TrayScreen() {
     void queryClient.invalidateQueries({ queryKey: ['foods'] });
   }
 
+  // Set synchronously on tap, so a quick double tap can't start a second save before the button disables.
+  const saving = useRef(false);
+
   const save = useMutation({
-    mutationFn: () => {
+    // The meal id is passed in, not read from the tray, so "Log as a new meal" can save as new right after detaching.
+    mutationFn: (mealId: string | null) => {
       // Resolve the time now, not at the last render, so a tray left open logs the current time.
       const at = new Date();
       return saveMeal({
-        mealId: tray.editingMealId,
+        mealId,
         eatenAt: resolvedEatenAt(tray, at),
         mealType: resolvedMealType(tray, at),
         items: tray.items,
       });
     },
     onSuccess: finish,
+    onError: (error) => {
+      if (!isMealNotFound(error)) return;
+      Alert.alert('This meal was deleted', 'You can log these items as a new meal instead.', [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Log as a new meal',
+          onPress: () => {
+            dispatch({ type: 'detach' });
+            startSave(null);
+          },
+        },
+      ]);
+    },
+    onSettled: () => {
+      saving.current = false;
+    },
   });
+
+  function startSave(mealId: string | null) {
+    if (saving.current) return;
+    saving.current = true;
+    save.mutate(mealId);
+  }
 
   const remove = useMutation({
     mutationFn: () => deleteMeal(tray.editingMealId!),
@@ -189,13 +215,16 @@ export default function TrayScreen() {
             </ThemedText>
           </ThemedView>
 
-          {save.isError ? <ThemedText style={styles.error}>{save.error.message}</ThemedText> : null}
+          {/* A deleted meal gets an alert instead. */}
+          {save.isError && !isMealNotFound(save.error) ? (
+            <ThemedText style={styles.error}>{save.error.message}</ThemedText>
+          ) : null}
           {remove.isError ? <ThemedText style={styles.error}>{remove.error.message}</ThemedText> : null}
 
           <Button
             label={save.isPending ? 'Saving…' : isEdit ? 'Save changes' : 'Log meal'}
             disabled={tray.items.length === 0 || busy}
-            onPress={() => save.mutate()}
+            onPress={() => startSave(tray.editingMealId)}
           />
           {isEdit ? (
             <Button

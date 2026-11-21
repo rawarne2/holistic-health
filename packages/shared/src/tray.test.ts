@@ -205,6 +205,18 @@ describe("trayReducer", () => {
   });
 });
 
+describe("trayReducer detach", () => {
+  it("stops editing but keeps the items, time, and label", () => {
+    const editing = {
+      items: [trayItemFromFood(egg, 100, "2 x 1 large", "a")],
+      eatenAt: "2026-11-20T08:00:00.000Z",
+      mealType: "snack" as const,
+      editingMealId: "m1",
+    };
+    expect(trayReducer(editing, { type: "detach" })).toEqual({ ...editing, editingMealId: null });
+  });
+});
+
 describe("trayReducer restore", () => {
   it("returns the given state", () => {
     const saved = {

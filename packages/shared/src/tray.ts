@@ -144,6 +144,8 @@ export type TrayAction =
   | { type: "setEatenAt"; eatenAt: string }
   | { type: "setMealType"; mealType: MealType }
   | { type: "edit"; mealId: string; eatenAt: string; mealType: MealType; items: TrayItem[] }
+  /** Stop editing a logged meal but keep what is in the tray, so it saves as a new meal. */
+  | { type: "detach" }
   | { type: "clear" }
   | { type: "restore"; state: TrayState };
 
@@ -161,6 +163,8 @@ export function trayReducer(state: TrayState, action: TrayAction): TrayState {
       return { ...state, mealType: action.mealType };
     case "edit":
       return { items: action.items, eatenAt: action.eatenAt, mealType: action.mealType, editingMealId: action.mealId };
+    case "detach":
+      return { ...state, editingMealId: null };
     case "clear":
       return emptyTray;
     case "restore":

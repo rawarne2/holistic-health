@@ -30,9 +30,12 @@ function RootNavigator() {
   const { session, isLoading } = useSession();
   const { dispatch } = useTray();
 
-  // Clear the tray on sign-out, so the next person to sign in doesn't see it.
+  // Clear the tray and cached data on sign-out, so the next person to sign in doesn't see them.
   useEffect(() => {
-    if (!isLoading && session === null) dispatch({ type: 'clear' });
+    if (!isLoading && session === null) {
+      dispatch({ type: 'clear' });
+      queryClient.clear();
+    }
   }, [isLoading, session, dispatch]);
 
   useEffect(() => {

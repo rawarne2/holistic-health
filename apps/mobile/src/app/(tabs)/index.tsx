@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
@@ -21,6 +21,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 export default function TodayScreen() {
   const queryClient = useQueryClient();
   const { tray, dispatch } = useTray();
+  const insets = useSafeAreaInsets();
   const today = dayKey(new Date());
   const meals = useQuery({ queryKey: ['meals', today], queryFn: () => mealsForDay(new Date()) });
 
@@ -48,6 +49,9 @@ export default function TodayScreen() {
     setDeleteError(null);
     if (timer.current) clearTimeout(timer.current);
     if (pendingDelete) void removeForReal(pendingDelete); // only one undo at a time
+    // Don't leave the tray editing a meal that is going away. Undo brings the meal back but leaves the tray
+    // cleared; tap the meal again to edit it.
+    if (tray.editingMealId === meal.id) dispatch({ type: 'clear' });
     setPendingDelete(meal);
     timer.current = setTimeout(() => void removeForReal(meal), UNDO_MS);
   }
@@ -86,7 +90,9 @@ export default function TodayScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          // The tab bar sits on top of the home-indicator area, so clear both.
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + BottomTabInset + Spacing.four }]}>
           <ThemedText type="subtitle">Today</ThemedText>
 
           <ThemedView type="backgroundElement" style={styles.card}>
@@ -161,7 +167,7 @@ export default function TodayScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { padding: Spacing.four, paddingBottom: BottomTabInset + Spacing.four, gap: Spacing.three },
+  content: { padding: Spacing.four, gap: Spacing.three },
   mealCard: { borderRadius: Spacing.three },
   mealBody: { padding: Spacing.three, gap: Spacing.two },
   deleteLink: { position: 'absolute', top: Spacing.three, right: Spacing.three },

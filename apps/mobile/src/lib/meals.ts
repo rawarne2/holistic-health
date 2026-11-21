@@ -39,6 +39,20 @@ const sortItems = (meal: Meal): Meal => ({
   meal_items: [...meal.meal_items].sort((a, b) => a.position - b.position),
 });
 
+/** A Supabase error that keeps its Postgres error code, so callers can tell failures apart. */
+export class DbError extends Error {
+  constructor(
+    message: string,
+    readonly code: string | undefined,
+  ) {
+    super(message);
+    this.name = 'DbError';
+  }
+}
+
+/** `save_meal` raises P0002 when the meal being edited no longer exists (or is not yours). */
+export const isMealNotFound = (error: unknown): boolean => error instanceof DbError && error.code === 'P0002';
+
 /** Creates a meal, or rewrites the meal `mealId` when editing. Returns the meal's id. */
 export async function saveMeal(input: {
   mealId: string | null;
@@ -52,7 +66,7 @@ export async function saveMeal(input: {
     p_meal_type: input.mealType,
     p_items: mealItemRows(input.items),
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error.message, error.code);
   return z.string().parse(data);
 }
 
