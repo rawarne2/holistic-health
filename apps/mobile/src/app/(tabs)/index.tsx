@@ -1,14 +1,15 @@
-import { sumNutrients } from '@hh/shared';
+import { sumNutrients, trayItemFromLogged } from '@hh/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Spacing } from '@/constants/theme';
+import { newTrayKey, useTray } from '@/ctx/tray';
 import { dayKey } from '@/lib/day';
 import { deleteMeal, mealsForDay, type Meal } from '@/lib/meals';
 
@@ -19,6 +20,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 export default function TodayScreen() {
   const queryClient = useQueryClient();
+  const { tray, dispatch } = useTray();
   const today = dayKey(new Date());
   const meals = useQuery({ queryKey: ['meals', today], queryFn: () => mealsForDay(new Date()) });
 
@@ -55,6 +57,29 @@ export default function TodayScreen() {
     setPendingDelete(null);
   }
 
+  function openForEdit(meal: Meal) {
+    if (pendingDelete?.id === meal.id) return; // already deleted, just waiting out the undo window
+    if (tray.editingMealId === meal.id) {
+      router.push('/tray'); // the tray already holds this meal
+      return;
+    }
+    const start = () => {
+      dispatch({
+        type: 'edit',
+        mealId: meal.id,
+        eatenAt: meal.eaten_at,
+        mealType: meal.meal_type,
+        items: meal.meal_items.map((item) => trayItemFromLogged(item, newTrayKey())),
+      });
+      router.push('/tray');
+    };
+    if (tray.items.length === 0) return start();
+    Alert.alert('Replace the meal you are building?', 'Its items will be removed from the tray.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Replace', style: 'destructive', onPress: start },
+    ]);
+  }
+
   const visible = (meals.data ?? []).filter((meal) => meal.id !== pendingDelete?.id);
   const totals = sumNutrients(visible.flatMap((meal) => meal.meal_items));
 
@@ -87,32 +112,44 @@ export default function TodayScreen() {
           {meals.isSuccess && visible.length === 0 ? (
             <View style={styles.empty}>
               <ThemedText themeColor="textSecondary">Nothing logged yet.</ThemedText>
-              <Button label="Log a food" onPress={() => router.navigate('/log')} />
+              <Button label="Log food" onPress={() => router.navigate('/log')} />
             </View>
           ) : null}
 
           {visible.map((meal) => (
-            <ThemedView key={meal.id} type="backgroundElement" style={styles.card}>
-              <View style={styles.mealHeader}>
-                <ThemedText type="smallBold">
-                  {capitalize(meal.meal_type)} · {timeOf(meal.eaten_at)}
-                </ThemedText>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${meal.meal_type}`} onPress={() => startDelete(meal)}>
-                  <ThemedText type="linkPrimary">Delete</ThemedText>
-                </Pressable>
-              </View>
-              {meal.meal_items.map((item) => (
-                <View key={item.id} style={styles.item}>
-                  <View style={styles.itemText}>
-                    <ThemedText>{item.name}</ThemedText>
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {[item.detail, item.portion_label].filter(Boolean).join(' · ')}
-                      {item.numbers_from === 'estimate' ? ' · estimated' : ''}
-                    </ThemedText>
-                  </View>
-                  <ThemedText type="smallBold">{Math.round(item.kcal)} kcal</ThemedText>
+            <ThemedView key={meal.id} type="backgroundElement" style={styles.mealCard}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${meal.meal_type}, ${timeOf(meal.eaten_at)}`}
+                onPress={() => openForEdit(meal)}
+                style={styles.mealBody}>
+                <View style={styles.mealHeader}>
+                  <ThemedText type="smallBold">
+                    {capitalize(meal.meal_type)} · {timeOf(meal.eaten_at)}
+                  </ThemedText>
                 </View>
-              ))}
+                {meal.meal_items.map((item) => (
+                  <View key={item.id} style={styles.item}>
+                    <View style={styles.itemText}>
+                      <ThemedText>{item.name}</ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {[item.detail, item.portion_label].filter(Boolean).join(' · ')}
+                        {item.numbers_from === 'estimate' ? ' · estimated' : ''}
+                      </ThemedText>
+                    </View>
+                    <ThemedText type="smallBold">{Math.round(item.kcal)} kcal</ThemedText>
+                  </View>
+                ))}
+              </Pressable>
+              {/* A sibling of the tappable body, so tapping Delete never opens the editor. */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${meal.meal_type}`}
+                hitSlop={Spacing.two}
+                onPress={() => startDelete(meal)}
+                style={styles.deleteLink}>
+                <ThemedText type="linkPrimary">Delete</ThemedText>
+              </Pressable>
             </ThemedView>
           ))}
         </ScrollView>
@@ -125,6 +162,9 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
   content: { padding: Spacing.four, paddingBottom: BottomTabInset + Spacing.four, gap: Spacing.three },
+  mealCard: { borderRadius: Spacing.three },
+  mealBody: { padding: Spacing.three, gap: Spacing.two },
+  deleteLink: { position: 'absolute', top: Spacing.three, right: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
   undo: {
     flexDirection: 'row',
@@ -134,7 +174,7 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
   },
   empty: { gap: Spacing.three },
-  mealHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  mealHeader: { paddingRight: Spacing.six, minHeight: Spacing.four },
   item: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.three },
   itemText: { flex: 1 },
   error: { color: '#D92D20' },

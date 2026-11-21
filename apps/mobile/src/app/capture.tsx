@@ -52,7 +52,7 @@ export default function CaptureScreen() {
           <Pressable accessibilityRole="button" onPress={() => router.back()}>
             <ThemedText type="linkPrimary">Close</ThemedText>
           </Pressable>
-          <ThemedText type="subtitle">Describe or photograph</ThemedText>
+          <ThemedText type="subtitle">Photo of meal</ThemedText>
           <ThemedText themeColor="textSecondary">
             Photograph a meal or a gym machine, or type what you ate or did.
           </ThemedText>
@@ -65,6 +65,9 @@ export default function CaptureScreen() {
             placeholderTextColor={theme.textSecondary}
             multiline
           />
+          <ThemedText type="small" themeColor="textSecondary">
+            Tip: tap the mic on your keyboard to say it instead of typing.
+          </ThemedText>
 
           <Button label="Log from text" disabled={note === '' || capture.isPending} onPress={() => capture.mutate({ text: note })} />
           <Button label="Take a photo" disabled={capture.isPending} onPress={() => captureFrom('camera')} />
