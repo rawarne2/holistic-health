@@ -63,8 +63,7 @@ begin
   begin
     perform public.save_meal(null, now(), 'lunch', '[]'::jsonb);
     raise exception 'FAIL: saved an empty meal';
-  exception when others then
-    if sqlerrm like 'FAIL:%' then raise; end if;
+  exception when sqlstate '22023' then null;
   end;
 
   -- Time eaten cannot be in the future (one minute of clock skew allowed)
@@ -73,8 +72,7 @@ begin
       {"food_id":null,"name":"Zzqx","detail":null,"brand":null,"amount":1,"basis_unit":"g","portion_label":null,"kcal":1,"protein_g":0,"carbs_g":0,"fat_g":0,"numbers_from":"estimate"}
     ]'::jsonb);
     raise exception 'FAIL: saved a meal in the future';
-  exception when others then
-    if sqlerrm like 'FAIL:%' then raise; end if;
+  exception when sqlstate '22023' then null;
   end;
 
   raise notice 'PASS: save_meal and recent_foods';
