@@ -21,14 +21,23 @@ function whenLabel(iso: string): string {
 /** One past meal in Recents: label, when, what was in it, and calories. */
 export function MealRow({ meal, onPress }: { meal: Meal; onPress: () => void }) {
   const kcal = Math.round(sumNutrients(meal.meal_items).kcal);
+  const when = whenLabel(meal.eaten_at);
+  const names = meal.meal_items.map((item) => item.name).join(', ');
+  // Spoken as one sentence, e.g. "Breakfast, today 8:05 AM, 540 calories: oats, banana, coffee".
+  const spokenWhen = when.replace(/^(Today|Yesterday)/, (word) => word.toLowerCase());
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${capitalize(meal.meal_type)}, ${spokenWhen}, ${kcal} calories: ${names}`}
+      accessibilityHint="Adds these items to your meal"
+      onPress={onPress}
+    >
       <ThemedView type="backgroundElement" style={styles.row}>
         <ThemedText type="smallBold">
-          {capitalize(meal.meal_type)} · {whenLabel(meal.eaten_at)} · {kcal} kcal
+          {capitalize(meal.meal_type)} · {when} · {kcal} kcal
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-          {meal.meal_items.map((item) => item.name).join(', ')}
+          {names}
         </ThemedText>
       </ThemedView>
     </Pressable>

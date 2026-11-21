@@ -19,9 +19,12 @@ export function FoodRow({ food, onPress, thumbnailUri }: Props) {
   const amountLabel = food.serving_label ?? `100 ${food.basis_unit}`;
   const secondLine = [food.detail, food.brand].filter(Boolean).join(' · ');
   const tag = food.is_mine ? 'Mine' : food.times_logged > 0 ? 'Logged before' : null;
+  const kcal = Math.round(nutrientsFor(food, amount).kcal);
+  // Spoken as one sentence, e.g. "Greek yogurt, Plain, Fage, 146 calories per 1 cup, Mine".
+  const spoken = [food.name, food.detail, food.brand, `${kcal} calories per ${amountLabel}`, tag].filter(Boolean).join(', ');
 
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}>
+    <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Choose how much to add" onPress={onPress}>
       <ThemedView type="backgroundElement" style={styles.row}>
         {thumbnailUri ? (
           <Image source={{ uri: thumbnailUri }} style={styles.thumbnail} contentFit="cover" accessibilityLabel={`${food.name} label`} />
@@ -40,7 +43,7 @@ export function FoodRow({ food, onPress, thumbnailUri }: Props) {
           ) : null}
         </View>
         <View style={styles.numbers}>
-          <ThemedText type="smallBold">{Math.round(nutrientsFor(food, amount).kcal)} kcal</ThemedText>
+          <ThemedText type="smallBold">{kcal} kcal</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {amountLabel}
           </ThemedText>

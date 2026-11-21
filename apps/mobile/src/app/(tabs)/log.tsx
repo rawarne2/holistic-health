@@ -1,8 +1,8 @@
 import { trayItemFromLogged, type Food, type MealType, type TrayItem } from '@hh/shared';
-import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, StyleSheet, TextInput, View } from 'react-native';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -12,8 +12,8 @@ import { MealRow } from '@/components/meal-row';
 import { PortionSheet } from '@/components/portion-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { TrayBar } from '@/components/tray-bar';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { TRAY_BAR_HEIGHT, TrayBar, useTrayBarBottom } from '@/components/tray-bar';
+import { Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
 import { useTheme } from '@/hooks/use-theme';
 import { labelPhotoUrls, recentFoods, searchFoods, type RecentFood } from '@/lib/foods';
@@ -21,8 +21,6 @@ import { recentMeals, type Meal } from '@/lib/meals';
 import { useDebounced } from '@/lib/use-debounced';
 
 const MIN_QUERY_LENGTH = 2;
-/** Room under the list so the tray bar never covers the last row. */
-const TRAY_BAR_ROOM = 56;
 const MEAL_FILTERS: (MealType | 'all')[] = ['all', 'breakfast', 'lunch', 'dinner', 'snack'];
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -32,12 +30,20 @@ type Row = { kind: 'search'; food: Food } | { kind: 'recent'; food: RecentFood }
 
 export default function LogScreen() {
   const theme = useTheme();
-  const { dispatch } = useTray();
+  const { tray, dispatch } = useTray();
+  const trayBarBottom = useTrayBarBottom();
   const [text, setText] = useState('');
   const [selected, setSelected] = useState<Selected | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [recents, setRecents] = useState<'foods' | 'meals'>('foods');
   const [mealFilter, setMealFilter] = useState<MealType | 'all'>('all');
+
+  // "Added … to this meal." goes stale once the tray is logged or cleared, or you leave this screen.
+  const trayEmpty = tray.items.length === 0;
+  useEffect(() => {
+    if (trayEmpty) setJustAdded(null);
+  }, [trayEmpty]);
+  useFocusEffect(useCallback(() => () => setJustAdded(null), []));
 
   const query = useDebounced(text.trim(), 250);
   const searching = query.length >= MIN_QUERY_LENGTH;
@@ -46,6 +52,8 @@ export default function LogScreen() {
     queryKey: ['foods', 'search', query],
     queryFn: () => searchFoods(query),
     enabled: searching,
+    // Keep showing the last results while the next search runs, instead of flashing "Searching…".
+    placeholderData: keepPreviousData,
   });
   const foods = useQuery({ queryKey: ['foods', 'recent'], queryFn: recentFoods });
   const meals = useQuery({ queryKey: ['meals', 'recent'], queryFn: () => recentMeals(), enabled: recents === 'meals' });
@@ -75,6 +83,7 @@ export default function LogScreen() {
     queryFn: () => labelPhotoUrls(photoPaths),
     enabled: photoPaths.length > 0,
     staleTime: 50 * 60 * 1000,
+    placeholderData: keepPreviousData,
   });
 
   function onDone(item: TrayItem) {
@@ -86,16 +95,36 @@ export default function LogScreen() {
 
   /** Adds an exact copy of a past meal's items to the tray, then opens the tray. */
   function relog(meal: Meal) {
-    dispatch({ type: 'add', items: meal.meal_items.map((item) => trayItemFromLogged(item, newTrayKey())) });
     setJustAdded(null);
-    router.push('/tray');
+    if (meal.id === tray.editingMealId) {
+      router.push('/tray'); // the tray already holds this meal
+      return;
+    }
+    const addAndOpen = () => {
+      dispatch({ type: 'add', items: meal.meal_items.map((item) => trayItemFromLogged(item, newTrayKey())) });
+      router.push('/tray');
+    };
+    if (!tray.editingMealId) return addAndOpen();
+    Alert.alert("You're editing a meal", 'Add these items to it, or drop your unsaved changes and log them as a new meal.', [
+      { text: 'Add to it', onPress: addAndOpen },
+      {
+        text: 'Start a new meal',
+        onPress: () => {
+          dispatch({ type: 'clear' });
+          addAndOpen();
+        },
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   }
 
   let emptyMessage: string | null = null;
-  const noMatch = searching && results.isSuccess && rows.length === 0;
+  // While a new search runs, the last results stand in (placeholder data); an empty stand-in is not a "no match".
+  const waitingOnSearch = searching && results.isPlaceholderData && rows.length === 0;
+  const noMatch = searching && results.isSuccess && !results.isPlaceholderData && rows.length === 0;
   if (active.isError) {
     emptyMessage = active.error.message;
-  } else if (active.isPending) {
+  } else if (active.isPending || waitingOnSearch) {
     emptyMessage = searching ? 'Searching…' : 'Loading…';
   } else if (rows.length === 0) {
     if (searching) emptyMessage = `No match for "${query}".`;
@@ -139,9 +168,9 @@ export default function LogScreen() {
 
           <View style={styles.block}>
             <ThemedText type="smallBold">Recents</ThemedText>
-            <View style={styles.chips}>
-              <Chip label="Foods" selected={recents === 'foods'} onPress={() => setRecents('foods')} />
-              <Chip label="Meals" selected={recents === 'meals'} onPress={() => setRecents('meals')} />
+            <View style={styles.chips} accessibilityRole="tablist">
+              <Chip label="Foods" role="tab" selected={recents === 'foods'} onPress={() => setRecents('foods')} />
+              <Chip label="Meals" role="tab" selected={recents === 'meals'} onPress={() => setRecents('meals')} />
             </View>
             {recents === 'meals' ? (
               <View style={styles.chips}>
@@ -168,6 +197,9 @@ export default function LogScreen() {
           <View style={styles.option}>
             <Button label="Photo of meal" kind="secondary" onPress={() => router.push('/capture')} />
           </View>
+          <View style={styles.option}>
+            <Button label="Create a food" kind="secondary" onPress={() => router.push('/food-new')} />
+          </View>
         </View>
       ) : null}
     </View>
@@ -180,7 +212,8 @@ export default function LogScreen() {
           data={rows}
           keyExtractor={(row) => (row.kind === 'meal' ? `meal:${row.meal.id}` : `${row.kind}:${row.food.id}`)}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.content}
+          // Clear the floating tray bar: its offset from the bottom, its height, and a gap above it.
+          contentContainerStyle={[styles.content, { paddingBottom: trayBarBottom + TRAY_BAR_HEIGHT + Spacing.four }]}
           ListHeaderComponent={header}
           renderItem={({ item: row }) => {
             if (row.kind === 'meal') return <MealRow meal={row.meal} onPress={() => relog(row.meal)} />;
@@ -218,7 +251,7 @@ export default function LogScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { padding: Spacing.four, paddingBottom: BottomTabInset + Spacing.four + TRAY_BAR_ROOM },
+  content: { padding: Spacing.four },
   header: { gap: Spacing.three, marginBottom: Spacing.three },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
   // The option buttons share a row and wrap onto the next line on narrow phones.
