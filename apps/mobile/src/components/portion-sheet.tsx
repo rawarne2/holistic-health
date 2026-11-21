@@ -37,16 +37,25 @@ type Props = {
   food: Food | null;
   /** Start from this amount and label instead of the food's default (Recents, or editing a tray item). */
   initial?: Initial | null;
+  /** Fetch the food's named portions. Off when the food has no database id (a tray item without one). */
+  fetchPortions?: boolean;
   onClose: () => void;
   onDone: (item: TrayItem) => void;
 };
 
 /** Pick how much of a food you had, then add it to the meal tray (or update it there). */
-export function PortionSheet({ food, initial = null, onClose, onDone }: Props) {
+export function PortionSheet({ food, initial = null, fetchPortions = true, onClose, onDone }: Props) {
   return (
     <Modal visible={food !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       {food ? (
-        <PortionForm key={initial?.key ?? food.id} food={food} initial={initial} onClose={onClose} onDone={onDone} />
+        <PortionForm
+          key={initial?.key ?? food.id}
+          food={food}
+          initial={initial}
+          fetchPortions={fetchPortions}
+          onClose={onClose}
+          onDone={onDone}
+        />
       ) : null}
     </Modal>
   );
@@ -55,16 +64,22 @@ export function PortionSheet({ food, initial = null, onClose, onDone }: Props) {
 function PortionForm({
   food,
   initial,
+  fetchPortions,
   onClose,
   onDone,
 }: {
   food: Food;
   initial: Initial | null;
+  fetchPortions: boolean;
   onClose: () => void;
   onDone: (item: TrayItem) => void;
 }) {
   const theme = useTheme();
-  const portions = useQuery({ queryKey: ['foods', 'portions', food.id], queryFn: () => foodPortions(food.id) });
+  const portions = useQuery({
+    queryKey: ['foods', 'portions', food.id],
+    queryFn: () => foodPortions(food.id),
+    enabled: fetchPortions,
+  });
 
   const [portion, setPortion] = useState<Portion | null>(() => (initial ? null : defaultPortion(food, [])));
   const [quantityText, setQuantityText] = useState('1');

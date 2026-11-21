@@ -34,9 +34,13 @@ export function TrayProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((saved) => {
-        if (clearedEarly.current) return AsyncStorage.removeItem(STORAGE_KEY);
-        // Items added before the saved tray was read win over it; keep them on the phone instead.
-        if (latest.current.items.length > 0) return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(latest.current));
+        if (clearedEarly.current || latest.current.items.length > 0) {
+          // From here on, changes are saved by the effect below, even while these writes run.
+          restored.current = true;
+          if (clearedEarly.current) return AsyncStorage.removeItem(STORAGE_KEY);
+          // Items added before the saved tray was read win over it; keep them on the phone instead.
+          return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(latest.current));
+        }
         if (!saved) return;
         const parsed: unknown = JSON.parse(saved);
         if (looksLikeTray(parsed)) baseDispatch({ type: 'restore', state: { ...emptyTray, ...parsed } });

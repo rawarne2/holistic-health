@@ -9,8 +9,8 @@ import {
 } from '@hh/shared';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -35,8 +35,9 @@ function asFood(item: TrayItem): Food {
     source: item.numbersFrom === 'database' ? 'usda_sr_legacy' : 'manual',
     basis_unit: item.basisUnit,
     ...item.per100,
-    serving_label: null,
-    serving_amount: null,
+    // Offer the item's current portion as a chip.
+    serving_label: item.portionLabel,
+    serving_amount: item.amount,
     label_photo_path: null,
     is_mine: false,
     times_logged: 0,
@@ -48,36 +49,46 @@ export default function TrayScreen() {
   const queryClient = useQueryClient();
   const { tray, dispatch } = useTray();
   const [editing, setEditing] = useState<TrayItem | null>(null);
-  const now = new Date();
+  // The latest time you can pick; refreshed on focus and every minute so it never falls behind.
+  const [now, setNow] = useState(() => new Date());
+  useFocusEffect(useCallback(() => setNow(new Date()), []));
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const eatenAt = resolvedEatenAt(tray, now);
   const mealType = resolvedMealType(tray, now);
   const totals = trayTotals(tray.items);
   const isEdit = tray.editingMealId !== null;
 
-  async function refresh() {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['meals'] }),
-      queryClient.invalidateQueries({ queryKey: ['foods'] }),
-    ]);
+  // Close first, then clear, so the screen never shows an empty tray; refetch in the background.
+  function finish() {
+    router.back();
+    dispatch({ type: 'clear' });
+    void queryClient.invalidateQueries({ queryKey: ['meals'] });
+    void queryClient.invalidateQueries({ queryKey: ['foods'] });
   }
 
   const save = useMutation({
-    mutationFn: () => saveMeal({ mealId: tray.editingMealId, eatenAt, mealType, items: tray.items }),
-    onSuccess: async () => {
-      dispatch({ type: 'clear' });
-      await refresh();
-      router.back();
+    mutationFn: () => {
+      // Resolve the time now, not at the last render, so a tray left open logs the current time.
+      const at = new Date();
+      return saveMeal({
+        mealId: tray.editingMealId,
+        eatenAt: resolvedEatenAt(tray, at),
+        mealType: resolvedMealType(tray, at),
+        items: tray.items,
+      });
     },
+    onSuccess: finish,
   });
 
   const remove = useMutation({
     mutationFn: () => deleteMeal(tray.editingMealId!),
-    onSuccess: async () => {
-      dispatch({ type: 'clear' });
-      await refresh();
-      router.back();
-    },
+    onSuccess: finish,
   });
+
+  const busy = save.isPending || remove.isPending;
 
   function confirmDelete() {
     Alert.alert('Delete this meal?', 'This cannot be undone.', [
@@ -118,7 +129,9 @@ export default function TrayScreen() {
 
           {tray.items.map((item) => (
             <ThemedView key={item.key} type="backgroundElement" style={styles.item}>
-              <Pressable accessibilityRole="button" style={styles.itemText} onPress={() => setEditing(item)}>
+              <Pressable accessibilityRole="button" style={styles.itemText} onPress={() => {
+                  if (!busy) setEditing(item);
+                }}>
                 <ThemedText type="smallBold">{item.name}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
                   {item.portionLabel}
@@ -129,7 +142,10 @@ export default function TrayScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${item.name}`}
-                onPress={() => dispatch({ type: 'remove', key: item.key })}>
+                disabled={busy}
+                onPress={() => {
+                  if (!busy) dispatch({ type: 'remove', key: item.key });
+                }}>
                 <ThemedText type="linkPrimary">Remove</ThemedText>
               </Pressable>
             </ThemedView>
@@ -137,6 +153,7 @@ export default function TrayScreen() {
 
           <View style={styles.block}>
             <ThemedText type="smallBold">Time eaten</ThemedText>
+            {/* iOS only for now: Android needs DateTimePickerAndroid.open before Android ships. */}
             <DateTimePicker
               value={eatenAt}
               mode="datetime"
@@ -177,15 +194,24 @@ export default function TrayScreen() {
 
           <Button
             label={save.isPending ? 'Saving…' : isEdit ? 'Save changes' : 'Log meal'}
-            disabled={tray.items.length === 0 || save.isPending}
+            disabled={tray.items.length === 0 || busy}
             onPress={() => save.mutate()}
           />
-          {isEdit ? <Button label="Delete meal" kind="secondary" onPress={confirmDelete} /> : null}
+          {isEdit ? (
+            <Button
+              label={remove.isPending ? 'Deleting…' : 'Delete meal'}
+              kind="secondary"
+              disabled={busy}
+              onPress={confirmDelete}
+            />
+          ) : null}
         </ScrollView>
       </SafeAreaView>
 
       <PortionSheet
         food={editing ? asFood(editing) : null}
+        // A tray item without a database food has no named portions to fetch.
+        fetchPortions={editing ? editing.foodId !== null : true}
         initial={editing ? { amount: editing.amount, portionLabel: editing.portionLabel, key: editing.key } : null}
         onClose={() => setEditing(null)}
         onDone={(item) => {
