@@ -51,3 +51,19 @@ export function mixRecents<
   // estimates passed, those arrays are empty, so leaving their kinds out of the type is sound.
   return [...dated.map(({ entry }) => entry), ...neverLogged] as RecentEntry<F, M, E>[];
 }
+
+/** The lowercase words of a name or query, split on spaces and punctuation. */
+const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * Items whose name matches a search: every word typed starts some word of the name, ignoring case
+ * ("app" and "red apple" both match "Red apple"). Keeps the order given; a blank query matches nothing.
+ */
+export function matchByName<E extends { name: string }>(items: E[], query: string): E[] {
+  const wanted = words(query);
+  if (wanted.length === 0) return [];
+  return items.filter((item) => {
+    const have = words(item.name);
+    return wanted.every((word) => have.some((name) => name.startsWith(word)));
+  });
+}

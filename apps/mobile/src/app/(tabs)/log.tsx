@@ -18,7 +18,7 @@ import { newTrayKey, useTray } from '@/ctx/tray';
 import { useTheme } from '@/hooks/use-theme';
 import { labelPhotoUrls, recentFoods, searchFoods, type RecentFood } from '@/lib/foods';
 import { recentMeals, recentUnmatchedItems, type Meal, type UnmatchedItem } from '@/lib/meals';
-import { estimateKey, mixRecents, pastMeals } from '@/lib/recents';
+import { estimateKey, matchByName, mixRecents, pastMeals } from '@/lib/recents';
 import { useDebounced } from '@/lib/use-debounced';
 
 const MIN_QUERY_LENGTH = 2;
@@ -84,6 +84,9 @@ export default function LogScreen() {
     router.push(href);
   }
 
+  /** Opens the capture screen to type or dictate what you ate. */
+  const describe = () => go({ pathname: '/capture', params: { mode: 'text' } });
+
   const query = useDebounced(text.trim(), 250);
   const searching = query.length >= MIN_QUERY_LENGTH;
 
@@ -96,15 +99,26 @@ export default function LogScreen() {
   });
   const foods = useQuery({ queryKey: ['foods', 'recent'], queryFn: recentFoods });
   const meals = useQuery({ queryKey: ['meals', 'recent'], queryFn: () => recentMeals(), enabled: recents !== 'items' });
-  const estimates = useQuery({ queryKey: ['meals', 'unmatched'], queryFn: () => recentUnmatchedItems(), enabled: recents !== 'meals' });
+  // Searching needs these too: what you ate without a database food is matched by name and listed first.
+  const estimates = useQuery({
+    queryKey: ['meals', 'unmatched'],
+    queryFn: () => recentUnmatchedItems(),
+    enabled: searching || recents !== 'meals',
+  });
   const multiItemMeals = pastMeals(meals.data ?? []);
 
   // One list, whatever it shows, so the search box in its header keeps focus when the mode changes.
   let rows: Row[];
   let shown: (typeof results | typeof foods | typeof meals | typeof estimates)[];
   if (searching) {
-    shown = [results];
-    rows = (results.data ?? []).map((food) => ({ kind: 'search', food }));
+    shown = [results, estimates];
+    // Wait for both, so what you ate doesn't pop in above database results already on screen.
+    rows = estimates.isPending
+      ? []
+      : [
+          ...matchByName(estimates.data ?? [], query).map(estimateRow),
+          ...(results.data ?? []).map((food): Row => ({ kind: 'search', food })),
+        ];
   } else if (recents === 'items') {
     shown = [foods, estimates];
     rows =
@@ -225,6 +239,9 @@ export default function LogScreen() {
               <Button label="Photo of meal" kind="secondary" onPress={() => go('/capture')} />
             </View>
             <View style={styles.option}>
+              <Button label="Describe" kind="secondary" onPress={describe} />
+            </View>
+            <View style={styles.option}>
               <Button label="Manual entry" kind="secondary" onPress={() => go('/food-new')} />
             </View>
           </View>
@@ -254,6 +271,9 @@ export default function LogScreen() {
           </View>
           <View style={styles.option}>
             <Button label="Photo of meal" kind="secondary" onPress={() => go('/capture')} />
+          </View>
+          <View style={styles.option}>
+            <Button label="Describe" kind="secondary" onPress={describe} />
           </View>
           <View style={styles.option}>
             <Button label="Create a food" kind="secondary" onPress={() => go('/food-new')} />
@@ -331,9 +351,9 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.four },
   header: { gap: Spacing.three, marginBottom: Spacing.three },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
-  // The option buttons share a row and wrap onto the next line on narrow phones.
+  // The option buttons sit two to a row, in equal widths; a long label wraps inside its button.
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  option: { flexGrow: 1 },
+  option: { flexBasis: '40%', flexGrow: 1 },
   block: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   separator: { height: Spacing.two },
