@@ -90,6 +90,8 @@ function PortionForm({
   // Once the food's named portions arrive, start from the first one ("1 large" beats "100 g"),
   // unless we were given an amount to start from (then select its portion, if it names one).
   useEffect(() => {
+    // Never overwrite something you already changed (`initial` is a new object every render).
+    if (touched) return;
     if (initial) {
       // Preselect the portion the starting label names ("2 x 1 large"), so "How many" can be edited.
       // The amount stays as it was: `untouched` below keeps it until something changes.
@@ -108,7 +110,7 @@ function PortionForm({
       setQuantityText('1');
       setAmountText(trimNumber(first.amount));
     }
-  }, [portions.data, food, initial]);
+  }, [portions.data, food, initial, touched]);
 
   const choices = portionChoices(food, portions.data ?? []);
   const quantity = Number.parseFloat(quantityText);
