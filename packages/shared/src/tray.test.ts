@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   emptyTray,
+  itemCountLabel,
   itemNutrients,
   mealItemRows,
   mealSignature,
   parsePortionLabel,
+  renameTrayItem,
   resolvedEatenAt,
   resolvedMealType,
   trayItemFromFood,
@@ -358,5 +360,31 @@ describe("parsePortionLabel", () => {
     expect(parsePortionLabel("x 1 large")).toBeNull();
     expect(parsePortionLabel("0 x 1 large")).toBeNull();
     expect(parsePortionLabel("")).toBeNull();
+  });
+});
+
+describe("itemCountLabel", () => {
+  it("says item for one and items for any other count", () => {
+    expect(itemCountLabel(1)).toBe("1 item");
+    expect(itemCountLabel(3)).toBe("3 items");
+    expect(itemCountLabel(0)).toBe("0 items");
+  });
+});
+
+describe("renameTrayItem", () => {
+  const apple = trayItemsFromDraft(
+    {
+      meal_type: "snack",
+      items: [{ name: "Apple", quantity: 1, unit: "medium", grams: 180, kcal: 95, protein_g: 0.5, carbs_g: 25, fat_g: 0.3, confidence: "high" }],
+    },
+    () => "k1",
+  )[0];
+
+  it("trims the new name and keeps everything else", () => {
+    expect(renameTrayItem(apple, "  Green apple ")).toEqual({ ...apple, name: "Green apple" });
+  });
+
+  it("keeps the old name when the new one is blank", () => {
+    expect(renameTrayItem(apple, "   ")).toBe(apple);
   });
 });

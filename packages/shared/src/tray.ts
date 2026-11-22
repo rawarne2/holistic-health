@@ -150,6 +150,17 @@ export function trayItemsFromDraft(meal: MealDraft, newKey: () => string): TrayI
     });
 }
 
+/** "1 item", "3 items": a count of things to log, never called a meal. */
+export function itemCountLabel(count: number): string {
+  return `${count} ${count === 1 ? "item" : "items"}`;
+}
+
+/** The item with a new name, trimmed. A blank name keeps the old one. */
+export function renameTrayItem(item: TrayItem, name: string): TrayItem {
+  const trimmed = name.trim();
+  return trimmed ? { ...item, name: trimmed } : item;
+}
+
 export function itemNutrients(item: TrayItem): Nutrients {
   return nutrientsFor(item.per100, item.amount);
 }
