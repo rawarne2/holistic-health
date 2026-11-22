@@ -11,16 +11,22 @@ export const Colors = {
   light: {
     text: '#000000',
     background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    backgroundElement: '#E6E7EC',
+    backgroundSelected: '#D2D4DB',
+    textSecondary: '#4A4E57',
+    /** Blue for primary actions and selected state. White (onAccent) on it is 5.15:1. */
+    accent: '#0A66E8',
+    onAccent: '#FFFFFF',
   },
   dark: {
     text: '#ffffff',
     background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    backgroundElement: '#2A2B30',
+    backgroundSelected: '#3A3D44',
+    textSecondary: '#C2C6CD',
+    /** Blue for primary actions and selected state. White (onAccent) on it is 4.63:1; it is 4.53:1 against the black background. */
+    accent: '#1F6FEB',
+    onAccent: '#FFFFFF',
   },
 } as const;
 

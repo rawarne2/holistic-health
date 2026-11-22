@@ -16,8 +16,10 @@ type Props = {
 export function Chip({ label, selected, onPress, role = 'button' }: Props) {
   return (
     <Pressable accessibilityRole={role} accessibilityState={{ selected }} onPress={onPress}>
-      <ThemedView type={selected ? 'backgroundSelected' : 'backgroundElement'} style={styles.chip}>
-        <ThemedText type={selected ? 'smallBold' : 'small'}>{label}</ThemedText>
+      <ThemedView type={selected ? 'accent' : 'backgroundElement'} style={styles.chip}>
+        <ThemedText type={selected ? 'smallBold' : 'small'} themeColor={selected ? 'onAccent' : undefined}>
+          {label}
+        </ThemedText>
       </ThemedView>
     </Pressable>
   );

@@ -41,11 +41,13 @@ export function TrayBar() {
       onPress={() => router.push('/tray')}
       style={[styles.wrap, { bottom }]}
     >
-      <ThemedView type="backgroundSelected" style={styles.bar}>
-        <ThemedText type="smallBold" numberOfLines={1} style={styles.label}>
+      <ThemedView type="accent" style={styles.bar}>
+        <ThemedText type="smallBold" themeColor="onAccent" numberOfLines={1} style={styles.label}>
           {parts.join(' · ')}
         </ThemedText>
-        <ThemedText type="smallBold">Review ›</ThemedText>
+        <ThemedText type="smallBold" themeColor="onAccent">
+          Review ›
+        </ThemedText>
       </ThemedView>
     </Pressable>
   );
@@ -59,6 +61,12 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     padding: Spacing.three,
     borderRadius: Spacing.three,
+    // A soft drop shadow lifts the bar off the content (iOS shadow; elevation on Android).
+    shadowColor: '#000000',
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
   },
   label: { flexShrink: 1 },
 });

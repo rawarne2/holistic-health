@@ -13,14 +13,17 @@ type Props = {
 };
 
 export function Button({ label, onPress, disabled = false, kind = 'primary' }: Props) {
+  const primary = kind === 'primary';
   return (
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
       style={disabled ? styles.disabled : null}>
-      <ThemedView type={kind === 'primary' ? 'backgroundSelected' : 'backgroundElement'} style={styles.button}>
-        <ThemedText type="smallBold">{label}</ThemedText>
+      <ThemedView type={primary ? 'accent' : 'backgroundElement'} style={styles.button}>
+        <ThemedText type="smallBold" themeColor={primary ? 'onAccent' : undefined}>
+          {label}
+        </ThemedText>
       </ThemedView>
     </Pressable>
   );
