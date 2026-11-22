@@ -1,3 +1,4 @@
+import { trayItemsFromDraft } from '@hh/shared';
 import { useMutation } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -5,10 +6,12 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { DraftView } from '@/components/draft-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { newTrayKey, useTray } from '@/ctx/tray';
 import { useTheme } from '@/hooks/use-theme';
 import { postCapture } from '@/lib/api';
 import { prepareImage } from '@/lib/image';
@@ -18,7 +21,20 @@ export default function CaptureScreen() {
   const [text, setText] = useState('');
   const [photoError, setPhotoError] = useState<string | null>(null);
   const capture = useMutation({ mutationFn: postCapture });
+  const { tray, dispatch } = useTray();
   const note = text.trim();
+  const recognisedMeal = capture.data?.kind === 'meal' ? capture.data.meal : null;
+  // Matching recognised items to database foods comes later; for now they go in as estimates.
+  const canAddMeal = recognisedMeal !== null && trayItemsFromDraft(recognisedMeal, () => '').length > 0;
+
+  function addMealToTray() {
+    if (!recognisedMeal) return;
+    const items = trayItemsFromDraft(recognisedMeal, newTrayKey);
+    if (items.length === 0) return;
+    // While editing a logged meal, these join it, like any other food you add.
+    dispatch({ type: 'add', items });
+    router.replace('/tray');
+  }
 
   async function captureFrom(source: 'camera' | 'library') {
     setPhotoError(null);
@@ -76,20 +92,17 @@ export default function CaptureScreen() {
           {capture.isPending ? <ThemedText themeColor="textSecondary">Reading your capture…</ThemedText> : null}
           {photoError ? <ThemedText style={styles.error}>{photoError}</ThemedText> : null}
           {capture.isError ? <ThemedText style={styles.error}>{capture.error.message}</ThemedText> : null}
-          {capture.data ? <DraftView draft={capture.data} /> : null}
+          {capture.data ? (
+            <DraftView
+              draft={capture.data}
+              onAddMeal={recognisedMeal ? addMealToTray : undefined}
+              canAddMeal={canAddMeal}
+              addsToEditedMeal={tray.editingMealId !== null}
+            />
+          ) : null}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
-  );
-}
-
-function Button({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={disabled ? styles.disabled : null}>
-      <ThemedView type="backgroundSelected" style={styles.button}>
-        <ThemedText type="smallBold">{label}</ThemedText>
-      </ThemedView>
-    </Pressable>
   );
 }
 
@@ -98,7 +111,5 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.three },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16, minHeight: 80, textAlignVertical: 'top' },
-  button: { padding: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
-  disabled: { opacity: 0.5 },
   error: { color: '#D92D20' },
 });

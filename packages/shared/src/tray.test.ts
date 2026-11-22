@@ -10,10 +10,13 @@ import {
   resolvedMealType,
   trayItemFromFood,
   trayItemFromLogged,
+  trayItemsFromDraft,
   trayReducer,
   trayTotals,
   uniqueMeals,
   type Food,
+  type MealDraft,
+  type MealItemDraft,
 } from "./index";
 
 const egg: Food = {
@@ -103,6 +106,102 @@ describe("trayItemFromLogged", () => {
     expect(() => trayItemFromLogged(logged(0, { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }), "k")).toThrow(
       /amount/,
     );
+  });
+});
+
+describe("trayItemsFromDraft", () => {
+  const draftItem = (overrides: Partial<MealItemDraft> = {}): MealItemDraft => ({
+    name: "Popcorn",
+    quantity: 3,
+    unit: "cups",
+    grams: 24,
+    kcal: 93,
+    protein_g: 3.1,
+    carbs_g: 18.6,
+    fat_g: 1.1,
+    confidence: "medium",
+    ...overrides,
+  });
+  const meal = (...items: MealItemDraft[]): MealDraft => ({ meal_type: "snack", items });
+  const keys = () => {
+    let n = 0;
+    return () => `d${n++}`;
+  };
+
+  it("turns each recognised item into an estimated tray item with no food", () => {
+    const [item] = trayItemsFromDraft(meal(draftItem()), keys());
+    expect(item).toEqual({
+      key: "d0",
+      foodId: null,
+      name: "Popcorn",
+      detail: null,
+      brand: null,
+      basisUnit: "g",
+      per100: { kcal_per_100: 387.5, protein_g_per_100: 12.9167, carbs_g_per_100: 77.5, fat_g_per_100: 4.5833 },
+      amount: 24,
+      portionLabel: "3 cups",
+      numbersFrom: "estimate",
+    });
+  });
+
+  it("gives back exactly the draft's numbers", () => {
+    const items = trayItemsFromDraft(
+      meal(
+        draftItem(),
+        draftItem({ name: "Butter", quantity: 1, unit: "tbsp", grams: 14.2, kcal: 101.6, protein_g: 0.1, carbs_g: 0, fat_g: 11.5 }),
+        draftItem({ name: "Soda", quantity: 1, unit: "can", grams: 368, kcal: 140, protein_g: 0, carbs_g: 39, fat_g: 0 }),
+      ),
+      keys(),
+    );
+    expect(items.map(itemNutrients)).toEqual([
+      { kcal: 93, protein_g: 3.1, carbs_g: 18.6, fat_g: 1.1 },
+      { kcal: 101.6, protein_g: 0.1, carbs_g: 0, fat_g: 11.5 },
+      { kcal: 140, protein_g: 0, carbs_g: 39, fat_g: 0 },
+    ]);
+    expect(items.map((item) => item.key)).toEqual(["d0", "d1", "d2"]);
+  });
+
+  it("uses a nominal 100 g when the weight is unknown, keeping the numbers", () => {
+    const [item] = trayItemsFromDraft(meal(draftItem({ grams: null })), keys());
+    expect(item.amount).toBe(100);
+    expect(item.per100).toEqual({ kcal_per_100: 93, protein_g_per_100: 3.1, carbs_g_per_100: 18.6, fat_g_per_100: 1.1 });
+    expect(itemNutrients(item)).toEqual({ kcal: 93, protein_g: 3.1, carbs_g: 18.6, fat_g: 1.1 });
+  });
+
+  it("uses a nominal 100 g when the weight is zero or not a number", () => {
+    for (const grams of [0, -5, Number.NaN]) {
+      const [item] = trayItemsFromDraft(meal(draftItem({ grams })), keys());
+      expect(item.amount).toBe(100);
+      expect(itemNutrients(item).kcal).toBe(93);
+    }
+  });
+
+  it("builds a readable portion label", () => {
+    const label = (overrides: Partial<MealItemDraft>) =>
+      trayItemsFromDraft(meal(draftItem(overrides)), keys())[0].portionLabel;
+    expect(label({ quantity: 1, unit: "cup" })).toBe("1 cup");
+    expect(label({ quantity: 0.5, unit: "  bowl " })).toBe("0.5 bowl");
+    expect(label({ quantity: 1 / 3, unit: "slice" })).toBe("0.33 slice");
+    expect(label({ quantity: 2, unit: "" })).toBe("2");
+    expect(label({ quantity: 0, unit: "handful" })).toBe("handful");
+    expect(label({ quantity: 0, unit: " ", grams: 24 })).toBe("24 g");
+  });
+
+  it("skips items with negative calories or numbers that are not finite", () => {
+    const items = trayItemsFromDraft(
+      meal(
+        draftItem({ name: "Bad kcal", kcal: -1 }),
+        draftItem({ name: "NaN protein", protein_g: Number.NaN }),
+        draftItem({ name: "Infinite fat", fat_g: Number.POSITIVE_INFINITY }),
+        draftItem({ name: "Kept" }),
+      ),
+      keys(),
+    );
+    expect(items.map((item) => item.name)).toEqual(["Kept"]);
+  });
+
+  it("returns nothing for a meal with no items", () => {
+    expect(trayItemsFromDraft(meal(), keys())).toEqual([]);
   });
 });
 

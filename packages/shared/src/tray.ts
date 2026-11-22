@@ -1,3 +1,4 @@
+import type { MealDraft, MealItemDraft } from "./capture";
 import { mealTypeForHour, nutrientsFor, sumNutrients, type Food, type MealType, type Nutrients, type Per100 } from "./food";
 
 export type NumbersFrom = "database" | "label" | "estimate";
@@ -99,6 +100,54 @@ export function trayItemFromLogged(item: LoggedItem, key: string): TrayItem {
     portionLabel: item.portion_label ?? `${item.amount} ${item.basis_unit}`,
     numbersFrom: item.numbers_from,
   };
+}
+
+/** Grams to log for a recognised item whose weight the AI could not give. */
+const NOMINAL_GRAMS = 100;
+
+/** "1 cup", "0.5 bowl", or just the unit or the weight when the quantity is missing. */
+function draftPortionLabel(item: MealItemDraft, amount: number): string {
+  const unit = item.unit.trim();
+  const quantity =
+    Number.isFinite(item.quantity) && item.quantity > 0 ? String(Math.round(item.quantity * 100) / 100) : "";
+  const label = [quantity, unit].filter(Boolean).join(" ");
+  return label || `${amount} g`;
+}
+
+/**
+ * Turns what the AI recognised in a meal into tray items, marked as estimates.
+ * Each item logs the draft's calories and macros as they are. When the AI gave no weight
+ * (grams null, 0 or not a number), the amount is a nominal 100 g: the per-100 numbers then
+ * equal the draft's numbers, and the weight itself means nothing.
+ * Items with negative calories or numbers that are not finite are left out.
+ */
+export function trayItemsFromDraft(meal: MealDraft, newKey: () => string): TrayItem[] {
+  return meal.items
+    .filter((item) => {
+      const numbers = [item.kcal, item.protein_g, item.carbs_g, item.fat_g];
+      return numbers.every(Number.isFinite) && item.kcal >= 0;
+    })
+    .map((item) => {
+      const amount = item.grams !== null && Number.isFinite(item.grams) && item.grams > 0 ? item.grams : NOMINAL_GRAMS;
+      const factor = 100 / amount;
+      return {
+        key: newKey(),
+        foodId: null,
+        name: item.name.trim() || "Food",
+        detail: null,
+        brand: null,
+        basisUnit: "g" as const,
+        per100: {
+          kcal_per_100: round4(item.kcal * factor),
+          protein_g_per_100: round4(item.protein_g * factor),
+          carbs_g_per_100: round4(item.carbs_g * factor),
+          fat_g_per_100: round4(item.fat_g * factor),
+        },
+        amount,
+        portionLabel: draftPortionLabel(item, amount),
+        numbersFrom: "estimate" as const,
+      };
+    });
 }
 
 export function itemNutrients(item: TrayItem): Nutrients {
