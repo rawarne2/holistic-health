@@ -1,4 +1,4 @@
-import { trayItemFromLogged, type Food, type MealType, type TrayItem } from '@hh/shared';
+import { trayItemFromLogged, type Food, type TrayItem } from '@hh/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -18,11 +18,16 @@ import { newTrayKey, useTray } from '@/ctx/tray';
 import { useTheme } from '@/hooks/use-theme';
 import { labelPhotoUrls, recentFoods, searchFoods, type RecentFood } from '@/lib/foods';
 import { recentMeals, type Meal } from '@/lib/meals';
+import { mixRecents, pastMeals } from '@/lib/recents';
 import { useDebounced } from '@/lib/use-debounced';
 
 const MIN_QUERY_LENGTH = 2;
-const MEAL_FILTERS: (MealType | 'all')[] = ['all', 'breakfast', 'lunch', 'dinner', 'snack'];
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const RECENTS_TABS = [
+  { value: 'all', label: 'All' },
+  { value: 'items', label: 'Items' },
+  { value: 'meals', label: 'Meals' },
+] as const;
+type RecentsTab = (typeof RECENTS_TABS)[number]['value'];
 
 type Initial = { amount: number; portionLabel: string | null };
 type Selected = { food: Food; initial: Initial | null };
@@ -35,8 +40,7 @@ export default function LogScreen() {
   const [text, setText] = useState('');
   const [selected, setSelected] = useState<Selected | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
-  const [recents, setRecents] = useState<'foods' | 'meals'>('foods');
-  const [mealFilter, setMealFilter] = useState<MealType | 'all'>('all');
+  const [recents, setRecents] = useState<RecentsTab>('all');
 
   // "Added … to this meal." goes stale once the tray is logged or cleared, or you leave this screen.
   const trayEmpty = tray.items.length === 0;
@@ -70,23 +74,33 @@ export default function LogScreen() {
     placeholderData: keepPreviousData,
   });
   const foods = useQuery({ queryKey: ['foods', 'recent'], queryFn: recentFoods });
-  const meals = useQuery({ queryKey: ['meals', 'recent'], queryFn: () => recentMeals(), enabled: recents === 'meals' });
+  const meals = useQuery({ queryKey: ['meals', 'recent'], queryFn: () => recentMeals(), enabled: recents !== 'items' });
+  const multiItemMeals = pastMeals(meals.data ?? []);
 
   // One list, whatever it shows, so the search box in its header keeps focus when the mode changes.
   let rows: Row[];
-  let active: typeof results | typeof foods | typeof meals;
+  let shown: (typeof results | typeof foods | typeof meals)[];
   if (searching) {
-    active = results;
+    shown = [results];
     rows = (results.data ?? []).map((food) => ({ kind: 'search', food }));
-  } else if (recents === 'foods') {
-    active = foods;
+  } else if (recents === 'items') {
+    shown = [foods];
     rows = (foods.data ?? []).map((food) => ({ kind: 'recent', food }));
+  } else if (recents === 'meals') {
+    shown = [meals];
+    rows = multiItemMeals.map((meal) => ({ kind: 'meal', meal }));
   } else {
-    active = meals;
-    rows = (meals.data ?? [])
-      .filter((meal) => mealFilter === 'all' || meal.meal_type === mealFilter)
-      .map((meal) => ({ kind: 'meal', meal }));
+    shown = [foods, meals];
+    // Wait for both, so meals don't pop in and reshuffle the foods already on screen.
+    rows =
+      foods.isPending || meals.isPending
+        ? []
+        : mixRecents(foods.data ?? [], multiItemMeals).map((entry) =>
+            entry.kind === 'food' ? { kind: 'recent', food: entry.food } : entry,
+          );
   }
+  const failed = shown.find((query) => query.isError)?.error ?? null;
+  const pending = shown.some((query) => query.isPending);
 
   // Short-lived links to the label photos of the foods on screen; links last an hour.
   const photoPaths = rows
@@ -136,15 +150,15 @@ export default function LogScreen() {
   // While a new search runs, the last results stand in (placeholder data); an empty stand-in is not a "no match".
   const waitingOnSearch = searching && results.isPlaceholderData && rows.length === 0;
   const noMatch = searching && results.isSuccess && !results.isPlaceholderData && rows.length === 0;
-  if (active.isError) {
-    emptyMessage = active.error.message;
-  } else if (active.isPending || waitingOnSearch) {
+  if (failed) {
+    emptyMessage = failed.message;
+  } else if (pending || waitingOnSearch) {
     emptyMessage = searching ? 'Searching…' : 'Loading…';
   } else if (rows.length === 0) {
     if (searching) emptyMessage = `No match for "${query}".`;
-    else if (recents === 'foods') emptyMessage = 'Foods you log or create show up here.';
-    else if (mealFilter === 'all') emptyMessage = 'Meals you log show up here.';
-    else emptyMessage = `No ${mealFilter} meals yet.`;
+    else if (recents === 'items') emptyMessage = 'Foods you log or create show up here.';
+    else if (recents === 'meals') emptyMessage = 'Meals of two or more items you log show up here.';
+    else emptyMessage = 'Foods and meals you log show up here.';
   }
 
   const header = (
@@ -184,21 +198,16 @@ export default function LogScreen() {
           <View style={styles.block}>
             <ThemedText type="smallBold">Recents</ThemedText>
             <View style={styles.chips} accessibilityRole="tablist">
-              <Chip label="Foods" role="tab" selected={recents === 'foods'} onPress={() => setRecents('foods')} />
-              <Chip label="Meals" role="tab" selected={recents === 'meals'} onPress={() => setRecents('meals')} />
+              {RECENTS_TABS.map((tab) => (
+                <Chip
+                  key={tab.value}
+                  label={tab.label}
+                  role="tab"
+                  selected={recents === tab.value}
+                  onPress={() => setRecents(tab.value)}
+                />
+              ))}
             </View>
-            {recents === 'meals' ? (
-              <View style={styles.chips}>
-                {MEAL_FILTERS.map((filter) => (
-                  <Chip
-                    key={filter}
-                    label={capitalize(filter)}
-                    selected={mealFilter === filter}
-                    onPress={() => setMealFilter(filter)}
-                  />
-                ))}
-              </View>
-            ) : null}
           </View>
         </>
       ) : null}
