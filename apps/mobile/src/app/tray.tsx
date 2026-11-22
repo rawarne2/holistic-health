@@ -45,6 +45,16 @@ function asFood(item: TrayItem): Food {
   };
 }
 
+/** The edited item, keeping where the original's numbers came from (the sheet only changes amount and label). */
+function keepOrigin(edited: TrayItem, original: TrayItem): TrayItem {
+  return { ...edited, foodId: original.foodId, numbersFrom: original.numbersFrom };
+}
+
+/** Whether a tray item has a database food whose named portions can be fetched. */
+function hasFood(item: TrayItem | null): boolean {
+  return item === null || item.foodId !== null;
+}
+
 export default function TrayScreen() {
   const queryClient = useQueryClient();
   const { tray, dispatch } = useTray();
@@ -240,12 +250,13 @@ export default function TrayScreen() {
       <PortionSheet
         food={editing ? asFood(editing) : null}
         // A tray item without a database food has no named portions to fetch.
-        fetchPortions={editing ? editing.foodId !== null : true}
+        fetchPortions={hasFood(editing)}
         initial={editing ? { amount: editing.amount, portionLabel: editing.portionLabel, key: editing.key } : null}
         onClose={() => setEditing(null)}
         onDone={(item) => {
-          // Keep where the numbers came from; the sheet only changes the amount and label.
-          dispatch({ type: 'update', item: { ...item, foodId: editing!.foodId, numbersFrom: editing!.numbersFrom } });
+          // Property reads live in keepOrigin, outside the component: the React Compiler would
+          // otherwise read `editing.foodId` during render, where `editing` is often null.
+          if (editing) dispatch({ type: 'update', item: keepOrigin(item, editing) });
           setEditing(null);
         }}
       />
