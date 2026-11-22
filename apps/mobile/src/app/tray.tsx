@@ -14,6 +14,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { Chip } from '@/components/chip';
 import { keepOrigin, PortionSheet, trayItemAsFood } from '@/components/portion-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -182,15 +183,12 @@ export default function TrayScreen() {
             <ThemedText type="smallBold">Label</ThemedText>
             <View style={styles.chips}>
               {MEAL_TYPES.map((type) => (
-                <Pressable
+                <Chip
                   key={type}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: mealType === type }}
-                  onPress={() => dispatch({ type: 'setMealType', mealType: type })}>
-                  <ThemedView type={mealType === type ? 'backgroundSelected' : 'backgroundElement'} style={styles.chip}>
-                    <ThemedText type={mealType === type ? 'smallBold' : 'small'}>{capitalize(type)}</ThemedText>
-                  </ThemedView>
-                </Pressable>
+                  label={capitalize(type)}
+                  selected={mealType === type}
+                  onPress={() => dispatch({ type: 'setMealType', mealType: type })}
+                />
               ))}
             </View>
           </View>
@@ -250,7 +248,6 @@ const styles = StyleSheet.create({
   itemText: { flex: 1 },
   block: { gap: Spacing.two, alignItems: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, borderRadius: Spacing.four },
   summary: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
   error: { color: '#D92D20' },
 });
