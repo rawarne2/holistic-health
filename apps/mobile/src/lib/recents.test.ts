@@ -1,8 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { mixRecents, pastMeals } from './recents';
+import { latestByName, mixRecents, pastMeals } from './recents';
 
 const food = (id: string, last_logged_at: string | null) => ({ id, last_logged_at });
+const estimate = (name: string, created_at: string) => ({ name, created_at });
 const meal = (id: string, eaten_at: string, items = 2) => ({
   id,
   eaten_at,
@@ -47,5 +48,37 @@ describe('mixRecents', () => {
 
   it('handles empty lists', () => {
     expect(mixRecents([], [])).toEqual([]);
+    expect(mixRecents([], [], [])).toEqual([]);
+  });
+
+  it('mixes estimated items in by when they were logged', () => {
+    const foods = [food('popcorn', '2026-11-19T20:00:00+00:00'), food('new-a', null)];
+    const meals = [meal('lunch', '2026-11-20T12:00:00+00:00')];
+    const estimates = [estimate('Apple', '2026-11-20T15:00:00+00:00'), estimate('Curry', '2026-11-18T19:00:00+00:00')];
+    const ids = mixRecents(foods, meals, estimates).map((row) =>
+      row.kind === 'food' ? row.food.id : row.kind === 'meal' ? row.meal.id : row.item.name,
+    );
+    expect(ids).toEqual(['Apple', 'lunch', 'popcorn', 'Curry', 'new-a']);
+  });
+});
+
+describe('latestByName', () => {
+  it('keeps the newest item of each name, ignoring case and spaces around it', () => {
+    const items = [
+      { ...estimate('apple', '2026-11-19T08:00:00+00:00'), kcal: 80 },
+      { ...estimate(' Apple ', '2026-11-20T08:00:00+00:00'), kcal: 95 },
+      { ...estimate('Curry', '2026-11-18T19:00:00+00:00'), kcal: 600 },
+      { ...estimate('APPLE', '2026-11-17T08:00:00+00:00'), kcal: 70 },
+    ];
+    expect(latestByName(items).map((item) => item.kcal)).toEqual([95, 600]);
+  });
+
+  it('returns newest first whatever the input order', () => {
+    const items = [estimate('Curry', '2026-11-18T19:00:00+00:00'), estimate('Apple', '2026-11-20T08:00:00.5+00:00')];
+    expect(latestByName(items).map((item) => item.name)).toEqual(['Apple', 'Curry']);
+  });
+
+  it('handles an empty list', () => {
+    expect(latestByName([])).toEqual([]);
   });
 });

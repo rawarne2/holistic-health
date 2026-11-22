@@ -2,6 +2,7 @@ import { mealItemRows, MealTypeSchema, uniqueMeals, type MealType, type TrayItem
 import { z } from 'zod';
 
 import { dayRange } from '@/lib/day';
+import { latestByName } from '@/lib/recents';
 import { supabase } from '@/lib/supabase';
 
 const MealItemSchema = z.object({
@@ -28,8 +29,15 @@ const MealSchema = z.object({
   meal_items: z.array(MealItemSchema),
 });
 
+/** A logged item with no database food behind it (an AI estimate, say), and when it was logged. */
+const UnmatchedItemSchema = MealItemSchema.omit({ id: true, position: true }).extend({
+  food_id: z.null(),
+  created_at: z.string(),
+});
+
 export type Meal = z.infer<typeof MealSchema>;
 export type MealItem = z.infer<typeof MealItemSchema>;
+export type UnmatchedItem = z.infer<typeof UnmatchedItemSchema>;
 
 const MEAL_COLUMNS =
   'id, eaten_at, meal_type, meal_items(id, food_id, position, name, detail, brand, amount, basis_unit, portion_label, kcal, protein_g, carbs_g, fat_g, numbers_from)';
@@ -92,6 +100,23 @@ export async function recentMeals(limit = 40): Promise<Meal[]> {
     .limit(limit);
   if (error) throw new Error(error.message);
   return uniqueMeals(MealSchema.array().parse(data).map(sortItems));
+}
+
+/**
+ * Items you logged without a database food, such as AI estimates, newest first, one per name.
+ * `recent_foods` only returns database foods, so these would otherwise never show in Recents.
+ */
+export async function recentUnmatchedItems(limit = 100): Promise<UnmatchedItem[]> {
+  const { data, error } = await supabase
+    .from('meal_items')
+    .select(
+      'food_id, name, detail, brand, amount, basis_unit, portion_label, kcal, protein_g, carbs_g, fat_g, numbers_from, created_at',
+    )
+    .is('food_id', null)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return latestByName(UnmatchedItemSchema.array().parse(data));
 }
 
 export async function deleteMeal(id: string): Promise<void> {

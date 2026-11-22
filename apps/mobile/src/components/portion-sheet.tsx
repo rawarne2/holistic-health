@@ -31,6 +31,31 @@ function portionChoices(food: Food, portions: Portion[]): Portion[] {
   });
 }
 
+/** A tray item as a food the portion sheet can edit. */
+export function trayItemAsFood(item: TrayItem): Food {
+  return {
+    id: item.foodId ?? item.key,
+    name: item.name,
+    detail: item.detail,
+    brand: item.brand,
+    source: item.numbersFrom === 'database' ? 'usda_sr_legacy' : 'manual',
+    basis_unit: item.basisUnit,
+    ...item.per100,
+    // No serving chip: the sheet already starts on the item's current label and amount.
+    serving_label: null,
+    serving_amount: null,
+    label_photo_path: null,
+    is_mine: false,
+    times_logged: 0,
+    last_logged_at: null,
+  };
+}
+
+/** The sheet's result, keeping where the original's numbers came from (the sheet only changes amount and label). */
+export function keepOrigin(edited: TrayItem, original: TrayItem): TrayItem {
+  return { ...edited, foodId: original.foodId, numbersFrom: original.numbersFrom };
+}
+
 type Initial = { amount: number; portionLabel: string | null; key?: string };
 
 type Props = {
@@ -43,7 +68,7 @@ type Props = {
   onDone: (item: TrayItem) => void;
 };
 
-/** Pick how much of a food you had, then add it to the meal tray (or update it there). */
+/** Pick how much of a food you had, then add it to the tray (or update it there). */
 export function PortionSheet({ food, initial = null, fetchPortions = true, onClose, onDone }: Props) {
   return (
     <Modal visible={food !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -221,7 +246,7 @@ function PortionForm({
             </ThemedText>
           </ThemedView>
 
-          <Button label={initial?.key ? 'Update' : 'Add to meal'} disabled={!valid} onPress={done} />
+          <Button label={initial?.key ? 'Update' : 'Add'} disabled={!valid} onPress={done} />
         </ScrollView>
       </SafeAreaView>
     </ThemedView>

@@ -3,7 +3,6 @@ import {
   resolvedEatenAt,
   resolvedMealType,
   trayTotals,
-  type Food,
   type MealType,
   type TrayItem,
 } from '@hh/shared';
@@ -15,7 +14,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { PortionSheet } from '@/components/portion-sheet';
+import { keepOrigin, PortionSheet, trayItemAsFood } from '@/components/portion-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -24,31 +23,6 @@ import { deleteMeal, isMealNotFound, saveMeal } from '@/lib/meals';
 
 const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** A tray item as a food the portion sheet can edit. */
-function asFood(item: TrayItem): Food {
-  return {
-    id: item.foodId ?? item.key,
-    name: item.name,
-    detail: item.detail,
-    brand: item.brand,
-    source: item.numbersFrom === 'database' ? 'usda_sr_legacy' : 'manual',
-    basis_unit: item.basisUnit,
-    ...item.per100,
-    // No serving chip: the sheet already starts on the item's current label and amount.
-    serving_label: null,
-    serving_amount: null,
-    label_photo_path: null,
-    is_mine: false,
-    times_logged: 0,
-    last_logged_at: null,
-  };
-}
-
-/** The edited item, keeping where the original's numbers came from (the sheet only changes amount and label). */
-function keepOrigin(edited: TrayItem, original: TrayItem): TrayItem {
-  return { ...edited, foodId: original.foodId, numbersFrom: original.numbersFrom };
-}
 
 /** Whether a tray item has a database food whose named portions can be fetched. */
 function hasFood(item: TrayItem | null): boolean {
@@ -70,6 +44,9 @@ export default function TrayScreen() {
   const mealType = resolvedMealType(tray, now);
   const totals = trayTotals(tray.items);
   const isEdit = tray.editingMealId !== null;
+  const count = tray.items.length;
+  // One item is not a meal: the title counts items instead of naming them.
+  const title = isEdit ? 'Edit entry' : count > 0 ? `Ready to log · ${count} item${count === 1 ? '' : 's'}` : 'Log';
 
   // Close first, then clear, so the screen never shows an empty tray; refetch in the background.
   function finish() {
@@ -83,7 +60,7 @@ export default function TrayScreen() {
   const saving = useRef(false);
 
   const save = useMutation({
-    // The meal id is passed in, not read from the tray, so "Log as a new meal" can save as new right after detaching.
+    // The meal id is passed in, not read from the tray, so "Log as new" can save as new right after detaching.
     mutationFn: (mealId: string | null) => {
       // Resolve the time now, not at the last render, so a tray left open logs the current time.
       const at = new Date();
@@ -97,10 +74,10 @@ export default function TrayScreen() {
     onSuccess: finish,
     onError: (error) => {
       if (!isMealNotFound(error)) return;
-      Alert.alert('This meal was deleted', 'You can log these items as a new meal instead.', [
+      Alert.alert('This entry was deleted', 'You can log these items as new instead.', [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Log as a new meal',
+          text: 'Log as new',
           onPress: () => {
             dispatch({ type: 'detach' });
             startSave(null);
@@ -127,7 +104,7 @@ export default function TrayScreen() {
   const busy = save.isPending || remove.isPending;
 
   function confirmDelete() {
-    Alert.alert('Delete this meal?', 'This cannot be undone.', [
+    Alert.alert('Delete this entry?', 'This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => remove.mutate() },
     ]);
@@ -157,7 +134,7 @@ export default function TrayScreen() {
             ) : null}
           </View>
 
-          <ThemedText type="subtitle">{isEdit ? 'Edit meal' : 'This meal'}</ThemedText>
+          <ThemedText type="subtitle">{title}</ThemedText>
 
           {tray.items.length === 0 ? (
             <ThemedText themeColor="textSecondary">Nothing here yet. Add foods from the Log tab.</ThemedText>
@@ -202,7 +179,7 @@ export default function TrayScreen() {
           </View>
 
           <View style={styles.block}>
-            <ThemedText type="smallBold">Meal</ThemedText>
+            <ThemedText type="smallBold">Label</ThemedText>
             <View style={styles.chips}>
               {MEAL_TYPES.map((type) => (
                 <Pressable
@@ -225,20 +202,20 @@ export default function TrayScreen() {
             </ThemedText>
           </ThemedView>
 
-          {/* A deleted meal gets an alert instead. */}
+          {/* A deleted entry gets an alert instead. */}
           {save.isError && !isMealNotFound(save.error) ? (
             <ThemedText style={styles.error}>{save.error.message}</ThemedText>
           ) : null}
           {remove.isError ? <ThemedText style={styles.error}>{remove.error.message}</ThemedText> : null}
 
           <Button
-            label={save.isPending ? 'Saving…' : isEdit ? 'Save changes' : 'Log meal'}
+            label={save.isPending ? 'Saving…' : isEdit ? 'Save changes' : 'Log'}
             disabled={tray.items.length === 0 || busy}
             onPress={() => startSave(tray.editingMealId)}
           />
           {isEdit ? (
             <Button
-              label={remove.isPending ? 'Deleting…' : 'Delete meal'}
+              label={remove.isPending ? 'Deleting…' : 'Delete'}
               kind="secondary"
               disabled={busy}
               onPress={confirmDelete}
@@ -248,7 +225,7 @@ export default function TrayScreen() {
       </SafeAreaView>
 
       <PortionSheet
-        food={editing ? asFood(editing) : null}
+        food={editing ? trayItemAsFood(editing) : null}
         // A tray item without a database food has no named portions to fetch.
         fetchPortions={hasFood(editing)}
         initial={editing ? { amount: editing.amount, portionLabel: editing.portionLabel, key: editing.key } : null}

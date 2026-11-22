@@ -9,7 +9,7 @@ import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { FoodRow } from '@/components/food-row';
 import { MealRow } from '@/components/meal-row';
-import { PortionSheet } from '@/components/portion-sheet';
+import { keepOrigin, PortionSheet, trayItemAsFood } from '@/components/portion-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TRAY_BAR_HEIGHT, TrayBar, useTrayBarBottom } from '@/components/tray-bar';
@@ -17,8 +17,8 @@ import { Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
 import { useTheme } from '@/hooks/use-theme';
 import { labelPhotoUrls, recentFoods, searchFoods, type RecentFood } from '@/lib/foods';
-import { recentMeals, type Meal } from '@/lib/meals';
-import { mixRecents, pastMeals } from '@/lib/recents';
+import { recentMeals, recentUnmatchedItems, type Meal, type UnmatchedItem } from '@/lib/meals';
+import { estimateKey, mixRecents, pastMeals } from '@/lib/recents';
 import { useDebounced } from '@/lib/use-debounced';
 
 const MIN_QUERY_LENGTH = 2;
@@ -30,8 +30,29 @@ const RECENTS_TABS = [
 type RecentsTab = (typeof RECENTS_TABS)[number]['value'];
 
 type Initial = { amount: number; portionLabel: string | null };
-type Selected = { food: Food; initial: Initial | null };
-type Row = { kind: 'search'; food: Food } | { kind: 'recent'; food: RecentFood } | { kind: 'meal'; meal: Meal };
+/** `origin` is set for an item logged without a database food: its result keeps that origin. */
+type Selected = { food: Food; initial: Initial | null; origin?: TrayItem };
+type Row =
+  | { kind: 'search'; food: Food }
+  | { kind: 'recent'; food: RecentFood }
+  | { kind: 'meal'; meal: Meal }
+  | { kind: 'estimate'; item: UnmatchedItem; asTray: TrayItem };
+
+/** An estimated item's row: its tray item (for the numbers and the sheet) and its last amount as the serving. */
+function estimateRow(item: UnmatchedItem): Row {
+  return { kind: 'estimate', item, asTray: trayItemFromLogged(item, estimateKey(item.name)) };
+}
+
+/** What the portion sheet edits for an estimated item, keeping its origin (no database food). */
+function selectEstimate(asTray: TrayItem): Selected {
+  const origin = { ...asTray, key: newTrayKey() };
+  return { food: trayItemAsFood(origin), initial: { amount: origin.amount, portionLabel: origin.portionLabel }, origin };
+}
+
+/** The sheet's result, with the original's origin kept when it had one. */
+function fromSheet(item: TrayItem, selected: Selected | null): TrayItem {
+  return selected?.origin ? keepOrigin(item, selected.origin) : item;
+}
 
 export default function LogScreen() {
   const theme = useTheme();
@@ -42,7 +63,7 @@ export default function LogScreen() {
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [recents, setRecents] = useState<RecentsTab>('all');
 
-  // "Added … to this meal." goes stale once the tray is logged or cleared, or you leave this screen.
+  // "Added …." goes stale once the tray is logged or cleared, or you leave this screen.
   const trayEmpty = tray.items.length === 0;
   useEffect(() => {
     if (trayEmpty) setJustAdded(null);
@@ -75,28 +96,38 @@ export default function LogScreen() {
   });
   const foods = useQuery({ queryKey: ['foods', 'recent'], queryFn: recentFoods });
   const meals = useQuery({ queryKey: ['meals', 'recent'], queryFn: () => recentMeals(), enabled: recents !== 'items' });
+  const estimates = useQuery({ queryKey: ['meals', 'unmatched'], queryFn: () => recentUnmatchedItems(), enabled: recents !== 'meals' });
   const multiItemMeals = pastMeals(meals.data ?? []);
 
   // One list, whatever it shows, so the search box in its header keeps focus when the mode changes.
   let rows: Row[];
-  let shown: (typeof results | typeof foods | typeof meals)[];
+  let shown: (typeof results | typeof foods | typeof meals | typeof estimates)[];
   if (searching) {
     shown = [results];
     rows = (results.data ?? []).map((food) => ({ kind: 'search', food }));
   } else if (recents === 'items') {
-    shown = [foods];
-    rows = (foods.data ?? []).map((food) => ({ kind: 'recent', food }));
+    shown = [foods, estimates];
+    rows =
+      foods.isPending || estimates.isPending
+        ? []
+        : mixRecents(foods.data ?? [], [], estimates.data ?? []).map((entry) =>
+            entry.kind === 'food' ? { kind: 'recent', food: entry.food } : estimateRow(entry.item),
+          );
   } else if (recents === 'meals') {
     shown = [meals];
     rows = multiItemMeals.map((meal) => ({ kind: 'meal', meal }));
   } else {
-    shown = [foods, meals];
-    // Wait for both, so meals don't pop in and reshuffle the foods already on screen.
+    shown = [foods, meals, estimates];
+    // Wait for all, so meals and estimates don't pop in and reshuffle the foods already on screen.
     rows =
-      foods.isPending || meals.isPending
+      foods.isPending || meals.isPending || estimates.isPending
         ? []
-        : mixRecents(foods.data ?? [], multiItemMeals).map((entry) =>
-            entry.kind === 'food' ? { kind: 'recent', food: entry.food } : entry,
+        : mixRecents(foods.data ?? [], multiItemMeals, estimates.data ?? []).map((entry) =>
+            entry.kind === 'food'
+              ? { kind: 'recent', food: entry.food }
+              : entry.kind === 'meal'
+                ? entry
+                : estimateRow(entry.item),
           );
   }
   const failed = shown.find((query) => query.isError)?.error ?? null;
@@ -104,7 +135,9 @@ export default function LogScreen() {
 
   // Short-lived links to the label photos of the foods on screen; links last an hour.
   const photoPaths = rows
-    .flatMap((row) => (row.kind !== 'meal' && row.food.label_photo_path ? [row.food.label_photo_path] : []))
+    .flatMap((row) =>
+      (row.kind === 'search' || row.kind === 'recent') && row.food.label_photo_path ? [row.food.label_photo_path] : [],
+    )
     .sort();
   const photos = useQuery({
     queryKey: ['foods', 'label-urls', photoPaths],
@@ -114,7 +147,8 @@ export default function LogScreen() {
     placeholderData: keepPreviousData,
   });
 
-  function onDone(item: TrayItem) {
+  function onDone(done: TrayItem) {
+    const item = fromSheet(done, selected);
     dispatch({ type: 'add', items: [item] });
     setSelected(null);
     setText('');
@@ -133,10 +167,10 @@ export default function LogScreen() {
       go('/tray');
     };
     if (!tray.editingMealId) return addAndOpen();
-    Alert.alert("You're editing a meal", 'Add these items to it, or drop your unsaved changes and log them as a new meal.', [
+    Alert.alert("You're editing an entry", 'Add these items to it, or drop your unsaved changes and log them separately.', [
       { text: 'Add to it', onPress: addAndOpen },
       {
-        text: 'Start a new meal',
+        text: 'Start new',
         onPress: () => {
           dispatch({ type: 'clear' });
           addAndOpen();
@@ -179,7 +213,7 @@ export default function LogScreen() {
         returnKeyType="search"
         accessibilityLabel="Search foods"
       />
-      {justAdded ? <ThemedText themeColor="textSecondary">Added {justAdded} to this meal.</ThemedText> : null}
+      {justAdded ? <ThemedText themeColor="textSecondary">Added {justAdded}.</ThemedText> : null}
 
       {!searching ? (
         <>
@@ -234,13 +268,29 @@ export default function LogScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <FlatList
           data={rows}
-          keyExtractor={(row) => (row.kind === 'meal' ? `meal:${row.meal.id}` : `${row.kind}:${row.food.id}`)}
+          keyExtractor={(row) =>
+            row.kind === 'meal' ? `meal:${row.meal.id}` : row.kind === 'estimate' ? row.asTray.key : `${row.kind}:${row.food.id}`
+          }
           keyboardShouldPersistTaps="handled"
           // Clear the floating tray bar: its offset from the bottom, its height, and a gap above it.
           contentContainerStyle={[styles.content, { paddingBottom: trayBarBottom + TRAY_BAR_HEIGHT + Spacing.four }]}
           ListHeaderComponent={header}
           renderItem={({ item: row }) => {
             if (row.kind === 'meal') return <MealRow meal={row.meal} onPress={() => relog(row.meal)} />;
+            if (row.kind === 'estimate') {
+              const { asTray } = row;
+              return (
+                <FoodRow
+                  // The row's calories are for the amount last logged.
+                  food={{ ...trayItemAsFood(asTray), serving_amount: asTray.amount, serving_label: asTray.portionLabel }}
+                  tag={asTray.numbersFrom === 'estimate' ? 'Estimated' : undefined}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setSelected(selectEstimate(asTray));
+                  }}
+                />
+              );
+            }
             const { food } = row;
             return (
               <FoodRow
@@ -266,6 +316,8 @@ export default function LogScreen() {
       <PortionSheet
         food={selected?.food ?? null}
         initial={selected?.initial ?? null}
+        // An item logged without a database food has no named portions to fetch.
+        fetchPortions={!selected?.origin}
         onClose={() => setSelected(null)}
         onDone={onDone}
       />

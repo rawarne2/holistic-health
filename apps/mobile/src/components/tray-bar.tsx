@@ -20,7 +20,7 @@ export function useTrayBarBottom(): number {
 
 /**
  * The collapsed tray: how many items and calories are waiting. Tap to open it.
- * Hidden when empty, unless a logged meal is being edited (its items may all have been removed).
+ * Hidden when empty, unless a logged entry is being edited (its items may all have been removed).
  */
 export function TrayBar() {
   const { tray } = useTray();
@@ -31,8 +31,8 @@ export function TrayBar() {
 
   const items = `${count} item${count === 1 ? '' : 's'}`;
   const kcal = Math.round(trayTotals(tray.items).kcal);
-  const parts = [editing ? 'Editing a meal' : null, items, count > 0 ? `${kcal} kcal` : null].filter(Boolean);
-  const spoken = `Open ${editing ? 'the meal you are editing' : 'meal'}: ${items}${count > 0 ? `, ${kcal} calories` : ''}`;
+  const parts = [editing ? 'Editing' : null, items, count > 0 ? `${kcal} kcal` : null].filter(Boolean);
+  const spoken = `Open ${editing ? 'the entry you are editing' : 'tray'}: ${items}${count > 0 ? `, ${kcal} calories` : ''}`;
 
   return (
     <Pressable

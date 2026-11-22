@@ -38,7 +38,7 @@ export default function TodayScreen() {
     try {
       await deleteMeal(meal.id);
     } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : 'Could not delete that meal.');
+      setDeleteError(error instanceof Error ? error.message : 'Could not delete that entry.');
     }
     setPendingDelete((current) => (current?.id === meal.id ? null : current));
     await queryClient.invalidateQueries({ queryKey: ['meals'] });
@@ -78,7 +78,7 @@ export default function TodayScreen() {
       router.push('/tray');
     };
     if (tray.items.length === 0) return start();
-    Alert.alert('Replace the meal you are building?', 'Its items will be removed from the tray.', [
+    Alert.alert("Replace what's in your tray?", 'Its items will be removed from the tray.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Replace', style: 'destructive', onPress: start },
     ]);
@@ -105,7 +105,7 @@ export default function TodayScreen() {
 
           {pendingDelete ? (
             <ThemedView type="backgroundElement" style={styles.undo}>
-              <ThemedText>Meal deleted.</ThemedText>
+              <ThemedText>Entry deleted.</ThemedText>
               <Pressable accessibilityRole="button" onPress={undoDelete}>
                 <ThemedText type="linkPrimary">Undo</ThemedText>
               </Pressable>

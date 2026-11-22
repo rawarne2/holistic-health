@@ -29,7 +29,7 @@ export function MealRow({ meal, onPress }: { meal: Meal; onPress: () => void }) 
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${capitalize(meal.meal_type)}, ${spokenWhen}, ${kcal} calories: ${names}`}
-      accessibilityHint="Adds these items to your meal"
+      accessibilityHint="Adds these items to your tray"
       onPress={onPress}
     >
       <ThemedView type="backgroundElement" style={styles.row}>
