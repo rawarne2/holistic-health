@@ -1,4 +1,4 @@
-import { defaultPortion, nutrientsFor, trayItemFromFood, type Food, type Portion, type TrayItem } from '@hh/shared';
+import { defaultPortion, nutrientsFor, parsePortionLabel, trayItemFromFood, type Food, type Portion, type TrayItem } from '@hh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -83,12 +83,25 @@ function PortionForm({
 
   const [portion, setPortion] = useState<Portion | null>(() => (initial ? null : defaultPortion(food, [])));
   const [quantityText, setQuantityText] = useState('1');
+  // Set once you pick a portion or edit a number; until then an `initial` amount and label are kept exactly.
+  const [touched, setTouched] = useState(false);
   const [amountText, setAmountText] = useState(() => trimNumber(initial ? initial.amount : defaultPortion(food, []).amount));
 
   // Once the food's named portions arrive, start from the first one ("1 large" beats "100 g"),
-  // unless we were given an amount to start from.
+  // unless we were given an amount to start from (then select its portion, if it names one).
   useEffect(() => {
-    if (initial) return;
+    if (initial) {
+      // Preselect the portion the starting label names ("2 x 1 large"), so "How many" can be edited.
+      // The amount stays as it was: `untouched` below keeps it until something changes.
+      const parsed = initial.portionLabel ? parsePortionLabel(initial.portionLabel) : null;
+      const match =
+        parsed && portionChoices(food, portions.data ?? []).find((c) => c.label.toLowerCase() === parsed.portion.toLowerCase());
+      if (parsed && match) {
+        setPortion(match);
+        setQuantityText(String(parsed.quantity));
+      }
+      return;
+    }
     if (portions.data && portions.data.length > 0) {
       const first = defaultPortion(food, portions.data);
       setPortion(first);
@@ -99,18 +112,19 @@ function PortionForm({
 
   const choices = portionChoices(food, portions.data ?? []);
   const quantity = Number.parseFloat(quantityText);
-  // Until you pick a portion or change the amount, keep the starting amount and label exactly.
-  const untouched = initial !== null && portion === null && amountText === trimNumber(initial.amount);
+  const untouched = initial !== null && !touched;
   const amount = untouched ? initial.amount : Number.parseFloat(amountText);
   const valid = Number.isFinite(amount) && amount > 0;
   const nutrients = nutrientsFor(food, valid ? amount : 0);
 
   function choosePortion(next: Portion) {
+    setTouched(true);
     setPortion(next);
     setAmountText(trimNumber(next.amount * (Number.isFinite(quantity) && quantity > 0 ? quantity : 1)));
   }
 
   function changeQuantity(text: string) {
+    setTouched(true);
     setQuantityText(text);
     const next = Number.parseFloat(text);
     if (portion && Number.isFinite(next) && next > 0) {
@@ -119,6 +133,7 @@ function PortionForm({
   }
 
   function changeAmount(text: string) {
+    setTouched(true);
     setAmountText(text);
     setPortion(null); // an exact amount typed by hand is no longer a named portion
   }

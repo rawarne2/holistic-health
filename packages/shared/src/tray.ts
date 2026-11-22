@@ -71,6 +71,14 @@ export function trayItemFromFood(food: Food, amount: number, portionLabel: strin
   };
 }
 
+/** Splits a label like "2 x 1 large" (`${quantity} x ${portion}`) into its quantity and portion name; null for anything else, like "100 g". */
+export function parsePortionLabel(label: string): { quantity: number; portion: string } | null {
+  const match = /^(\d+(?:\.\d+)?) x (.+)$/.exec(label.trim());
+  if (!match) return null;
+  const quantity = Number.parseFloat(match[1]);
+  return quantity > 0 ? { quantity, portion: match[2] } : null;
+}
+
 export function trayItemFromLogged(item: LoggedItem, key: string): TrayItem {
   if (!(item.amount > 0)) throw new Error("A logged item needs an amount above 0");
   const factor = 100 / item.amount;

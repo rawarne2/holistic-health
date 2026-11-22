@@ -5,6 +5,7 @@ import {
   itemNutrients,
   mealItemRows,
   mealSignature,
+  parsePortionLabel,
   resolvedEatenAt,
   resolvedMealType,
   trayItemFromFood,
@@ -244,5 +245,19 @@ describe("resolvedEatenAt and resolvedMealType", () => {
 
   it("keeps a label you chose", () => {
     expect(resolvedMealType({ ...emptyTray, mealType: "snack" }, now)).toBe("snack");
+  });
+});
+
+describe("parsePortionLabel", () => {
+  it("splits a quantity from the portion name", () => {
+    expect(parsePortionLabel("2 x 1 large")).toEqual({ quantity: 2, portion: "1 large" });
+    expect(parsePortionLabel("0.5 x cup, chopped")).toEqual({ quantity: 0.5, portion: "cup, chopped" });
+  });
+
+  it("returns null for labels that are not a count of a portion", () => {
+    expect(parsePortionLabel("100 g")).toBeNull();
+    expect(parsePortionLabel("x 1 large")).toBeNull();
+    expect(parsePortionLabel("0 x 1 large")).toBeNull();
+    expect(parsePortionLabel("")).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { trayItemFromLogged, type Food, type MealType, type TrayItem } from '@hh
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, FlatList, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, FlatList, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -43,7 +43,21 @@ export default function LogScreen() {
   useEffect(() => {
     if (trayEmpty) setJustAdded(null);
   }, [trayEmpty]);
-  useFocusEffect(useCallback(() => () => setJustAdded(null), []));
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        setJustAdded(null);
+        Keyboard.dismiss(); // a search box left focused would swallow the next tap, tab bar included
+      },
+      [],
+    ),
+  );
+
+  /** Opens another screen, first dropping the keyboard and the search box's focus. */
+  function go(href: Parameters<typeof router.push>[0]) {
+    Keyboard.dismiss();
+    router.push(href);
+  }
 
   const query = useDebounced(text.trim(), 250);
   const searching = query.length >= MIN_QUERY_LENGTH;
@@ -97,12 +111,12 @@ export default function LogScreen() {
   function relog(meal: Meal) {
     setJustAdded(null);
     if (meal.id === tray.editingMealId) {
-      router.push('/tray'); // the tray already holds this meal
+      go('/tray'); // the tray already holds this meal
       return;
     }
     const addAndOpen = () => {
       dispatch({ type: 'add', items: meal.meal_items.map((item) => trayItemFromLogged(item, newTrayKey())) });
-      router.push('/tray');
+      go('/tray');
     };
     if (!tray.editingMealId) return addAndOpen();
     Alert.alert("You're editing a meal", 'Add these items to it, or drop your unsaved changes and log them as a new meal.', [
@@ -145,6 +159,7 @@ export default function LogScreen() {
         }}
         placeholder="Search foods"
         placeholderTextColor={theme.textSecondary}
+        autoCapitalize="none"
         autoCorrect={false}
         clearButtonMode="while-editing"
         returnKeyType="search"
@@ -156,13 +171,13 @@ export default function LogScreen() {
         <>
           <View style={styles.options}>
             <View style={styles.option}>
-              <Button label="Scan packaging" kind="secondary" onPress={() => router.push('/scan-packaging')} />
+              <Button label="Scan packaging" kind="secondary" onPress={() => go('/scan-packaging')} />
             </View>
             <View style={styles.option}>
-              <Button label="Photo of meal" kind="secondary" onPress={() => router.push('/capture')} />
+              <Button label="Photo of meal" kind="secondary" onPress={() => go('/capture')} />
             </View>
             <View style={styles.option}>
-              <Button label="Manual entry" kind="secondary" onPress={() => router.push('/food-new')} />
+              <Button label="Manual entry" kind="secondary" onPress={() => go('/food-new')} />
             </View>
           </View>
 
@@ -192,13 +207,13 @@ export default function LogScreen() {
       {noMatch ? (
         <View style={styles.options}>
           <View style={styles.option}>
-            <Button label="Scan packaging" kind="secondary" onPress={() => router.push('/scan-packaging')} />
+            <Button label="Scan packaging" kind="secondary" onPress={() => go('/scan-packaging')} />
           </View>
           <View style={styles.option}>
-            <Button label="Photo of meal" kind="secondary" onPress={() => router.push('/capture')} />
+            <Button label="Photo of meal" kind="secondary" onPress={() => go('/capture')} />
           </View>
           <View style={styles.option}>
-            <Button label="Create a food" kind="secondary" onPress={() => router.push('/food-new')} />
+            <Button label="Create a food" kind="secondary" onPress={() => go('/food-new')} />
           </View>
         </View>
       ) : null}
@@ -222,15 +237,16 @@ export default function LogScreen() {
               <FoodRow
                 food={food}
                 thumbnailUri={food.label_photo_path ? photos.data?.[food.label_photo_path] : undefined}
-                onPress={() =>
+                onPress={() => {
+                  Keyboard.dismiss();
                   setSelected({
                     food,
                     initial:
                       row.kind === 'recent' && row.food.last_amount
                         ? { amount: row.food.last_amount, portionLabel: row.food.last_portion_label }
                         : null,
-                  })
-                }
+                  });
+                }}
               />
             );
           }}
