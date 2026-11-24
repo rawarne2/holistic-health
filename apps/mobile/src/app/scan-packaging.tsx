@@ -7,7 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 
-/** Scan packaging: the barcode (coming in slice 4) or the nutrition label. */
+/** Scan packaging: the barcode first, or the nutrition label. */
 export default function ScanPackagingScreen() {
   return (
     <ThemedView style={styles.container}>
@@ -16,11 +16,8 @@ export default function ScanPackagingScreen() {
           <ThemedText type="linkPrimary">Close</ThemedText>
         </Pressable>
         <ThemedText type="subtitle">Scan packaging</ThemedText>
-        <Button label="Scan barcode" kind="secondary" disabled onPress={() => {}} />
-        <ThemedText type="small" themeColor="textSecondary">
-          Barcode scanning is coming soon.
-        </ThemedText>
-        <Button label="Scan nutrition label" onPress={() => router.replace('/label-scan')} />
+        <Button label="Scan barcode" onPress={() => router.replace('/barcode-scan')} />
+        <Button label="Scan nutrition label" kind="secondary" onPress={() => router.replace('/label-scan')} />
       </SafeAreaView>
     </ThemedView>
   );

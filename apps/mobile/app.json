@@ -43,11 +43,19 @@
         "expo-image-picker",
         {
           "photosPermission": "Choose photos of meals and gym equipment to log them.",
-          "cameraPermission": "Take photos of meals and gym equipment to log them.",
+          "cameraPermission": "Scan barcodes and take photos of meals, labels, and gym equipment to log them.",
           "microphonePermission": false
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Scan barcodes and take photos of meals, labels, and gym equipment to log them.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
