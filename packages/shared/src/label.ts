@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CaptureImageSchema } from "./capture-request";
+import { SoldStateSchema } from "./cooked";
 
 /** What the AI read from a nutrition label. A null value means "could not read it". */
 export const LabelDraftSchema = z.object({
@@ -9,6 +10,8 @@ export const LabelDraftSchema = z.object({
   serving_label: z.string().nullable(),
   serving_amount: z.number().nullable(),
   serving_unit: z.enum(["g", "ml"]).nullable(),
+  /** How the serving describes the food as sold (dry pasta, unpopped kernels, drained tuna); null if it does not say. */
+  sold_state: SoldStateSchema.nullable(),
   servings_per_container: z.number().nullable(),
   kcal: z.number().nullable(),
   protein_g: z.number().nullable(),

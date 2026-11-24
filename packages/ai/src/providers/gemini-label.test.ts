@@ -11,6 +11,7 @@ const draft: LabelDraft = {
   serving_label: "2/3 cup",
   serving_amount: 55,
   serving_unit: "g",
+  sold_state: null,
   servings_per_container: 18,
   kcal: 260,
   protein_g: 6,

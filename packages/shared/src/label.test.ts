@@ -8,6 +8,7 @@ const granola: LabelDraft = {
   serving_label: "2/3 cup",
   serving_amount: 55,
   serving_unit: "g",
+  sold_state: null,
   servings_per_container: 18,
   kcal: 260,
   protein_g: 6,
@@ -20,6 +21,12 @@ const granola: LabelDraft = {
 };
 
 describe("LabelDraftSchema", () => {
+  it("accepts a sold state, and null when the serving does not say", () => {
+    expect(LabelDraftSchema.parse(granola).sold_state).toBeNull();
+    expect(LabelDraftSchema.parse({ ...granola, sold_state: "dry" }).sold_state).toBe("dry");
+    expect(LabelDraftSchema.safeParse({ ...granola, sold_state: "cooked" }).success).toBe(false);
+  });
+
   it("accepts a fully read label", () => {
     expect(LabelDraftSchema.parse(granola)).toEqual(granola);
   });
