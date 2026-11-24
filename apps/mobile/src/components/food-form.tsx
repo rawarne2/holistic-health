@@ -1,9 +1,21 @@
-import { caloriesLookOff, per100FromServing, type ExtraPer100, type LabelDraft, type Per100 } from '@hh/shared';
+import {
+  caloriesLookOff,
+  COOKED_KIND_INFO,
+  COOKED_KINDS,
+  per100FromServing,
+  prefillCookedKind,
+  type ExtraPer100,
+  type LabelDraft,
+  type Per100,
+  type SoldState,
+  type StoredCookedKind,
+} from '@hh/shared';
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Chip } from '@/components/chip';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -37,6 +49,7 @@ export type FoodFormValues = Per100 &
     basis_unit: 'g' | 'ml';
     serving_label: string;
     serving_amount: number;
+    cooked_kind: StoredCookedKind;
   };
 
 const EMPTY: FoodFormText = {
@@ -112,6 +125,8 @@ type Props = {
    * label, where an example could be mistaken for something that was read.
    */
   showExamples?: boolean;
+  /** What the label reader said about how the food is sold; prefills "Cooks like". */
+  soldState?: SoldState | null;
 };
 
 export function FoodForm({
@@ -124,6 +139,7 @@ export function FoodForm({
   onSave,
   footer,
   showExamples = true,
+  soldState = null,
 }: Props) {
   const [form, setForm] = useState<FoodFormText>({ ...EMPTY, ...initial });
   const set = (key: keyof FoodFormText) => (value: string) => setForm((current) => ({ ...current, [key]: value }));
@@ -139,6 +155,10 @@ export function FoodForm({
     sugar_g: optional(form.sugar),
     sodium_mg: optional(form.sodium),
   };
+  // "Cooks like" follows the name until you pick one yourself.
+  const [chosenKind, setChosenKind] = useState<StoredCookedKind | null>(null);
+  const kcalPer100 = Number.isFinite(serving) && serving > 0 && Number.isFinite(perServing.kcal) ? (perServing.kcal * 100) / serving : 0;
+  const cookedKind = chosenKind ?? prefillCookedKind(soldState, form.name, kcalPer100);
   const numbersValid = Object.values(perServing).every((value) => value === null || (Number.isFinite(value) && value >= 0));
   const valid =
     form.name.trim().length >= 2 &&
@@ -157,6 +177,7 @@ export function FoodForm({
       serving_label: form.servingLabel.trim(),
       serving_amount: serving,
       ...per100FromServing(perServing, serving),
+      cooked_kind: cookedKind,
     });
   }
 
@@ -206,6 +227,23 @@ export function FoodForm({
       <View style={styles.row}>
         <View style={styles.grow}>{field('sugar', 'Sugar (g)', '5', true)}</View>
         <View style={styles.grow}>{field('sodium', 'Sodium (mg)', '65', true)}</View>
+      </View>
+
+      <View style={styles.field}>
+        <ThemedText type="smallBold">Cooks like</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          For food sold dry or unpopped: lets you log it by the cooked amount. The numbers still come from the label.
+        </ThemedText>
+        <View style={styles.chips}>
+          {([...COOKED_KINDS, 'none'] as const).map((kind) => (
+            <Chip
+              key={kind}
+              label={kind === 'none' ? 'None' : COOKED_KIND_INFO[kind].name}
+              selected={cookedKind === kind}
+              onPress={() => setChosenKind(kind)}
+            />
+          ))}
+        </View>
       </View>
 
       {valid && caloriesLookOff(perServing) ? (
@@ -264,6 +302,7 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   amount: { width: 140 },
   field: { gap: Spacing.one },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
   flagged: { color: '#B54708' },
   flaggedInput: { borderWidth: 1, borderColor: '#B54708' },

@@ -2,7 +2,7 @@ import type { CaptureImage, Food, LabelDraft } from '@hh/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -37,6 +37,7 @@ async function pickPhoto(source: 'camera' | 'library'): Promise<Photo | null> {
 export default function LabelScanScreen() {
   const queryClient = useQueryClient();
   const { dispatch } = useTray();
+  const { barcode } = useLocalSearchParams<{ barcode?: string }>();
   const [label, setLabel] = useState<Photo | null>(null);
   const [front, setFront] = useState<Photo | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -62,7 +63,7 @@ export default function LabelScanScreen() {
 
   const save = useMutation({
     mutationFn: async (values: FoodFormValues) => {
-      const food = await createFood({ ...values, source: 'label' });
+      const food = await createFood({ ...values, source: 'label', barcode: barcode ?? null });
       let kept = true;
       if (label) {
         try {
@@ -94,6 +95,11 @@ export default function LabelScanScreen() {
             {review === null ? (
               <>
                 <ThemedText type="subtitle">Scan a label</ThemedText>
+                {barcode ? (
+                  <ThemedText themeColor="textSecondary">
+                    Barcode {barcode} wasn't found. Scan its label and the barcode is saved with the food, so the next scan finds it.
+                  </ThemedText>
+                ) : null}
                 <ThemedText themeColor="textSecondary">
                   Photograph the Nutrition Facts panel so it fills the frame. You will check every number before it is saved.
                 </ThemedText>
@@ -143,6 +149,7 @@ export default function LabelScanScreen() {
                   needsCheck={review === 'manual' ? [] : fieldsToCheck(review)}
                   photoUri={label?.uri ?? null}
                   showExamples={review === 'manual'}
+                  soldState={review === 'manual' ? null : review.sold_state}
                   saveLabel="Save to My foods"
                   saving={save.isPending}
                   error={save.isError ? save.error.message : null}
