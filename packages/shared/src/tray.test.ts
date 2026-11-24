@@ -17,6 +17,7 @@ import {
   trayTotals,
   uniqueMeals,
   type Food,
+  type LoggedItem,
   type MealDraft,
   type MealItemDraft,
 } from "./index";
@@ -225,6 +226,8 @@ describe("mealItemRows", () => {
         carbs_g: 0.7,
         fat_g: 9.5,
         numbers_from: "database",
+        entered_as: "as_sold",
+        cooked_kind: null,
       },
       {
         food_id: null,
@@ -239,6 +242,8 @@ describe("mealItemRows", () => {
         carbs_g: 0.4,
         fat_g: 4.8,
         numbers_from: "label",
+        entered_as: "as_sold",
+        cooked_kind: null,
       },
     ]);
   });
@@ -386,5 +391,42 @@ describe("renameTrayItem", () => {
 
   it("keeps the old name when the new one is blank", () => {
     expect(renameTrayItem(apple, "   ")).toBe(apple);
+  });
+});
+
+describe("cooked items", () => {
+  const penne: Food = { ...egg, id: "p", name: "Penne", detail: null, kcal_per_100: 350, cooked_kind: null };
+
+  it("resolves the food's kind and records how the amount was entered", () => {
+    const item = trayItemFromFood(penne, 62.2, "1 cup cooked (62 g dry)", "k", "cooked");
+    expect(item.cookedKind).toBe("pasta");
+    expect(item.enteredAs).toBe("cooked");
+  });
+
+  it("defaults to as sold, and never cooked for a food with no kind", () => {
+    expect(trayItemFromFood(penne, 56, "1 x 2 oz", "k").enteredAs).toBe("as_sold");
+    const eggItem = trayItemFromFood(egg, 50, "1 large", "k", "cooked");
+    expect(eggItem.cookedKind).toBeNull();
+    expect(eggItem.enteredAs).toBe("as_sold");
+  });
+
+  it("follows a stored none", () => {
+    expect(trayItemFromFood({ ...penne, cooked_kind: "none" }, 56, "56 g", "k").cookedKind).toBeNull();
+  });
+
+  it("round-trips through save_meal rows and back", () => {
+    const item = trayItemFromFood(penne, 62.2, "1 cup cooked (62 g dry)", "k", "cooked");
+    const [row] = mealItemRows([item]);
+    expect(row).toMatchObject({ entered_as: "cooked", cooked_kind: "pasta", amount: 62.2 });
+    const back = trayItemFromLogged(row as LoggedItem, "k2");
+    expect(back).toMatchObject({ enteredAs: "cooked", cookedKind: "pasta", portionLabel: "1 cup cooked (62 g dry)" });
+  });
+
+  it("reads items logged before slice 4 as as-sold with no kind", () => {
+    const old: LoggedItem = {
+      food_id: null, name: "Toast", detail: null, brand: null, amount: 30, basis_unit: "g",
+      portion_label: "1 slice", kcal: 80, protein_g: 3, carbs_g: 14, fat_g: 1, numbers_from: "database",
+    };
+    expect(trayItemFromLogged(old, "k")).toMatchObject({ enteredAs: "as_sold", cookedKind: null });
   });
 });

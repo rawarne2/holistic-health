@@ -1,4 +1,5 @@
 import type { MealDraft, MealItemDraft } from "./capture";
+import { resolveCookedKind, type CookedKind, type EnteredAs } from "./cooked";
 import { mealTypeForHour, nutrientsFor, sumNutrients, type Food, type MealType, type Nutrients, type Per100 } from "./food";
 
 export type NumbersFrom = "database" | "label" | "estimate";
@@ -17,6 +18,10 @@ export type TrayItem = {
   amount: number;
   portionLabel: string;
   numbersFrom: NumbersFrom;
+  /** How the amount was entered. Absent on trays saved before slice 4, which means "as_sold". */
+  enteredAs?: EnteredAs;
+  /** The food's cooks-like kind when it was added; null or absent means no Cooked | Dry switch. */
+  cookedKind?: CookedKind | null;
 };
 
 /** A meal item as it comes back from the database. */
@@ -33,6 +38,8 @@ export type LoggedItem = {
   carbs_g: number;
   fat_g: number;
   numbers_from: NumbersFrom;
+  entered_as?: EnteredAs;
+  cooked_kind?: CookedKind | null;
 };
 
 /** What the tray is working on. `eatenAt` and `mealType` stay null until you choose them. */
@@ -51,7 +58,14 @@ export const emptyTray: TrayState = { items: [], eatenAt: null, mealType: null, 
 /** Per-100 numbers worked back from logged values keep 4 decimals, so logging them again gives the same numbers. */
 const round4 = (value: number) => Math.round(value * 1e4) / 1e4;
 
-export function trayItemFromFood(food: Food, amount: number, portionLabel: string, key: string): TrayItem {
+export function trayItemFromFood(
+  food: Food,
+  amount: number,
+  portionLabel: string,
+  key: string,
+  enteredAs: EnteredAs = "as_sold",
+): TrayItem {
+  const cookedKind = resolveCookedKind(food.cooked_kind, food.name, food.kcal_per_100);
   return {
     key,
     foodId: food.id,
@@ -69,6 +83,9 @@ export function trayItemFromFood(food: Food, amount: number, portionLabel: strin
     portionLabel,
     // Your own foods carry numbers you took from a label; shared foods come from the database.
     numbersFrom: food.source === "label" || food.source === "manual" ? "label" : "database",
+    cookedKind,
+    // "Cooked" means nothing without a kind to convert with.
+    enteredAs: cookedKind ? enteredAs : "as_sold",
   };
 }
 
@@ -99,6 +116,8 @@ export function trayItemFromLogged(item: LoggedItem, key: string): TrayItem {
     amount: item.amount,
     portionLabel: item.portion_label ?? `${item.amount} ${item.basis_unit}`,
     numbersFrom: item.numbers_from,
+    enteredAs: item.entered_as ?? "as_sold",
+    cookedKind: item.cooked_kind ?? null,
   };
 }
 
@@ -181,6 +200,8 @@ export function mealItemRows(items: TrayItem[]): LoggedItem[] {
     portion_label: item.portionLabel,
     ...itemNutrients(item),
     numbers_from: item.numbersFrom,
+    entered_as: item.enteredAs ?? "as_sold",
+    cooked_kind: item.cookedKind ?? null,
   }));
 }
 

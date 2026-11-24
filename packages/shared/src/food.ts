@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { StoredCookedKindSchema } from "./cooked";
+
 export const FoodSourceSchema = z.enum([
   "usda_foundation",
   "usda_sr_legacy",
@@ -24,6 +26,8 @@ export const FoodSchema = z.object({
   serving_label: z.string().nullable(),
   serving_amount: z.number().nullable(),
   label_photo_path: z.string().nullable(),
+  /** The food's "Cooks like" choice; null or absent means guess from the name (shared foods). */
+  cooked_kind: StoredCookedKindSchema.nullish(),
   is_mine: z.boolean(),
   times_logged: z.number(),
   last_logged_at: z.string().nullable(),
