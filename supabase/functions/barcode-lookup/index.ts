@@ -1,0 +1,65 @@
+// Looks up a barcode on Open Food Facts and saves the product as a shared food.
+// The app checks the foods table itself first and calls this only on a miss. The phone never
+// sends nutrition numbers: this function fetches them, so no user can write numbers others see.
+import { withSupabase } from "@supabase/server";
+
+import { foodFromOffProduct, isNormalizedBarcode, OFF_FIELDS } from "./off.ts";
+
+const APP = "HolisticHealth/0.4";
+const TIMEOUT_MS = 5000;
+
+type Reply = { status: "found" | "not_found" | "unavailable" };
+const reply = (status: Reply["status"]) => Response.json({ status } satisfies Reply);
+
+export default {
+  fetch: withSupabase({ auth: "user" }, async (req, ctx) => {
+    if (req.method !== "POST") return Response.json({ error: "method_not_allowed" }, { status: 405 });
+    const body = await req.json().catch(() => null);
+    const barcode = body?.barcode;
+    if (!isNormalizedBarcode(barcode)) return Response.json({ error: "invalid_barcode" }, { status: 400 });
+
+    const contact = Deno.env.get("OFF_CONTACT_EMAIL");
+    if (!contact) {
+      console.error("OFF_CONTACT_EMAIL is not set");
+      return reply("unavailable");
+    }
+
+    let product: unknown;
+    try {
+      const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode}?fields=${OFF_FIELDS}`, {
+        headers: { "User-Agent": `${APP} (${contact})` },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (res.status === 404) return reply("not_found");
+      if (!res.ok) {
+        console.warn(`Open Food Facts answered ${res.status} for ${barcode}`);
+        return reply("unavailable"); // 429 rate limit, 503 overload, ...
+      }
+      const json = await res.json();
+      if (json?.status !== 1) return reply("not_found");
+      product = json.product;
+    } catch (error) {
+      console.warn(`Open Food Facts lookup failed for ${barcode}: ${error}`);
+      return reply("unavailable");
+    }
+
+    const mapped = foodFromOffProduct(barcode, product);
+    if (!mapped) return reply("not_found");
+
+    // Shared rows need the admin client: row-level security only lets users insert foods they own.
+    const admin = ctx.supabaseAdmin;
+    const { data: inserted, error } = await admin.from("foods").insert({ ...mapped.food, owner_id: null }).select("id").single();
+    if (error) {
+      // 23505: another lookup saved the same product a moment ago. The app reads it either way.
+      if (error.code === "23505") return reply("found");
+      console.error(`Saving ${barcode} failed: ${error.message}`);
+      return reply("unavailable");
+    }
+    const { error: portionError } = await admin
+      .from("food_portions")
+      .insert({ food_id: inserted.id, label: mapped.portion.label, amount: mapped.portion.amount });
+    // The food keeps its serving on the row itself, so a missing portion only loses a chip.
+    if (portionError) console.error(`Saving the portion for ${barcode} failed: ${portionError.message}`);
+    return reply("found");
+  }),
+};
