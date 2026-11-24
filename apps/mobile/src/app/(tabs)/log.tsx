@@ -1,4 +1,4 @@
-import { trayItemFromLogged, type Food, type TrayItem } from '@hh/shared';
+import { trayItemFromLogged, type EnteredAs, type Food, type TrayItem } from '@hh/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -29,7 +29,7 @@ const RECENTS_TABS = [
 ] as const;
 type RecentsTab = (typeof RECENTS_TABS)[number]['value'];
 
-type Initial = { amount: number; portionLabel: string | null };
+type Initial = { amount: number; portionLabel: string | null; enteredAs?: EnteredAs };
 /** `origin` is set for an item logged without a database food: its result keeps that origin. */
 type Selected = { food: Food; initial: Initial | null; origin?: TrayItem };
 type Row =
@@ -322,7 +322,7 @@ export default function LogScreen() {
                     food,
                     initial:
                       row.kind === 'recent' && row.food.last_amount
-                        ? { amount: row.food.last_amount, portionLabel: row.food.last_portion_label }
+                        ? { amount: row.food.last_amount, portionLabel: row.food.last_portion_label, enteredAs: row.food.last_entered_as ?? undefined }
                         : null,
                   });
                 }}

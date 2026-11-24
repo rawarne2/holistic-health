@@ -1,4 +1,20 @@
-import { defaultPortion, nutrientsFor, parsePortionLabel, trayItemFromFood, type Food, type Portion, type TrayItem } from '@hh/shared';
+import {
+  cookedEntryLabel,
+  cookedFromDry,
+  cupPortion,
+  defaultPortion,
+  dryFromCooked,
+  modeNames,
+  nutrientsFor,
+  parseCookedCups,
+  parsePortionLabel,
+  resolveCookedKind,
+  trayItemFromFood,
+  type EnteredAs,
+  type Food,
+  type Portion,
+  type TrayItem,
+} from '@hh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -45,6 +61,8 @@ export function trayItemAsFood(item: TrayItem): Food {
     serving_label: null,
     serving_amount: null,
     label_photo_path: null,
+    // The kind was settled when the item was added; 'none' stops it being guessed again.
+    cooked_kind: item.cookedKind ?? 'none',
     is_mine: false,
     times_logged: 0,
     last_logged_at: null,
@@ -56,7 +74,7 @@ export function keepOrigin(edited: TrayItem, original: TrayItem): TrayItem {
   return { ...edited, foodId: original.foodId, numbersFrom: original.numbersFrom };
 }
 
-type Initial = { amount: number; portionLabel: string | null; key?: string };
+type Initial = { amount: number; portionLabel: string | null; key?: string; enteredAs?: EnteredAs };
 
 type Props = {
   food: Food | null;
@@ -106,18 +124,34 @@ function PortionForm({
     enabled: fetchPortions,
   });
 
-  const [portion, setPortion] = useState<Portion | null>(() => (initial ? null : defaultPortion(food, [])));
-  const [quantityText, setQuantityText] = useState('1');
-  // Set once you pick a portion or edit a number; until then an `initial` amount and label are kept exactly.
-  const [touched, setTouched] = useState(false);
-  const [amountText, setAmountText] = useState(() => trimNumber(initial ? initial.amount : defaultPortion(food, []).amount));
+  const kind = resolveCookedKind(food.cooked_kind, food.name, food.kcal_per_100);
+  // New items open cooked (how people measure); reopened ones in the mode they were entered in.
+  const [mode, setMode] = useState<EnteredAs>(() => (kind ? (initial ? (initial.enteredAs ?? 'as_sold') : 'cooked') : 'as_sold'));
+  const cooking = mode === 'cooked' && kind !== null;
+  const firstPortion = (): Portion => (cooking && kind ? cupPortion(kind) : defaultPortion(food, []));
 
-  // Once the food's named portions arrive, start from the first one ("1 large" beats "100 g"),
-  // unless we were given an amount to start from (then select its portion, if it names one).
+  const [portion, setPortion] = useState<Portion | null>(() => (initial ? null : firstPortion()));
+  const [quantityText, setQuantityText] = useState('1');
+  // Set once you pick a portion, switch mode, or edit a number; until then an `initial` amount and label are kept exactly.
+  const [touched, setTouched] = useState(false);
+  // What the amount field shows: cooked weight in Cooked mode, the label's own weight otherwise.
+  const [amountText, setAmountText] = useState(() =>
+    trimNumber(initial ? (cooking && kind ? cookedFromDry(kind, initial.amount) : initial.amount) : firstPortion().amount),
+  );
+
   useEffect(() => {
     // Never overwrite something you already changed (`initial` is a new object every render).
     if (touched) return;
     if (initial) {
+      if (cooking && kind) {
+        // "2 cups cooked (…)": preselect the cup so "How many" can be edited.
+        const cups = initial.portionLabel ? parseCookedCups(initial.portionLabel) : null;
+        if (cups !== null) {
+          setPortion(cupPortion(kind));
+          setQuantityText(String(cups));
+        }
+        return;
+      }
       // Preselect the portion the starting label names ("2 x 1 large"), so "How many" can be edited.
       // The amount stays as it was: `untouched` below keeps it until something changes.
       const parsed = initial.portionLabel ? parsePortionLabel(initial.portionLabel) : null;
@@ -129,20 +163,35 @@ function PortionForm({
       }
       return;
     }
+    if (cooking) return; // the cup is already chosen
+    // Once the food's named portions arrive, start from the first one ("1 large" beats "100 g").
     if (portions.data && portions.data.length > 0) {
       const first = defaultPortion(food, portions.data);
       setPortion(first);
       setQuantityText('1');
       setAmountText(trimNumber(first.amount));
     }
-  }, [portions.data, food, initial, touched]);
+  }, [portions.data, food, initial, touched, cooking, kind]);
 
-  const choices = portionChoices(food, portions.data ?? []);
+  const choices = cooking && kind ? [cupPortion(kind)] : portionChoices(food, portions.data ?? []);
   const quantity = Number.parseFloat(quantityText);
   const untouched = initial !== null && !touched;
-  const amount = untouched ? initial.amount : Number.parseFloat(amountText);
+  const shown = Number.parseFloat(amountText);
+  // The amount logged is always in the label's own (as sold) unit.
+  const amount = untouched ? initial.amount : cooking && kind ? dryFromCooked(kind, shown) : shown;
   const valid = Number.isFinite(amount) && amount > 0;
   const nutrients = nutrientsFor(food, valid ? amount : 0);
+  const names = kind ? modeNames(kind) : null;
+
+  function switchMode(next: EnteredAs) {
+    if (next === mode) return;
+    setTouched(true);
+    setMode(next);
+    const first = next === 'cooked' && kind ? cupPortion(kind) : defaultPortion(food, portions.data ?? []);
+    setPortion(first);
+    setQuantityText('1');
+    setAmountText(trimNumber(first.amount));
+  }
 
   function choosePortion(next: Portion) {
     setTouched(true);
@@ -166,13 +215,18 @@ function PortionForm({
   }
 
   function done() {
-    const label =
-      untouched && initial.portionLabel
-        ? initial.portionLabel
-        : portion
-          ? `${quantityText.trim() || '1'} x ${portion.label}`
-          : `${trimNumber(amount)} ${food.basis_unit}`;
-    onDone(trayItemFromFood(food, amount, label, initial?.key ?? newTrayKey()));
+    const key = initial?.key ?? newTrayKey();
+    if (untouched && initial.portionLabel) {
+      onDone(trayItemFromFood(food, initial.amount, initial.portionLabel, key, mode));
+      return;
+    }
+    if (cooking && kind) {
+      const entry = portion && Number.isFinite(quantity) && quantity > 0 ? { cups: quantity } : { cookedAmount: shown };
+      onDone(trayItemFromFood(food, amount, cookedEntryLabel(kind, entry, amount, food.basis_unit), key, 'cooked'));
+      return;
+    }
+    const label = portion ? `${quantityText.trim() || '1'} x ${portion.label}` : `${trimNumber(amount)} ${food.basis_unit}`;
+    onDone(trayItemFromFood(food, amount, label, key, 'as_sold'));
   }
 
   const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }];
@@ -191,6 +245,13 @@ function PortionForm({
               <ThemedText themeColor="textSecondary">{[food.detail, food.brand].filter(Boolean).join(' · ')}</ThemedText>
             ) : null}
           </View>
+
+          {names ? (
+            <View style={styles.chips} accessibilityRole="tablist">
+              <Chip role="tab" label={names.cooked} selected={cooking} onPress={() => switchMode('cooked')} />
+              <Chip role="tab" label={names.asSold} selected={!cooking} onPress={() => switchMode('as_sold')} />
+            </View>
+          ) : null}
 
           <View style={styles.block}>
             <ThemedText type="smallBold">Portion</ThemedText>
@@ -222,14 +283,14 @@ function PortionForm({
             </View>
             <View style={styles.field}>
               <ThemedText type="small" themeColor="textSecondary">
-                Amount ({food.basis_unit})
+                {cooking && names ? `${names.cooked} weight (${food.basis_unit})` : `Amount (${food.basis_unit})`}
               </ThemedText>
               <TextInput
                 style={inputStyle}
                 value={amountText}
                 onChangeText={changeAmount}
                 keyboardType="decimal-pad"
-                accessibilityLabel={`Amount in ${food.basis_unit}`}
+                accessibilityLabel={cooking && names ? `${names.cooked} weight in ${food.basis_unit}` : `Amount in ${food.basis_unit}`}
               />
               {initial?.portionLabel && !initial.key ? (
                 <ThemedText type="small" themeColor="textSecondary">
@@ -244,6 +305,11 @@ function PortionForm({
             <ThemedText themeColor="textSecondary">
               {nutrients.protein_g} g protein · {nutrients.carbs_g} g carbs · {nutrients.fat_g} g fat
             </ThemedText>
+            {cooking && names && valid ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                Counted as {Math.round(amount)} {food.basis_unit} {names.asSold.toLowerCase()} from the label
+              </ThemedText>
+            ) : null}
           </ThemedView>
 
           <Button label={initial?.key ? 'Update' : 'Add'} disabled={!valid} onPress={done} />

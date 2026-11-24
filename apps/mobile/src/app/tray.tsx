@@ -226,7 +226,7 @@ export default function TrayScreen() {
         food={editing ? trayItemAsFood(editing) : null}
         // A tray item without a database food has no named portions to fetch.
         fetchPortions={hasFood(editing)}
-        initial={editing ? { amount: editing.amount, portionLabel: editing.portionLabel, key: editing.key } : null}
+        initial={editing ? { amount: editing.amount, portionLabel: editing.portionLabel, key: editing.key, enteredAs: editing.enteredAs } : null}
         onClose={() => setEditing(null)}
         onDone={(item) => {
           // Property reads live in keepOrigin, outside the component: the React Compiler would
