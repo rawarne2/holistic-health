@@ -1,6 +1,7 @@
 import {
   EnteredAsSchema,
   FoodSchema,
+  isStoreBarcode,
   PortionSchema,
   type ExtraPer100,
   type Food,
@@ -55,10 +56,10 @@ const BarcodeFoodRowSchema = FoodSchema.omit({ is_mine: true, times_logged: true
 
 /** The food with this (normalized) barcode that you can see: your own first, newest first, then a shared one. */
 export async function foodByBarcode(code: string): Promise<Food | null> {
-  const { data, error } = await supabase
-    .from('foods')
-    .select(BARCODE_FOOD_COLUMNS)
-    .eq('barcode', code)
+  let query = supabase.from('foods').select(BARCODE_FOOD_COLUMNS).eq('barcode', code);
+  // A store's own code means a different product in each store: only your own food counts.
+  if (isStoreBarcode(code)) query = query.not('owner_id', 'is', null);
+  const { data, error } = await query
     .order('owner_id', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: false })
     .limit(1);
@@ -86,6 +87,8 @@ export type BarcodeOutcome = { status: 'found'; food: Food } | { status: 'not_fo
 export async function findFoodByBarcode(code: string): Promise<BarcodeOutcome> {
   const known = await foodByBarcode(code);
   if (known) return { status: 'found', food: known };
+  // Open Food Facts cannot know a store's own code; go straight to the label scan.
+  if (isStoreBarcode(code)) return { status: 'not_found' };
   const status = await lookupBarcode(code);
   if (status !== 'found') return { status };
   const saved = await foodByBarcode(code);

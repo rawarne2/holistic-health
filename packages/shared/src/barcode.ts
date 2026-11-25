@@ -59,3 +59,14 @@ export function normalizeBarcode(raw: string, type?: BarcodeType): BarcodeResult
   }
   return checkDigitOk(code) ? { ok: true, code } : { ok: false, reason: "bad_check_digit" };
 }
+
+/**
+ * True for a store's own barcode (GS1 "restricted circulation"): EAN-13 20-29, UPC-A number
+ * systems 2 (priced by weight) and 4 (in-store use), and EAN-8 starting 0 or 2. Each store
+ * assigns these itself, so the same code is a different product in another store: they are
+ * never looked up on Open Food Facts or saved as shared foods. Takes a normalized code.
+ * The barcode-lookup Edge Function keeps a copy in supabase/functions/barcode-lookup/off.ts.
+ */
+export function isStoreBarcode(code: string): boolean {
+  return code.length === 8 ? /^[02]/.test(code) : /^(2|02|04)/.test(code);
+}

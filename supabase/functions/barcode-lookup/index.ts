@@ -3,7 +3,7 @@
 // sends nutrition numbers: this function fetches them, so no user can write numbers others see.
 import { withSupabase } from "@supabase/server";
 
-import { foodFromOffProduct, isNormalizedBarcode, OFF_FIELDS } from "./off.ts";
+import { foodFromOffProduct, isNormalizedBarcode, isStoreBarcode, OFF_FIELDS } from "./off.ts";
 
 const APP = "HolisticHealth/0.4";
 const TIMEOUT_MS = 5000;
@@ -17,6 +17,8 @@ export default {
     const body = await req.json().catch(() => null);
     const barcode = body?.barcode;
     if (!isNormalizedBarcode(barcode)) return Response.json({ error: "invalid_barcode" }, { status: 400 });
+    // A store's own code means a different product in each store: never fetch or share it.
+    if (isStoreBarcode(barcode)) return reply("not_found");
 
     const contact = Deno.env.get("OFF_CONTACT_EMAIL");
     if (!contact) {

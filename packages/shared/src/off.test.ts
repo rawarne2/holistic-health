@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { foodFromOffProduct, isNormalizedBarcode } from "../../../supabase/functions/barcode-lookup/off";
+import { foodFromOffProduct, isNormalizedBarcode, isStoreBarcode as functionIsStoreBarcode } from "../../../supabase/functions/barcode-lookup/off";
+import { isStoreBarcode } from "./index";
 
 const CODE = "0036000291452";
 
@@ -94,5 +95,12 @@ describe("isNormalizedBarcode", () => {
     expect(isNormalizedBarcode("036000291452")).toBe(false);
     expect(isNormalizedBarcode("abc")).toBe(false);
     expect(isNormalizedBarcode(42)).toBe(false);
+  });
+});
+
+describe("the function's isStoreBarcode", () => {
+  it("agrees with @hh/shared (off.ts cannot import it, so it keeps its own copy)", () => {
+    const codes = ["2000000000008", "0212345000006", "0412345000004", "21234567", "3017620422003", "0036000291452", "96385074", "0512345000002"];
+    for (const code of codes) expect(functionIsStoreBarcode(code)).toBe(isStoreBarcode(code));
   });
 });

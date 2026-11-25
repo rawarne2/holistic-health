@@ -42,6 +42,15 @@ export function isNormalizedBarcode(value: unknown): value is string {
   return typeof value === "string" && /^(\d{8}|\d{13})$/.test(value);
 }
 
+/**
+ * A store's own barcode (GS1 restricted circulation): the same code is a different product in
+ * another store, so it is never fetched or shared. Copy of isStoreBarcode in
+ * packages/shared/src/barcode.ts (this file cannot import); a test checks they agree.
+ */
+export function isStoreBarcode(code: string): boolean {
+  return code.length === 8 ? /^[02]/.test(code) : /^(2|02|04)/.test(code);
+}
+
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
 const round2 = (value: number) => Math.round(value * 100) / 100;
