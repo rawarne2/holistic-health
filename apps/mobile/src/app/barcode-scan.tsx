@@ -1,7 +1,7 @@
 import { barcodeTypeFrom, normalizeBarcode, type BarcodeType, type Food } from '@hh/shared';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -36,6 +36,17 @@ export default function BarcodeScanScreen() {
   const [found, setFound] = useState<Food | null>(null);
   // Scanners fire many times a second; only the first read of a code counts.
   const busy = useRef(false);
+  // The code whose sheet you just cancelled: ignored while it stays in view (seen again within 1.5 s).
+  const dismissed = useRef<{ data: string; until: number } | null>(null);
+  const lastScanned = useRef<string | null>(null);
+  // A lookup can finish after you leave this screen; it must not navigate then.
+  const closed = useRef(false);
+  useEffect(
+    () => () => {
+      closed.current = true;
+    },
+    [],
+  );
 
   async function look(raw: string, type?: BarcodeType) {
     if (busy.current) return;
@@ -48,6 +59,7 @@ export default function BarcodeScanScreen() {
     setStatus({ state: 'looking', code: result.code });
     try {
       const outcome = await findFoodByBarcode(result.code);
+      if (closed.current) return;
       if (outcome.status === 'found') {
         setFound(outcome.food);
       } else if (outcome.status === 'not_found') {
@@ -56,6 +68,7 @@ export default function BarcodeScanScreen() {
         setStatus({ state: 'unavailable', code: result.code });
       }
     } catch {
+      if (closed.current) return;
       setStatus({ state: 'unavailable', code: result.code });
     } finally {
       busy.current = false;
@@ -63,6 +76,13 @@ export default function BarcodeScanScreen() {
   }
 
   function onScanned(result: BarcodeScanningResult) {
+    const now = Date.now();
+    const skip = dismissed.current;
+    if (skip && skip.data === result.data && now < skip.until) {
+      skip.until = now + 1500; // still in view: keep ignoring it
+      return;
+    }
+    lastScanned.current = result.data;
     void look(result.data, barcodeTypeFrom(result.type));
   }
 
@@ -105,7 +125,8 @@ export default function BarcodeScanScreen() {
                 <ThemedText style={styles.error}>
                   Couldn't reach Open Food Facts to look up {status.code}. Try again, or scan the label instead.
                 </ThemedText>
-                <Button label="Try again" onPress={() => look(status.code)} />
+                {/* The code is already normalized: 8 digits there is always EAN-8 (UPC-E was expanded). */}
+                <Button label="Try again" onPress={() => look(status.code, status.code.length === 8 ? 'ean8' : undefined)} />
                 <Button
                   label="Scan label"
                   kind="secondary"
@@ -136,6 +157,7 @@ export default function BarcodeScanScreen() {
       <PortionSheet
         food={found}
         onClose={() => {
+          if (lastScanned.current) dismissed.current = { data: lastScanned.current, until: Date.now() + 1500 };
           setFound(null);
           setStatus({ state: 'scanning' });
         }}

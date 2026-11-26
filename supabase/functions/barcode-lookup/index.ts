@@ -20,6 +20,16 @@ export default {
     // A store's own code means a different product in each store: never fetch or share it.
     if (isStoreBarcode(barcode)) return reply("not_found");
 
+    // Callers other than the app may skip its database check: never fetch a product already saved.
+    const { data: saved } = await ctx.supabaseAdmin
+      .from("foods")
+      .select("id")
+      .eq("source", "open_food_facts")
+      .eq("source_ref", barcode)
+      .is("owner_id", null)
+      .maybeSingle();
+    if (saved) return reply("found");
+
     const contact = Deno.env.get("OFF_CONTACT_EMAIL");
     if (!contact) {
       console.error("OFF_CONTACT_EMAIL is not set");

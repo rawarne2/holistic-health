@@ -46,7 +46,7 @@ function estimateRow(item: UnmatchedItem): Row {
 /** What the portion sheet edits for an estimated item, keeping its origin (no database food). */
 function selectEstimate(asTray: TrayItem): Selected {
   const origin = { ...asTray, key: newTrayKey() };
-  return { food: trayItemAsFood(origin), initial: { amount: origin.amount, portionLabel: origin.portionLabel }, origin };
+  return { food: trayItemAsFood(origin), initial: { amount: origin.amount, portionLabel: origin.portionLabel, enteredAs: origin.enteredAs }, origin };
 }
 
 /** The sheet's result, with the original's origin kept when it had one. */
