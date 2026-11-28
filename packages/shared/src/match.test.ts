@@ -74,6 +74,32 @@ describe("portionForCapture", () => {
     expect(portionForCapture(odd, size(150, "g", 150))).toEqual({ amount: 150, portionLabel: "150 g", enteredAs: "as_sold" });
   });
 
+  it("never fits ounces to an ounce portion", () => {
+    const meat = candidate({ portions: [{ label: "2 oz", amount: 56 }] });
+    expect(portionForCapture(meat, size(4, "oz", 113))).toEqual({ amount: 113, portionLabel: "113 g", enteredAs: "as_sold" });
+  });
+
+  it("never fits fluid ounces or other weight and volume units to a portion", () => {
+    const juice = candidate({ portions: [{ label: "1 fl oz", amount: 30 }, { label: "1 lb", amount: 454 }, { label: "1 l", amount: 1000 }] });
+    expect(portionForCapture(juice, size(8, "fl oz", 240)).portionLabel).toBe("240 g");
+    expect(portionForCapture(juice, size(1, "lbs", 454)).portionLabel).toBe("454 g");
+    expect(portionForCapture(juice, size(1, "liter", 1000)).portionLabel).toBe("1000 g");
+  });
+
+  it("scales by the portion's own count", () => {
+    const onion = candidate({ portions: [{ label: "0.5 cup, chopped", amount: 80 }] });
+    expect(portionForCapture(onion, size(1, "cup", 160))).toEqual({ amount: 160, portionLabel: "2 x 0.5 cup, chopped", enteredAs: "as_sold" });
+    const bread = candidate({ portions: [{ label: "2 slices", amount: 56 }] });
+    expect(portionForCapture(bread, size(2, "slices", 56))).toEqual({ amount: 56, portionLabel: "1 x 2 slices", enteredAs: "as_sold" });
+  });
+
+  it("reads a fraction as the portion's count and treats a label without a count as one", () => {
+    const onion = candidate({ portions: [{ label: "1/2 cup", amount: 80 }] });
+    expect(portionForCapture(onion, size(1, "cup", null))).toEqual({ amount: 160, portionLabel: "2 x 1/2 cup", enteredAs: "as_sold" });
+    const bread = candidate({ portions: [{ label: "slice", amount: 28 }] });
+    expect(portionForCapture(bread, size(3, "slice", null))).toEqual({ amount: 84, portionLabel: "3 x slice", enteredAs: "as_sold" });
+  });
+
   it("labels millilitre foods in ml", () => {
     const milk = candidate({ basis_unit: "ml", portions: [] });
     expect(portionForCapture(milk, size(1, "glass", 250)).portionLabel).toBe("250 ml");

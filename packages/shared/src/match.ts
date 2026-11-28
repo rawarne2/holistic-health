@@ -68,7 +68,25 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 const quantityText = (value: number) => String(Math.round(value * 100) / 100);
 const positive = (value: number | null) => (value !== null && Number.isFinite(value) && value > 0 ? value : null);
 
-const WEIGHT_UNITS = new Set(["g", "gram", "ml", "milliliter", "millilitre"]);
+/** Units that are an amount, not a thing to count; "fl" covers "fl oz", "fluid" covers "fluid ounce". */
+const WEIGHT_UNITS = new Set([
+  "g",
+  "gram",
+  "kg",
+  "kilogram",
+  "oz",
+  "ounce",
+  "lb",
+  "pound",
+  "ml",
+  "milliliter",
+  "millilitre",
+  "l",
+  "liter",
+  "litre",
+  "fl",
+  "fluid",
+]);
 
 /** "Slices" -> "slice", "glasses" -> "glass", "boxes" -> "box", "Large" -> "large". */
 function singular(word: string): string {
@@ -78,7 +96,16 @@ function singular(word: string): string {
   return lower;
 }
 
-const unitWord = (unit: string) => singular(unit.trim().split(/\s+/)[0] ?? "");
+/** The unit's first word, singular and without trailing dots: "fl. oz" -> "fl", "Slices" -> "slice". */
+const unitWord = (unit: string) => singular((unit.trim().split(/\s+/)[0] ?? "").replace(/\.+$/, ""));
+
+/** How many units a portion label starts with: "0.5 cup" -> 0.5, "1/2 cup" -> 0.5, "2 slices" -> 2, "slice" -> 1. */
+function leadingCount(label: string): number {
+  const match = /^(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+(?:\.\d+)?))?(?![\d.\/])/.exec(label.trim());
+  if (!match) return 1;
+  const count = match[2] ? Number(match[1]) / Number(match[2]) : Number(match[1]);
+  return Number.isFinite(count) && count > 0 ? count : 1;
+}
 
 /** A named portion whose label has the unit's word ("large" in "1 large"); never for weight units. */
 function portionForUnit(portions: Portion[], unit: string): Portion | null {
@@ -97,8 +124,9 @@ type ItemSize = Pick<MealItemDraft, "quantity" | "unit" | "grams">;
  * How much of a matched food an AI item is, in the food's own unit, and how to label it.
  * A dry food that cooks (pasta, rice, oats...) is entered cooked: by the cup when the unit is cups,
  * else the eaten grams as cooked weight, else 1 cup; the amount is the dry weight that cooks to it.
- * Any other food uses, in order: a named portion whose label has the unit's word, times the
- * quantity; the eaten grams; the food's default portion.
+ * Any other food uses, in order: a named portion whose label has the unit's word (never for weight
+ * or volume units), scaled by the quantity over the portion's own count ("2 x 0.5 cup" for 1 cup);
+ * the eaten grams; the food's default portion.
  */
 export function portionForCapture(food: MatchCandidate, size: ItemSize): CapturePortion {
   const grams = positive(size.grams);
@@ -115,7 +143,8 @@ export function portionForCapture(food: MatchCandidate, size: ItemSize): Capture
 
   const portion = quantity ? portionForUnit(food.portions, size.unit) : null;
   if (portion && quantity) {
-    return { amount: round1(quantity * portion.amount), portionLabel: `${quantityText(quantity)} x ${portion.label}`, enteredAs: "as_sold" };
+    const times = quantity / leadingCount(portion.label);
+    return { amount: round1(times * portion.amount), portionLabel: `${quantityText(times)} x ${portion.label}`, enteredAs: "as_sold" };
   }
   if (grams) {
     return { amount: round1(grams), portionLabel: `${Math.round(grams)} ${food.basis_unit}`, enteredAs: "as_sold" };
