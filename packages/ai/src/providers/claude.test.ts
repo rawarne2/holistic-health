@@ -6,7 +6,7 @@ import { CLAUDE_CAPTURE_MODEL as CAPTURE_MODEL, parseCaptureWithClaude as parseC
 
 const mealDraft: CaptureDraft = {
   kind: "meal",
-  meal: { meal_type: "breakfast", items: [{ name: "Banana", quantity: 1, unit: "medium", grams: 118, kcal: 105, protein_g: 1, carbs_g: 27, fat_g: 0, confidence: "high" }] },
+  meal: { meal_type: "breakfast", items: [{ name: "Banana", detail: null, brand: null, search_terms: ["banana raw"], quantity: 1, unit: "medium", grams: 118, confidence: "high", packaged: false, estimate_per_100: { kcal: 89, protein_g: 1.1, carbs_g: 22.8, fat_g: 0.3 }, question: null }] },
   workout: null,
   question: null,
 };

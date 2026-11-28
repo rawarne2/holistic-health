@@ -2,16 +2,41 @@ import { z } from "zod";
 
 export const ConfidenceSchema = z.enum(["low", "medium", "high"]);
 
-export const MealItemDraftSchema = z.object({
-  name: z.string(),
-  quantity: z.number(),
-  unit: z.string(),
-  grams: z.number().nullable(),
+/** One tap answer to an item's question: the detail it adds and how to find that food in the database. */
+export const QuestionAnswerSchema = z.object({
+  label: z.string(),
+  detail: z.string(),
+  search_terms: z.array(z.string()),
+});
+
+/** The one question an item may carry, asked only when the answer changes its calories by about 20% or more. */
+export const ItemQuestionSchema = z.object({
+  text: z.string(),
+  answers: z.array(QuestionAnswerSchema),
+});
+
+/** The AI's rough numbers per 100 g, used only when no database food matches. */
+export const EstimatePer100Schema = z.object({
   kcal: z.number(),
   protein_g: z.number(),
   carbs_g: z.number(),
   fat_g: z.number(),
+});
+
+export const MealItemDraftSchema = z.object({
+  name: z.string(),
+  detail: z.string().nullable(),
+  brand: z.string().nullable(),
+  /** Most specific first. */
+  search_terms: z.array(z.string()),
+  quantity: z.number(),
+  unit: z.string(),
+  /** The eaten weight (cooked, for foods that are cooked). */
+  grams: z.number().nullable(),
   confidence: ConfidenceSchema,
+  packaged: z.boolean(),
+  estimate_per_100: EstimatePer100Schema,
+  question: ItemQuestionSchema.nullable(),
 });
 
 export const MealDraftSchema = z.object({
@@ -59,15 +84,59 @@ export function isCoherentDraft(draft: CaptureDraft): boolean {
   }
 }
 
-export type MealTotals = { kcal: number; protein_g: number; carbs_g: number; fat_g: number };
+export type QuestionAnswer = z.infer<typeof QuestionAnswerSchema>;
+export type ItemQuestion = z.infer<typeof ItemQuestionSchema>;
 
-export function mealTotals(meal: MealDraft): MealTotals {
-  const totals: MealTotals = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
-  for (const item of meal.items) {
-    totals.kcal += item.kcal;
-    totals.protein_g += item.protein_g;
-    totals.carbs_g += item.carbs_g;
-    totals.fat_g += item.fat_g;
+export const MAX_SEARCH_TERMS = 4;
+export const MAX_ANSWERS = 4;
+
+const blankToNull = (text: string | null): string | null => {
+  const trimmed = text?.trim() ?? "";
+  return trimmed === "" ? null : trimmed;
+};
+
+/** Distinct (ignoring case), tidied, non-empty terms, at most four. */
+function cleanTerms(terms: string[]): string[] {
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const term of terms) {
+    const tidy = term.trim().replace(/\s+/g, " ");
+    const key = tidy.toLowerCase();
+    if (tidy === "" || seen.has(key)) continue;
+    seen.add(key);
+    kept.push(tidy);
   }
-  return totals;
+  return kept.slice(0, MAX_SEARCH_TERMS);
+}
+
+function cleanQuestion(question: ItemQuestion | null): ItemQuestion | null {
+  if (!question || question.text.trim() === "") return null;
+  const answers = question.answers
+    .map((answer) => ({ label: answer.label.trim(), detail: answer.detail.trim(), search_terms: cleanTerms(answer.search_terms) }))
+    // The app adds its own "Not sure".
+    .filter((answer) => answer.label !== "" && answer.label.toLowerCase() !== "not sure" && answer.search_terms.length > 0);
+  if (answers.length < 2) return null;
+  return { text: question.text.trim(), answers: answers.slice(0, MAX_ANSWERS) };
+}
+
+/** A meal item tidied for use: trimmed text, up to four distinct search terms, and a question only when it has 2-4 answers. */
+export function normalizeMealItem(item: MealItemDraft): MealItemDraft {
+  const name = item.name.trim() || "Food";
+  const detail = blankToNull(item.detail);
+  const terms = cleanTerms(item.search_terms);
+  return {
+    ...item,
+    name,
+    detail,
+    brand: blankToNull(item.brand),
+    search_terms: terms.length > 0 ? terms : [detail ? `${name} ${detail}` : name],
+    unit: item.unit.trim(),
+    question: cleanQuestion(item.question),
+  };
+}
+
+/** The draft with every meal item normalized; any other draft is returned as is. */
+export function normalizeDraft(draft: CaptureDraft): CaptureDraft {
+  if (!draft.meal) return draft;
+  return { ...draft, meal: { ...draft.meal, items: draft.meal.items.map(normalizeMealItem) } };
 }

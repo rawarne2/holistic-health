@@ -7,7 +7,7 @@ const user = { userId: "user-1", supabase: {} } as unknown as AuthedUser;
 const result: CaptureResult = {
   draft: {
     kind: "meal",
-    meal: { meal_type: "snack", items: [{ name: "Apple", quantity: 1, unit: "medium", grams: 182, kcal: 95, protein_g: 0, carbs_g: 25, fat_g: 0, confidence: "high" }] },
+    meal: { meal_type: "snack", items: [{ name: "Apple", detail: null, brand: null, search_terms: ["apple raw"], quantity: 1, unit: "medium", grams: 182, confidence: "high", packaged: false, estimate_per_100: { kcal: 52, protein_g: 0.3, carbs_g: 14, fat_g: 0.2 }, question: null }] },
     workout: null,
     question: null,
   },

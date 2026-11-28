@@ -1,4 +1,4 @@
-import { CaptureDraftSchema, isCoherentDraft, type CaptureDraft, type CaptureRequest } from "@hh/shared";
+import { CaptureDraftSchema, isCoherentDraft, normalizeDraft, type CaptureDraft, type CaptureRequest } from "@hh/shared";
 import type { TokenUsage } from "./pricing";
 
 export type CaptureFailureReason = "refusal" | "truncated" | "unparseable" | "incoherent";
@@ -37,5 +37,5 @@ export function validateDraft(candidate: unknown): CaptureDraft {
   const parsed = CaptureDraftSchema.safeParse(candidate);
   if (!parsed.success) throw new CaptureFailedError("unparseable");
   if (!isCoherentDraft(parsed.data)) throw new CaptureFailedError("incoherent");
-  return parsed.data;
+  return normalizeDraft(parsed.data);
 }

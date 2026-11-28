@@ -49,7 +49,7 @@ export function DraftView({ draft, editor }: Props) {
         <ThemedText type="smallBold">Found {itemCountLabel(draft.meal.items.length)}</ThemedText>
         {draft.meal.items.map((item, index) => (
           <ThemedText key={`${item.name}-${index}`}>
-            {item.quantity} {item.unit} {item.name}: {Math.round(item.kcal)} kcal (estimated)
+            {item.quantity} {item.unit} {item.name}
           </ThemedText>
         ))}
       </ThemedView>

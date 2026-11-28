@@ -17,7 +17,7 @@ const lines = await Promise.all(
       const result = await parseCaptureWithGemini(client, { text }, model);
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
       const items =
-        result.draft.meal?.items.map((item) => `${item.name} ${Math.round(item.kcal)} kcal`).join("; ") ??
+        result.draft.meal?.items.map((item) => `${item.name} ${item.grams ?? "?"} g`).join("; ") ??
         result.draft.kind;
       return `${model}: ${seconds}s | output tokens ${result.usage.output_tokens} | ${items}`;
     } catch (error) {

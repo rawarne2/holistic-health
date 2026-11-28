@@ -124,8 +124,13 @@ export function trayItemFromLogged(item: LoggedItem, key: string): TrayItem {
 /** Grams to log for a recognised item whose weight the AI could not give. */
 const NOMINAL_GRAMS = 100;
 
+/** A positive, finite weight, or null. */
+export function validGrams(grams: number | null): number | null {
+  return grams !== null && Number.isFinite(grams) && grams > 0 ? grams : null;
+}
+
 /** "1 cup", "0.5 bowl", or just the unit or the weight when the quantity is missing. */
-function draftPortionLabel(item: MealItemDraft, amount: number): string {
+export function draftPortionLabel(item: Pick<MealItemDraft, "quantity" | "unit">, amount: number): string {
   const unit = item.unit.trim();
   const quantity =
     Number.isFinite(item.quantity) && item.quantity > 0 ? String(Math.round(item.quantity * 100) / 100) : "";
@@ -134,39 +139,39 @@ function draftPortionLabel(item: MealItemDraft, amount: number): string {
 }
 
 /**
- * Turns what the AI recognised in a meal into tray items, marked as estimates.
- * Each item logs the draft's calories and macros as they are. When the AI gave no weight
- * (grams null, 0 or not a number), the amount is a nominal 100 g: the per-100 numbers then
- * equal the draft's numbers, and the weight itself means nothing.
- * Items with negative calories or numbers that are not finite are left out.
+ * A recognised item as an estimate: the AI's per-100 g numbers at the eaten weight, or a nominal
+ * 100 g when it gave none. Null when the estimate is unusable (negative or not finite).
  */
+export function estimateTrayItem(item: MealItemDraft, key: string): TrayItem | null {
+  const estimate = item.estimate_per_100;
+  const numbers = [estimate.kcal, estimate.protein_g, estimate.carbs_g, estimate.fat_g];
+  if (!numbers.every(Number.isFinite) || numbers.some((value) => value < 0)) return null;
+  const amount = validGrams(item.grams) ?? NOMINAL_GRAMS;
+  return {
+    key,
+    foodId: null,
+    name: item.name.trim() || "Food",
+    detail: item.detail,
+    brand: item.brand,
+    basisUnit: "g",
+    per100: {
+      kcal_per_100: round4(estimate.kcal),
+      protein_g_per_100: round4(estimate.protein_g),
+      carbs_g_per_100: round4(estimate.carbs_g),
+      fat_g_per_100: round4(estimate.fat_g),
+    },
+    amount,
+    portionLabel: draftPortionLabel(item, amount),
+    numbersFrom: "estimate",
+  };
+}
+
+/** Every usable recognised item as an estimate: the pre-slice-5 path, kept until database matching replaces it. */
 export function trayItemsFromDraft(meal: MealDraft, newKey: () => string): TrayItem[] {
-  return meal.items
-    .filter((item) => {
-      const numbers = [item.kcal, item.protein_g, item.carbs_g, item.fat_g];
-      return numbers.every(Number.isFinite) && item.kcal >= 0;
-    })
-    .map((item) => {
-      const amount = item.grams !== null && Number.isFinite(item.grams) && item.grams > 0 ? item.grams : NOMINAL_GRAMS;
-      const factor = 100 / amount;
-      return {
-        key: newKey(),
-        foodId: null,
-        name: item.name.trim() || "Food",
-        detail: null,
-        brand: null,
-        basisUnit: "g" as const,
-        per100: {
-          kcal_per_100: round4(item.kcal * factor),
-          protein_g_per_100: round4(item.protein_g * factor),
-          carbs_g_per_100: round4(item.carbs_g * factor),
-          fat_g_per_100: round4(item.fat_g * factor),
-        },
-        amount,
-        portionLabel: draftPortionLabel(item, amount),
-        numbersFrom: "estimate" as const,
-      };
-    });
+  return meal.items.flatMap((item) => {
+    const tray = estimateTrayItem(item, newKey());
+    return tray ? [tray] : [];
+  });
 }
 
 /** "1 item", "3 items": a count of things to log, never called a meal. */
