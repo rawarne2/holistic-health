@@ -1,0 +1,121 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { chooseMatch, groupMatchRows, matchFoodsVia, portionForCapture, type MatchRow } from "./index";
+import { candidate } from "./test-fixtures";
+
+describe("groupMatchRows", () => {
+  it("groups rows by item, best rank first, without the row fields", () => {
+    const row = (item_index: number, rank: number, id: string): MatchRow => ({ ...candidate({ id }), item_index, rank });
+    const groups = groupMatchRows([row(1, 1, "b1"), row(0, 2, "a2"), row(0, 1, "a1")], 3);
+    expect(groups.map((group) => group.map((c) => c.id))).toEqual([["a1", "a2"], ["b1"], []]);
+    expect(groups[0][0]).not.toHaveProperty("item_index");
+    expect(groups[0][0]).not.toHaveProperty("rank");
+  });
+
+  it("ignores rows for items outside the list", () => {
+    expect(groupMatchRows([{ ...candidate(), item_index: 5, rank: 1 }], 1)).toEqual([[]]);
+  });
+});
+
+describe("chooseMatch", () => {
+  const rule = { minScore: 0.6, minLead: 0.05 };
+  const scored = (score: number, kcal = 100) => ({ score, kcal_per_100: kcal });
+
+  it("chooses nothing from no candidates", () => {
+    expect(chooseMatch([], rule)).toBeNull();
+  });
+
+  it("chooses nothing when the best score is too low", () => {
+    expect(chooseMatch([scored(0.55)], rule)).toBeNull();
+  });
+
+  it("chooses a lone candidate that clears the score", () => {
+    const only = scored(0.6);
+    expect(chooseMatch([only], rule)).toBe(only);
+  });
+
+  it("chooses the best when it leads the next by the margin", () => {
+    const best = scored(0.9);
+    expect(chooseMatch([best, scored(0.7)], rule)).toBe(best);
+  });
+
+  it("holds back on a near tie between foods with different numbers", () => {
+    expect(chooseMatch([scored(0.9, 61), scored(0.88, 50)], rule)).toBeNull();
+  });
+
+  it("still chooses on a near tie between foods whose calories are within 10%", () => {
+    const best = scored(0.9, 61);
+    expect(chooseMatch([best, scored(0.88, 60)], rule)).toBe(best);
+  });
+
+  it("uses the rule it is given", () => {
+    expect(chooseMatch([scored(0.5)], { minScore: 0.4, minLead: 0 })).not.toBeNull();
+  });
+});
+
+describe("portionForCapture", () => {
+  const size = (quantity: number, unit: string, grams: number | null) => ({ quantity, unit, grams });
+
+  it("uses a named portion that fits the unit, times the quantity", () => {
+    expect(portionForCapture(candidate(), size(2, "large", 120))).toEqual({ amount: 122, portionLabel: "2 x 1 large", enteredAs: "as_sold" });
+  });
+
+  it("matches plural units", () => {
+    const bread = candidate({ portions: [{ label: "1 slice", amount: 28 }] });
+    expect(portionForCapture(bread, size(2, "slices", null))).toEqual({ amount: 56, portionLabel: "2 x 1 slice", enteredAs: "as_sold" });
+  });
+
+  it("uses the eaten grams when no portion fits", () => {
+    expect(portionForCapture(candidate(), size(1, "bowl", 240))).toEqual({ amount: 240, portionLabel: "240 g", enteredAs: "as_sold" });
+  });
+
+  it("never fits a weight unit to a portion", () => {
+    const odd = candidate({ portions: [{ label: "1 g packet", amount: 1 }] });
+    expect(portionForCapture(odd, size(150, "g", 150))).toEqual({ amount: 150, portionLabel: "150 g", enteredAs: "as_sold" });
+  });
+
+  it("labels millilitre foods in ml", () => {
+    const milk = candidate({ basis_unit: "ml", portions: [] });
+    expect(portionForCapture(milk, size(1, "glass", 250)).portionLabel).toBe("250 ml");
+  });
+
+  it("falls back to the default portion with no grams and no fitting portion", () => {
+    expect(portionForCapture(candidate(), size(1, "bowl", null))).toEqual({ amount: 61, portionLabel: "1 large", enteredAs: "as_sold" });
+    expect(portionForCapture(candidate({ portions: [] }), size(1, "bowl", null))).toEqual({ amount: 100, portionLabel: "100 g", enteredAs: "as_sold" });
+  });
+
+  it("enters a dry food with a kind in Cooked mode, by the cup", () => {
+    const penne = candidate({ name: "Penne", detail: null, kcal_per_100: 357, cooked_kind: "pasta", portions: [{ label: "2 oz", amount: 56 }] });
+    expect(portionForCapture(penne, size(1, "cup", 140))).toEqual({ amount: 62.2, portionLabel: "1 cup cooked (62 g dry)", enteredAs: "cooked" });
+  });
+
+  it("enters a dry food with a kind in Cooked mode, by the eaten grams", () => {
+    const penne = candidate({ name: "Penne", detail: null, kcal_per_100: 357, cooked_kind: "pasta", portions: [] });
+    expect(portionForCapture(penne, size(1, "bowl", 225))).toEqual({ amount: 100, portionLabel: "225 g cooked (100 g dry)", enteredAs: "cooked" });
+  });
+
+  it("enters one cup cooked when there are no grams", () => {
+    const penne = candidate({ name: "Penne", detail: null, kcal_per_100: 357, cooked_kind: "pasta", portions: [] });
+    expect(portionForCapture(penne, size(1, "plate", null)).portionLabel).toBe("1 cup cooked (62 g dry)");
+  });
+});
+
+describe("matchFoodsVia", () => {
+  it("asks match_foods for every item's terms and groups the answer", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [{ ...candidate({ id: "x" }), item_index: 1, rank: 1 }], error: null });
+    const groups = await matchFoodsVia({ rpc }, [["egg scrambled"], ["milk whole", "milk"]]);
+    expect(rpc).toHaveBeenCalledWith("match_foods", { items: [{ search_terms: ["egg scrambled"] }, { search_terms: ["milk whole", "milk"] }] });
+    expect(groups.map((group) => group.map((c) => c.id))).toEqual([[], ["x"]]);
+  });
+
+  it("does not call the database for no items", async () => {
+    const rpc = vi.fn();
+    expect(await matchFoodsVia({ rpc }, [])).toEqual([]);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("throws the database's error", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: "boom" } });
+    await expect(matchFoodsVia({ rpc }, [["egg"]])).rejects.toThrow("boom");
+  });
+});
