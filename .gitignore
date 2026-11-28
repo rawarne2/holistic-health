@@ -11,3 +11,6 @@ dist/
 
 # downloaded reference data (USDA files); fetched by the import, never committed
 packages/food-import/data/
+
+# Plans, specs and notes stay local (private)
+/docs/
