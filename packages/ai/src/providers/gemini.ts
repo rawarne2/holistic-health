@@ -31,7 +31,8 @@ export async function parseCaptureWithGemini(
     system: CAPTURE_SYSTEM_PROMPT,
     parts,
     schema: CAPTURE_JSON_SCHEMA,
-    thinking: ThinkingLevel.HIGH,
+    // Low: flash-lite at High failed 3 of 3 (HTTP 503), and Low was fastest on 3.6-flash (spec timing tables).
+    thinking: ThinkingLevel.LOW,
   });
   if (result.outcome !== "ok") throw new CaptureFailedError(result.outcome);
 

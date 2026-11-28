@@ -31,7 +31,7 @@ describe("parseCaptureWithGemini", () => {
     });
   });
 
-  it("sends the image before the text, asks for JSON, and thinks at high level", async () => {
+  it("sends the image before the text, asks for JSON, and thinks at low level", async () => {
     const { client, generateContent } = fakeClient(ok());
     await parseCaptureWithGemini(client, { text: "breakfast", image: { media_type: "image/jpeg", data: "QUJD" } });
     const request = generateContent.mock.calls[0][0];
@@ -41,8 +41,9 @@ describe("parseCaptureWithGemini", () => {
     ]);
     expect(request.config.responseMimeType).toBe("application/json");
     expect(request.config.responseJsonSchema.properties.kind.enum).toEqual(["meal", "workout", "unclear"]);
-    expect(request.config.thinkingConfig).toEqual({ thinkingLevel: "HIGH" });
+    expect(request.config.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
     expect(request.config.systemInstruction).toContain("draft log entry");
+    expect(request.config.systemInstruction).toContain("search_terms");
   });
 
   it("uses a default instruction when only an image is sent, and honours a model override", async () => {
