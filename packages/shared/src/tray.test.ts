@@ -198,6 +198,7 @@ describe("mealItemRows", () => {
         numbers_from: "database",
         entered_as: "as_sold",
         cooked_kind: null,
+        is_generic: false,
       },
       {
         food_id: null,
@@ -214,6 +215,7 @@ describe("mealItemRows", () => {
         numbers_from: "label",
         entered_as: "as_sold",
         cooked_kind: null,
+        is_generic: false,
       },
     ]);
   });

@@ -1,6 +1,7 @@
-import type { MealDraft, MealItemDraft } from "./capture";
+import type { ItemQuestion, MealDraft, MealItemDraft } from "./capture";
 import { resolveCookedKind, type CookedKind, type EnteredAs } from "./cooked";
 import { mealTypeForHour, nutrientsFor, sumNutrients, type Food, type MealType, type Nutrients, type Per100 } from "./food";
+import type { MatchCandidate } from "./match";
 
 export type NumbersFrom = "database" | "label" | "estimate";
 
@@ -22,7 +23,37 @@ export type TrayItem = {
   enteredAs?: EnteredAs;
   /** The food's cooks-like kind when it was added; null or absent means no Cooked | Dry switch. */
   cookedKind?: CookedKind | null;
+  /** Set on items from an AI capture. */
+  capture?: CaptureInfo;
+  /** A re-logged item that was stored as generic. */
+  isGeneric?: boolean;
 };
+
+/** The answer the app adds to every question. */
+export const NOT_SURE = "Not sure";
+
+/** What an item from an AI capture remembers, so it can be re-matched, questioned, and saved back to its capture. */
+export type CaptureInfo = {
+  captureId: string | null;
+  /** The AI's portion, so a new match can be portioned again. */
+  quantity: number;
+  unit: string;
+  grams: number | null;
+  packaged: boolean;
+  question: ItemQuestion | null;
+  /** The answer you tapped (a label, or NOT_SURE); null while unanswered. */
+  answer: string | null;
+  /** The best database foods for this item, best first (the latest re-match's, after an answer). */
+  candidates: MatchCandidate[];
+  /** The matched food as the database names it ("Bread, whole-wheat, toasted"); null for an estimate. */
+  matchedName: string | null;
+};
+
+/** Generic: a captured item whose question went unanswered or was answered Not sure, or a re-logged item stored as generic. */
+export function isGenericItem(item: TrayItem): boolean {
+  if (!item.capture) return item.isGeneric === true;
+  return item.capture.question !== null && (item.capture.answer === null || item.capture.answer === NOT_SURE);
+}
 
 /** A meal item as it comes back from the database. */
 export type LoggedItem = {
@@ -40,6 +71,7 @@ export type LoggedItem = {
   numbers_from: NumbersFrom;
   entered_as?: EnteredAs;
   cooked_kind?: CookedKind | null;
+  is_generic?: boolean;
 };
 
 /** What the tray is working on. `eatenAt` and `mealType` stay null until you choose them. */
@@ -118,6 +150,7 @@ export function trayItemFromLogged(item: LoggedItem, key: string): TrayItem {
     numbersFrom: item.numbers_from,
     enteredAs: item.entered_as ?? "as_sold",
     cookedKind: item.cooked_kind ?? null,
+    ...(item.is_generic ? { isGeneric: true } : {}),
   };
 }
 
@@ -207,6 +240,7 @@ export function mealItemRows(items: TrayItem[]): LoggedItem[] {
     numbers_from: item.numbersFrom,
     entered_as: item.enteredAs ?? "as_sold",
     cooked_kind: item.cookedKind ?? null,
+    is_generic: isGenericItem(item),
   }));
 }
 

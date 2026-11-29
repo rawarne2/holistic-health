@@ -1,0 +1,127 @@
+import type { MealItemDraft } from "./capture";
+import { COOKED_KIND_INFO, cookedFromDry, parseCookedCups } from "./cooked";
+import { chooseMatch, MATCH_RULE, portionForCapture, type CaptureResponse, type MatchCandidate, type MatchRule } from "./match";
+import { estimateTrayItem, mealItemRows, NOT_SURE, trayItemFromFood, type CaptureInfo, type LoggedItem, type TrayItem } from "./tray";
+
+const matchedName = (food: { name: string; detail: string | null }) => (food.detail ? `${food.name}, ${food.detail}` : food.name);
+
+const ZERO = { kcal_per_100: 0, protein_g_per_100: 0, carbs_g_per_100: 0, fat_g_per_100: 0 };
+
+function captureInfo(item: MealItemDraft, candidates: MatchCandidate[], captureId: string | null): CaptureInfo {
+  return {
+    captureId,
+    quantity: item.quantity,
+    unit: item.unit,
+    grams: item.grams,
+    packaged: item.packaged,
+    question: item.question,
+    answer: null,
+    candidates,
+    matchedName: null,
+  };
+}
+
+/**
+ * Points an item at a database food. Your words (name, detail), the key and the capture stay;
+ * the amount is worked out again from the AI's portion (or the item's own weight, if it has no capture).
+ */
+export function withMatch(item: TrayItem, food: MatchCandidate): TrayItem {
+  const size = item.capture ?? { quantity: 0, unit: "", grams: item.amount };
+  const portion = portionForCapture(food, size);
+  const matched = trayItemFromFood(food, portion.amount, portion.portionLabel, item.key, portion.enteredAs);
+  return {
+    ...matched,
+    name: item.name,
+    detail: item.detail,
+    brand: item.brand ?? food.brand,
+    ...(item.capture ? { capture: { ...item.capture, matchedName: matchedName(food) } } : {}),
+  };
+}
+
+/** One AI item as a tray item: its confident match if there is one, else its estimate. Null if neither is usable. */
+export function trayItemFromCapture(
+  item: MealItemDraft,
+  candidates: MatchCandidate[],
+  key: string,
+  captureId: string | null,
+  rule: MatchRule = MATCH_RULE,
+): TrayItem | null {
+  const capture = captureInfo(item, candidates, captureId);
+  const estimate = estimateTrayItem(item, key);
+  const chosen = chooseMatch(candidates, rule);
+  if (chosen) {
+    const base: TrayItem = estimate ?? {
+      key,
+      foodId: null,
+      name: item.name,
+      detail: item.detail,
+      brand: item.brand,
+      basisUnit: "g",
+      per100: ZERO,
+      amount: 100,
+      portionLabel: "",
+      numbersFrom: "estimate",
+    };
+    return withMatch({ ...base, capture }, chosen);
+  }
+  return estimate ? { ...estimate, capture } : null;
+}
+
+/** Every meal item of a capture response as a tray item, in order. Workout and unclear drafts give none. */
+export function trayItemsFromCapture(response: CaptureResponse, newKey: () => string, rule: MatchRule = MATCH_RULE): TrayItem[] {
+  const items = response.draft.kind === "meal" ? (response.draft.meal?.items ?? []) : [];
+  return items.flatMap((item, index) => {
+    const tray = trayItemFromCapture(item, response.matches[index] ?? [], newKey(), response.capture_id, rule);
+    return tray ? [tray] : [];
+  });
+}
+
+/**
+ * Applies a tapped answer. `candidates` are `match_foods`' results for the answer's search terms
+ * (pass [] for Not sure, or when the lookup failed). A confident one replaces the match and the
+ * item's candidates; otherwise the item keeps its food. Either way the answer's detail is added.
+ */
+export function answerQuestion(item: TrayItem, answerLabel: string, candidates: MatchCandidate[], rule: MatchRule = MATCH_RULE): TrayItem {
+  const capture = item.capture;
+  if (!capture?.question) return item;
+  if (answerLabel === NOT_SURE) return { ...item, capture: { ...capture, answer: NOT_SURE } };
+  const answer = capture.question.answers.find((choice) => choice.label === answerLabel);
+  if (!answer) return item;
+  const answered: TrayItem = { ...item, detail: answer.detail || item.detail, capture: { ...capture, answer: answer.label } };
+  const chosen = chooseMatch(candidates, rule);
+  if (!chosen) return answered;
+  const next = withMatch(answered, chosen);
+  return { ...next, capture: { ...next.capture!, candidates } };
+}
+
+/**
+ * The weight you ate, as the item now stands: for a food that cooks, its amount is the dry weight,
+ * so this is the cooked weight (exact for "2 cups cooked", else worked back from the dry amount).
+ */
+function eatenAmount(item: TrayItem): number {
+  const kind = item.cookedKind;
+  if (!kind) return item.amount;
+  const cups = item.enteredAs === "cooked" ? parseCookedCups(item.portionLabel) : null;
+  return cups !== null ? cups * COOKED_KIND_INFO[kind].cupGrams : cookedFromDry(kind, item.amount);
+}
+
+/**
+ * Makes the item's current portion the one a later re-match or answer portions from, so the weight
+ * you set stays (as a plain weight, since a named portion of another food may weigh something else).
+ * Call it after you edit a captured item's portion. Items from no capture come back unchanged.
+ */
+export function rememberEditedPortion(item: TrayItem): TrayItem {
+  if (!item.capture) return item;
+  const grams = eatenAmount(item);
+  return { ...item, capture: { ...item.capture, quantity: grams, unit: item.basisUnit, grams } };
+}
+
+/** Each capture's items in a logged meal, as saved, for `captures.saved`. Items from no capture are left out. */
+export function savedByCapture(items: TrayItem[]): { captureId: string; rows: LoggedItem[] }[] {
+  const groups = new Map<string, TrayItem[]>();
+  for (const item of items) {
+    const id = item.capture?.captureId;
+    if (id) groups.set(id, [...(groups.get(id) ?? []), item]);
+  }
+  return [...groups].map(([captureId, group]) => ({ captureId, rows: mealItemRows(group) }));
+}
