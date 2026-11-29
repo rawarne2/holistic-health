@@ -1,9 +1,10 @@
 import { chooseMatch, type MatchRule } from "@hh/shared";
+import type { RerankCandidate } from "./rerank";
 
 /** One test meal: what was typed, and the database foods that would be right for each item (none = estimate). */
 export type TestMeal = { id: number; text: string; items: { label: string; accept: { id: string; name: string }[] }[] };
-/** A candidate from the measurement query: [food id, score, kcal per 100, name]. */
-export type CompactCandidate = [string, number, number, string];
+/** A candidate from the measurement query: [food id, score, kcal per 100, name, detail, brand]. */
+export type CompactCandidate = [id: string, score: number, kcal: number, name: string, detail?: string | null, brand?: string | null];
 /**
  * One meal as a model captured it. `pick` is the re-rank's choice (a candidate id, or null for an
  * estimate); without it the rule decides. `failed` says why the meal has no usable result.
@@ -122,3 +123,28 @@ export function commonMeals(meals: TestMeal[], outcomesByModel: MealOutcome[][])
 export function failures(outcomes: MealOutcome[]): { mealId: number; reason: string }[] {
   return outcomes.flatMap((outcome) => (outcome.failed ? [{ mealId: outcome.mealId, reason: outcome.failed }] : []));
 }
+
+const sqlText = (text: string) => `'${text.replace(/'/g, "''")}'`;
+
+/**
+ * The measurement query: `match_foods` for every meal's items, as one JSON array of
+ * {m: meal id, i: item index, c: candidates}. Each candidate keeps name, detail and brand apart,
+ * as the capture route passes them to the re-rank.
+ */
+export function matchSql(meals: { id: number; terms: string[][] }[], perItem: number): string {
+  const values = meals.map(
+    (meal) => `(${meal.id}, ${sqlText(JSON.stringify(meal.terms.map((search_terms) => ({ search_terms }))))}::jsonb)`,
+  );
+  return `select json_agg(json_build_object('m', m.id, 'i', r.item_index, 'c', r.c) order by m.id, r.item_index) as result
+  from (values ${values.join(",\n    ")}) as m(id, items)
+ cross join lateral (
+   select x.item_index,
+          json_agg(json_build_array(x.id, x.score, x.kcal_per_100, x.name, x.detail, x.brand) order by x.rank) as c
+     from public.match_foods(m.items, ${perItem}) x
+    group by x.item_index
+ ) r;\n`;
+}
+
+/** The re-rank's candidates for one item, from the measurement query's rows. */
+export const rerankCandidates = (candidates: CompactCandidate[]): RerankCandidate[] =>
+  candidates.map(([id, , kcal, name, detail, brand]) => ({ id, name, detail: detail ?? null, brand: brand ?? null, kcal_per_100: kcal }));

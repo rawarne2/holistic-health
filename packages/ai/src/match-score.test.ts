@@ -4,7 +4,9 @@ import {
   capturedMeals,
   commonMeals,
   failures,
+  matchSql,
   outcomesFrom,
+  rerankCandidates,
   RULE_GRID,
   scoreMatchSet,
   type MealOutcome,
@@ -157,5 +159,37 @@ describe("RULE_GRID", () => {
   it("covers scores 0.30 to 0.90 and four leads", () => {
     expect(RULE_GRID).toHaveLength(13 * 4);
     expect(RULE_GRID[0]).toEqual({ minScore: 0.3, minLead: 0 });
+  });
+});
+
+describe("matchSql", () => {
+  const sql = matchSql([{ id: 7, terms: [["egg's", "egg"]] }], 10);
+
+  it("asks match_foods for the given number of candidates per item", () => {
+    expect(sql).toContain("public.match_foods(m.items, 10)");
+  });
+
+  it("returns each candidate's name, detail and brand separately and in full, as production does", () => {
+    expect(sql).toContain("json_build_array(x.id, x.score, x.kcal_per_100, x.name, x.detail, x.brand)");
+    expect(sql).not.toContain("left(");
+  });
+
+  it("sends each meal's search terms as escaped jsonb", () => {
+    expect(sql).toContain(`(7, '[{"search_terms":["egg''s","egg"]}]'::jsonb)`);
+  });
+});
+
+describe("rerankCandidates", () => {
+  it("keeps detail and brand separate, as production's candidates do", () => {
+    expect(rerankCandidates([["a", 0.9, 52, "Apples", "raw, with skin", "Acme"]])).toEqual([
+      { id: "a", name: "Apples", detail: "raw, with skin", brand: "Acme", kcal_per_100: 52 },
+    ]);
+  });
+
+  it("gives null detail and brand when the query had none", () => {
+    expect(rerankCandidates([["b", 0.8, 250, "Bagel", null, null], ["c", 0.7, 100, "Cola"]])).toEqual([
+      { id: "b", name: "Bagel", detail: null, brand: null, kcal_per_100: 250 },
+      { id: "c", name: "Cola", detail: null, brand: null, kcal_per_100: 100 },
+    ]);
   });
 });

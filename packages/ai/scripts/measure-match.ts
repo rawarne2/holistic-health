@@ -8,7 +8,9 @@ import {
   capturedMeals,
   commonMeals,
   failures,
+  matchSql,
   outcomesFrom,
+  rerankCandidates,
   scoreMatchSet,
   sweepRules,
   type CompactCandidate,
@@ -44,7 +46,6 @@ const [command, ...rest] = process.argv.slice(2);
 const models = rest.length > 0 ? rest : DEFAULT_MODELS;
 const meals: TestMeal[] = JSON.parse(readFileSync(join(setDir, "meals.json"), "utf8"));
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const sqlText = (text: string) => `'${text.replace(/'/g, "''")}'`;
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted.length === 0 ? 0 : sorted[Math.floor(sorted.length / 2)];
@@ -57,20 +58,16 @@ const gemini = () => new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpO
 type DraftRecord = { id: number; seconds: number; draft?: CaptureDraft; error?: string };
 type MatchRecord = { m: number; i: number; c: CompactCandidate[] };
 
+const foodText = ([, , , name, detail, brand]: CompactCandidate) =>
+  `${detail ? `${name}, ${detail}` : name}${brand ? ` [${brand}]` : ""}`;
+
 const mealItems = (record: DraftRecord) => (record.draft?.kind === "meal" ? (record.draft.meal?.items ?? []) : []);
 
 function writeSql(model: string, records: DraftRecord[]) {
-  const values = records.map(
-    (record) => `(${record.id}, ${sqlText(JSON.stringify(mealItems(record).map((item) => ({ search_terms: item.search_terms }))))}::jsonb)`,
+  const sql = matchSql(
+    records.map((record) => ({ id: record.id, terms: mealItems(record).map((item) => item.search_terms) })),
+    RERANK_MAX_CANDIDATES,
   );
-  const sql = `select json_agg(json_build_object('m', m.id, 'i', r.item_index, 'c', r.c) order by m.id, r.item_index) as result
-  from (values ${values.join(",\n    ")}) as m(id, items)
- cross join lateral (
-   select x.item_index,
-          json_agg(json_build_array(x.id, x.score, x.kcal_per_100, left(x.name || coalesce(', ' || x.detail, ''), 100)) order by x.rank) as c
-     from public.match_foods(m.items, ${RERANK_MAX_CANDIDATES}) x
-    group by x.item_index
- ) r;\n`;
   writeFileSync(join(outDir, `match-${model}.sql`), sql);
 }
 
@@ -114,13 +111,7 @@ function rerankItems(record: DraftRecord, rows: MatchRecord[]): RerankItem[] {
     quantity: item.quantity,
     unit: item.unit,
     grams: item.grams,
-    candidates: (rows.find((row) => row.m === record.id && row.i === index)?.c ?? []).map(([id, , kcal, name]) => ({
-      id,
-      name,
-      detail: null,
-      brand: null,
-      kcal_per_100: kcal,
-    })),
+    candidates: rerankCandidates(rows.find((row) => row.m === record.id && row.i === index)?.c ?? []),
   }));
 }
 
@@ -194,8 +185,8 @@ function score() {
       for (const item of outcome.items) {
         const top = item.candidates[0];
         const chosen = item.pick !== undefined ? item.candidates.find(([id]) => id === item.pick) : undefined;
-        const pickText = item.pick === undefined ? "" : item.pick === null ? " | pick: estimate" : ` | pick: ${chosen?.[3] ?? item.pick}`;
-        console.log(`  ${item.name} -> ${top ? `${top[3]} (${top[1]})` : "no candidates"}${pickText}`);
+        const pickText = item.pick === undefined ? "" : item.pick === null ? " | pick: estimate" : ` | pick: ${chosen ? foodText(chosen) : item.pick}`;
+        console.log(`  ${item.name} -> ${top ? `${foodText(top)} (${top[1]})` : "no candidates"}${pickText}`);
       }
     }
   }
