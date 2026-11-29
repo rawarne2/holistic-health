@@ -5,10 +5,12 @@ import { CaptureFailedError, DEFAULT_PHOTO_INSTRUCTION, validateDraft, type Capt
 import { CAPTURE_SYSTEM_PROMPT } from "../prompts/capture-system";
 import { generateGeminiJson, type GeminiClient } from "./gemini-json";
 
-// Measured 2026-11-17 on a free-tier key: gemini-3.6-flash answered a capture in about 6 s,
-// gemini-4-hydrogen in about 19 s, and gemini-3.8-flash timed out with HTTP 504 after 2 minutes.
-// Re-check with `packages/ai/scripts/compare-models.ts` before changing this.
-export const GEMINI_CAPTURE_MODEL = "gemini-3.6-flash";
+// Measured 2026-11-29 on the 30 test meals (`packages/ai/scripts/measure-match.ts`): with the
+// re-rank, gemini-3.5-flash-lite matched 90% of items right and 2% wrong. Capture took a median
+// 1.68 s (slowest 2.61 s) with no failures, and the re-rank a median 0.78 s. gemini-3.6-flash
+// could not be compared: its free-tier quota returned HTTP 429 on 28 of 30 meals. Earlier
+// (2026-11-17) it took about 6 s a capture, and gemini-3.8-flash timed out with HTTP 504.
+export const GEMINI_CAPTURE_MODEL = "gemini-3.5-flash-lite";
 
 /** Kept under its original name; the same client shape serves every Gemini provider. */
 export type GeminiCaptureClient = GeminiClient;

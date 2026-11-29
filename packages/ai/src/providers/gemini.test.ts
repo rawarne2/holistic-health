@@ -35,7 +35,7 @@ describe("parseCaptureWithGemini", () => {
     const { client, generateContent } = fakeClient(ok());
     await parseCaptureWithGemini(client, { text: "breakfast", image: { media_type: "image/jpeg", data: "QUJD" } });
     const request = generateContent.mock.calls[0][0];
-    expect(request.model).toBe("gemini-3.6-flash");
+    expect(request.model).toBe("gemini-3.5-flash-lite");
     expect(request.contents).toEqual([
       { role: "user", parts: [{ inlineData: { mimeType: "image/jpeg", data: "QUJD" } }, { text: "breakfast" }] },
     ]);
