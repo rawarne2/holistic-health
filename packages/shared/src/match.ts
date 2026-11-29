@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { CaptureDraftSchema, type MealItemDraft } from "./capture";
+import { CaptureDraftSchema, MAX_SEARCH_TERMS, type MealItemDraft } from "./capture";
 import { cookedEntryLabel, COOKED_KIND_INFO, dryFromCooked, resolveCookedKind, type EnteredAs } from "./cooked";
 import { defaultPortion, FoodSchema, PortionSchema, type Portion } from "./food";
 
@@ -30,6 +30,30 @@ export const CaptureResponseSchema = z.object({
   picks: z.array(z.string().nullable()).nullable().default(null),
 });
 export type CaptureResponse = z.infer<typeof CaptureResponseSchema>;
+
+/** What the app sends `POST /api/rematch` after an answer: the item, in its answered words, and the answer's search terms. */
+export const RematchRequestSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  detail: z.string().max(500).nullable(),
+  brand: z.string().max(200).nullable(),
+  quantity: z.number(),
+  unit: z.string().max(100),
+  grams: z.number().nullable(),
+  search_terms: z.array(z.string().trim().min(1).max(200)).min(1).max(MAX_SEARCH_TERMS),
+});
+export type RematchRequest = z.infer<typeof RematchRequestSchema>;
+
+/**
+ * What `POST /api/rematch` returns: the answer's candidates, best score first, and the AI's pick
+ * among them (null for "none fits"). `reranked` is false when the AI choice did not run or failed,
+ * and the match rule decides instead.
+ */
+export const RematchResponseSchema = z.object({
+  candidates: z.array(MatchCandidateSchema),
+  pick: z.string().nullable(),
+  reranked: z.boolean(),
+});
+export type RematchResponse = z.infer<typeof RematchResponseSchema>;
 
 /** `match_foods` rows as one candidate list per item, best first. Rows for unknown items are dropped. */
 export function groupMatchRows(rows: MatchRow[], itemCount: number): MatchCandidate[][] {

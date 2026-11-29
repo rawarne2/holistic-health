@@ -72,6 +72,17 @@ describe("trayItemFromCapture", () => {
     expect(item.capture!.candidates).toHaveLength(1);
   });
 
+  it("keeps the AI's own numbers on the capture, or null when they are unusable", () => {
+    expect(trayItemFromCapture(eggs, [candidate()], "k1", null, rule)!.capture!.estimate).toEqual({
+      kcal_per_100: 149,
+      protein_g_per_100: 10,
+      carbs_g_per_100: 1.6,
+      fat_g_per_100: 11,
+    });
+    const broken = { ...eggs, estimate_per_100: { kcal: -1, protein_g: 0, carbs_g: 0, fat_g: 0 } };
+    expect(trayItemFromCapture(broken, [candidate()], "k1", null, rule)!.capture!.estimate).toBeNull();
+  });
+
   it("shows an item as an estimate when no candidate is confident, keeping the candidates", () => {
     const item = trayItemFromCapture(eggs, [candidate({ score: 0.4 })], "k1", null, rule)!;
     expect(item).toMatchObject({ foodId: null, numbersFrom: "estimate", amount: 120, portionLabel: "2 large" });
@@ -178,10 +189,60 @@ describe("answerQuestion", () => {
     expect(answered.capture!.candidates.map((c) => c.id)).toEqual(["milk-2"]);
   });
 
-  it("keeps the current food when nothing confident comes back", () => {
+  it("becomes the AI's estimate, never the old food, when nothing confident comes back", () => {
     const answered = answerQuestion(start(), "2%", [], rule);
-    expect(answered).toMatchObject({ foodId: "milk-whole", detail: "reduced fat 2%" });
-    expect(answered.capture!.answer).toBe("2%");
+    expect(answered).toMatchObject({
+      key: "k1",
+      foodId: null,
+      name: "Milk",
+      detail: "reduced fat 2%",
+      numbersFrom: "estimate",
+      basisUnit: "g",
+      amount: 244,
+      portionLabel: "1 glass",
+      per100: { kcal_per_100: 55 },
+    });
+    expect(answered.capture).toMatchObject({ answer: "2%", matchedName: null, captureId: "cap-1", question: milkQuestion });
+  });
+
+  const skimQuestion = { ...milkQuestion, answers: [...milkQuestion.answers, { label: "Skim", detail: "fat free skim", search_terms: ["milk fat free"] }] };
+  const skimStart = () => trayItemFromCapture({ ...milk, question: skimQuestion }, [wholeMilk], "k1", "cap-1", rule)!;
+  // A near tie the match rule will not settle: 0.03 apart, and the calories differ by more than 10%.
+  const skim = candidate({ id: "milk-skim", name: "Milk", detail: "fat free (skim)", kcal_per_100: 34, score: 0.95, portions: [{ label: "1 cup", amount: 245 }] });
+  const evaporated = candidate({ id: "milk-evap", name: "Milk", detail: "evaporated, fat free (skim)", kcal_per_100: 78, score: 0.92, portions: [] });
+
+  it("takes the AI's pick among near-tied candidates", () => {
+    const answered = answerQuestion(skimStart(), "Skim", [skim, evaporated], rule, { pick: "milk-skim" });
+    expect(answered).toMatchObject({ foodId: "milk-skim", detail: "fat free skim", per100: { kcal_per_100: 34 }, amount: 244 });
+    expect(answered.capture).toMatchObject({ answer: "Skim", matchedName: "Milk, fat free (skim)" });
+    expect(answered.capture!.candidates.map((c) => c.id)).toEqual(["milk-skim", "milk-evap"]);
+  });
+
+  it("becomes an estimate, not whole milk, when the re-rank failed and the candidates are near-tied", () => {
+    const answered = answerQuestion(skimStart(), "Skim", [skim, evaporated], rule);
+    expect(answered).toMatchObject({ foodId: null, numbersFrom: "estimate", detail: "fat free skim", per100: { kcal_per_100: 55 } });
+    expect(answered.capture!.candidates.map((c) => c.id)).toEqual(["milk-skim", "milk-evap"]);
+  });
+
+  it("becomes an estimate when the AI picks none, even with a confident candidate", () => {
+    expect(answerQuestion(start(), "2%", [milk2], rule, { pick: null })).toMatchObject({ foodId: null, numbersFrom: "estimate" });
+  });
+
+  it("counts a pick that is not among the candidates as none", () => {
+    expect(answerQuestion(start(), "2%", [milk2], rule, { pick: "elsewhere" })).toMatchObject({ foodId: null, numbersFrom: "estimate" });
+  });
+
+  it("uses the match rule when the item has no estimate to fall back on", () => {
+    const { estimate: _, ...rest } = start().capture!;
+    const noEstimate: TrayItem = { ...start(), capture: rest };
+    expect(answerQuestion(noEstimate, "2%", [milk2], rule, { pick: null }).foodId).toBe("milk-2");
+  });
+
+  it("drops the old food but keeps its numbers as an estimate when there is nothing else", () => {
+    const noEstimate: TrayItem = { ...start(), capture: { ...start().capture!, estimate: null } };
+    const answered = answerQuestion(noEstimate, "2%", [], rule);
+    expect(answered).toMatchObject({ foodId: null, numbersFrom: "estimate", detail: "reduced fat 2%", per100: { kcal_per_100: 61 } });
+    expect(answered.capture!.matchedName).toBeNull();
   });
 
   it("records Not sure without changing the food", () => {
@@ -211,6 +272,12 @@ describe("rememberEditedPortion", () => {
     expect(bigger.capture).toMatchObject({ grams: 300, question: milkQuestion, answer: null, captureId: "cap-1" });
     const answered = answerQuestion(bigger, "2%", [milk2], rule);
     expect(answered).toMatchObject({ foodId: "milk-2", amount: 300, portionLabel: "300 g" });
+  });
+
+  it("keeps an edited weight when an answer turns the item into an estimate", () => {
+    const start = trayItemFromCapture(milk, [wholeMilk], "k1", "cap-1", rule)!;
+    const bigger = rememberEditedPortion(edited(start, wholeMilk, 300, "300 g"));
+    expect(answerQuestion(bigger, "2%", [], rule)).toMatchObject({ foodId: null, amount: 300, portionLabel: "300 g", per100: { kcal_per_100: 55 } });
   });
 
   it("keeps the edited weight, not the portion count, when the match changes", () => {

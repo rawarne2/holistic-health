@@ -1,7 +1,7 @@
 import type { MealItemDraft } from "./capture";
 import { COOKED_KIND_INFO, cookedFromDry, parseCookedCups } from "./cooked";
 import { chooseMatch, MATCH_RULE, portionForCapture, type CaptureResponse, type MatchCandidate, type MatchRule } from "./match";
-import { estimateTrayItem, mealItemRows, NOT_SURE, trayItemFromFood, type CaptureInfo, type LoggedItem, type TrayItem } from "./tray";
+import { draftPortionLabel, estimateTrayItem, mealItemRows, NOT_SURE, trayItemFromFood, validGrams, type CaptureInfo, type LoggedItem, type TrayItem } from "./tray";
 
 const matchedName = (food: { name: string; detail: string | null }) => (food.detail ? `${food.name}, ${food.detail}` : food.name);
 
@@ -9,6 +9,7 @@ const ZERO = { kcal_per_100: 0, protein_g_per_100: 0, carbs_g_per_100: 0, fat_g_
 
 function captureInfo(item: MealItemDraft, candidates: MatchCandidate[], captureId: string | null): CaptureInfo {
   return {
+    estimate: estimateTrayItem(item, "")?.per100 ?? null,
     captureId,
     quantity: item.quantity,
     unit: item.unit,
@@ -97,21 +98,50 @@ export function trayItemsFromCapture(response: CaptureResponse, newKey: () => st
 }
 
 /**
- * Applies a tapped answer. `candidates` are `match_foods`' results for the answer's search terms
- * (pass [] for Not sure, or when the lookup failed). A confident one replaces the match and the
- * item's candidates; otherwise the item keeps its food. Either way the answer's detail is added.
+ * The answered item as an estimate: the AI's own numbers (or, with none kept, the current ones) at
+ * the weight you ate, with no database food. Key, words and capture stay.
  */
-export function answerQuestion(item: TrayItem, answerLabel: string, candidates: MatchCandidate[], rule: MatchRule = MATCH_RULE): TrayItem {
+function answeredEstimate(item: TrayItem, capture: CaptureInfo): TrayItem {
+  const amount = validGrams(capture.grams) ?? eatenAmount(item);
+  return {
+    key: item.key,
+    foodId: null,
+    name: item.name,
+    detail: item.detail,
+    brand: item.brand,
+    basisUnit: "g",
+    per100: capture.estimate ?? item.per100,
+    amount,
+    portionLabel: draftPortionLabel(capture, amount),
+    numbersFrom: "estimate",
+    capture: { ...capture, matchedName: null },
+  };
+}
+
+/**
+ * Applies a tapped answer. `candidates` are the database foods for the answer's search terms, and
+ * `rerank` the AI's choice among them: a pick (a candidate id) takes that food, a null pick (or an
+ * id not among them) makes the item an estimate, and no `rerank` (it failed) lets the match rule
+ * decide, an estimate when it finds nothing confident. With no estimate kept, the match rule
+ * decides instead. The old food is never kept under the new answer. Not sure only records itself.
+ */
+export function answerQuestion(
+  item: TrayItem,
+  answerLabel: string,
+  candidates: MatchCandidate[],
+  rule: MatchRule = MATCH_RULE,
+  rerank?: { pick: string | null },
+): TrayItem {
   const capture = item.capture;
   if (!capture?.question) return item;
   if (answerLabel === NOT_SURE) return { ...item, capture: { ...capture, answer: NOT_SURE } };
   const answer = capture.question.answers.find((choice) => choice.label === answerLabel);
   if (!answer) return item;
-  const answered: TrayItem = { ...item, detail: answer.detail || item.detail, capture: { ...capture, answer: answer.label } };
-  const chosen = chooseMatch(candidates, rule);
-  if (!chosen) return answered;
-  const next = withMatch(answered, chosen);
-  return { ...next, capture: { ...next.capture!, candidates } };
+  const answeredCapture: CaptureInfo = { ...capture, answer: answer.label, candidates };
+  const answered: TrayItem = { ...item, detail: answer.detail || item.detail, capture: answeredCapture };
+  const hasEstimate = capture.estimate != null;
+  const chosen = preselect(candidates, rerank?.pick, rule, hasEstimate);
+  return chosen ? withMatch(answered, chosen) : answeredEstimate(answered, answeredCapture);
 }
 
 /**

@@ -28,14 +28,14 @@ type AiRouteSpec<Input, Draft> = {
 };
 
 /**
- * The steps every AI route shares: check the caller is signed in, validate the body, call the
- * model, map failures to HTTP statuses, and record tokens and cost without ever losing the draft.
+ * The signed-in caller and their validated body, or the error response: 401 when not signed in,
+ * 400 for a body that is not JSON or does not fit `schema`.
  */
-export async function handleAiRoute<Input, Draft>(
+export async function authedInput<Input>(
   request: Request,
-  deps: AiRouteDeps,
-  spec: AiRouteSpec<Input, Draft>,
-): Promise<Response> {
+  deps: Pick<AiRouteDeps, "authenticate">,
+  schema: z.ZodType<Input>,
+): Promise<{ user: AuthedUser; input: Input } | Response> {
   const user = await deps.authenticate(request);
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
@@ -45,14 +45,29 @@ export async function handleAiRoute<Input, Draft>(
   } catch {
     return Response.json({ error: "invalid_json" }, { status: 400 });
   }
-  const parsed = spec.schema.safeParse(body);
+  const parsed = schema.safeParse(body);
   if (!parsed.success) {
     return Response.json({ error: "invalid_request", detail: parsed.error.issues[0]?.message }, { status: 400 });
   }
+  return { user, input: parsed.data };
+}
+
+/**
+ * The steps every AI route shares: check the caller is signed in, validate the body, call the
+ * model, map failures to HTTP statuses, and record tokens and cost without ever losing the draft.
+ */
+export async function handleAiRoute<Input, Draft>(
+  request: Request,
+  deps: AiRouteDeps,
+  spec: AiRouteSpec<Input, Draft>,
+): Promise<Response> {
+  const accepted = await authedInput(request, deps, spec.schema);
+  if (accepted instanceof Response) return accepted;
+  const { user, input } = accepted;
 
   let result: Awaited<ReturnType<typeof spec.run>>;
   try {
-    result = await spec.run(parsed.data);
+    result = await spec.run(input);
   } catch (error) {
     const failure = spec.describeFailure(error);
     if (failure) return Response.json(failure, { status: 422 });
@@ -67,7 +82,7 @@ export async function handleAiRoute<Input, Draft>(
 
   await recordAiUsage(deps, user, spec.route, result);
 
-  const extra = spec.extend ? await spec.extend(user, parsed.data, result) : {};
+  const extra = spec.extend ? await spec.extend(user, input, result) : {};
   return Response.json({ draft: result.draft, ...extra });
 }
 

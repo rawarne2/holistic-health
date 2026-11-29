@@ -38,8 +38,8 @@ export default function TrayScreen() {
   const queryClient = useQueryClient();
   const { tray, dispatch } = useTray();
   const [editing, setEditing] = useState<TrayItem | null>(null);
-  // The key of the item whose answer is being re-matched, and why the last re-match failed.
-  const [answering, setAnswering] = useState<string | null>(null);
+  // The keys of the items whose answers are being re-matched, and why the last re-match failed.
+  const [answering, setAnswering] = useState<ReadonlySet<string>>(new Set());
   const [answerError, setAnswerError] = useState<string | null>(null);
   // The latest time you can pick; refreshed on focus and every minute so it never falls behind.
   const [now, setNow] = useState(() => new Date());
@@ -111,14 +111,20 @@ export default function TrayScreen() {
       dispatch({ type: 'update', item: answerQuestion(item, label, []) });
       return;
     }
-    setAnswering(item.key);
+    setAnswering((keys) => new Set(keys).add(item.key));
     try {
-      dispatch({ type: 'update', item: answerQuestion(item, label, await rematch(choice.search_terms)) });
+      const found = await rematch(item, choice.detail || item.detail, choice.search_terms);
+      const rerank = found.reranked ? { pick: found.pick } : undefined;
+      dispatch({ type: 'update', item: answerQuestion(item, label, found.candidates, undefined, rerank) });
     } catch {
-      dispatch({ type: 'update', item: answerQuestion(item, label, []) });
-      setAnswerError("Couldn't check the food database, so the match was kept.");
+      // The answer is left unapplied, so the item never pairs the new answer with the old food.
+      setAnswerError("Couldn't check the food database. Tap the answer again to retry.");
     } finally {
-      setAnswering(null);
+      setAnswering((keys) => {
+        const next = new Set(keys);
+        next.delete(item.key);
+        return next;
+      });
     }
   }
 
@@ -171,7 +177,7 @@ export default function TrayScreen() {
               key={item.key}
               item={item}
               busy={busy}
-              answering={answering === item.key}
+              answering={answering.has(item.key)}
               onEdit={setEditing}
               onRemove={(key) => dispatch({ type: 'remove', key })}
               onAnswer={(target, label) => void answer(target, label)}
@@ -223,7 +229,7 @@ export default function TrayScreen() {
           <Button
             label={save.isPending ? 'Saving…' : isEdit ? 'Save changes' : 'Log'}
             // Not while an answer is re-matched, so a meal is never saved halfway through one.
-            disabled={tray.items.length === 0 || busy || answering !== null}
+            disabled={tray.items.length === 0 || busy || answering.size > 0}
             onPress={() => startSave(tray.editingMealId)}
           />
           {isEdit ? (

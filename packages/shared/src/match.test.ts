@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { chooseMatch, groupMatchRows, matchFoodsVia, portionForCapture, type MatchRow } from "./index";
+import { chooseMatch, groupMatchRows, matchFoodsVia, portionForCapture, RematchRequestSchema, RematchResponseSchema, type MatchRow } from "./index";
 import { candidate } from "./test-fixtures";
 
 describe("groupMatchRows", () => {
@@ -149,5 +149,25 @@ describe("matchFoodsVia", () => {
   it("throws the database's error", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: "boom" } });
     await expect(matchFoodsVia({ rpc }, [["egg"]])).rejects.toThrow("boom");
+  });
+});
+
+describe("RematchRequestSchema", () => {
+  const body = { name: "Milk", detail: "fat free skim", brand: null, quantity: 1, unit: "glass", grams: 244, search_terms: ["milk fat free"] };
+
+  it("accepts one answered item", () => {
+    expect(RematchRequestSchema.parse(body)).toEqual(body);
+  });
+
+  it("needs a name and at least one search term", () => {
+    expect(RematchRequestSchema.safeParse({ ...body, search_terms: [] }).success).toBe(false);
+    expect(RematchRequestSchema.safeParse({ ...body, name: " " }).success).toBe(false);
+  });
+});
+
+describe("RematchResponseSchema", () => {
+  it("reads candidates, the pick, and whether the re-rank ran", () => {
+    expect(RematchResponseSchema.parse({ candidates: [candidate()], pick: "egg", reranked: true })).toMatchObject({ pick: "egg", reranked: true });
+    expect(RematchResponseSchema.safeParse({ candidates: [], pick: null }).success).toBe(false);
   });
 });

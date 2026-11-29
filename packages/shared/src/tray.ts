@@ -47,6 +47,11 @@ export type CaptureInfo = {
   candidates: MatchCandidate[];
   /** The matched food as the database names it ("Bread, whole-wheat, toasted"); null for an estimate. */
   matchedName: string | null;
+  /**
+   * The AI's own numbers per 100 g, used when an answer leaves no database food that fits; null
+   * when they were unusable. Absent on trays saved before it was kept.
+   */
+  estimate?: Per100 | null;
 };
 
 /** Generic: a captured item whose question went unanswered or was answered Not sure, or a re-logged item stored as generic. */

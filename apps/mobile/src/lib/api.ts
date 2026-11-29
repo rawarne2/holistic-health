@@ -1,10 +1,13 @@
 import {
   CaptureResponseSchema,
   LabelDraftSchema,
+  RematchResponseSchema,
   type CaptureRequest,
   type CaptureResponse,
   type LabelDraft,
   type LabelRequest,
+  type RematchRequest,
+  type RematchResponse,
 } from '@hh/shared';
 import { z } from 'zod';
 
@@ -74,6 +77,11 @@ async function postAi<T>(path: string, body: unknown, schema: z.ZodType<T>): Pro
 /** Sends a photo and/or text to the capture API: the draft, each meal item's database candidates, and the capture's id. */
 export function postCapture(body: CaptureRequest): Promise<CaptureResponse> {
   return postAi('/api/capture', body, CaptureResponseSchema);
+}
+
+/** Sends an answered item to the rematch API: the answer's database candidates and the AI's pick among them. */
+export function postRematch(body: RematchRequest): Promise<RematchResponse> {
+  return postAi('/api/rematch', body, RematchResponseSchema);
 }
 
 /** Sends a nutrition label photo (and optionally the package front) and returns what was read. */
