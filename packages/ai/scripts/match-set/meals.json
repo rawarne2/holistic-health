@@ -811,6 +811,10 @@
           {
             "id": "b86b515a-fb7e-4b7f-8fa6-7173ed38b3b5",
             "name": "Sweet potato, NFS"
+          },
+          {
+            "id": "351dffb7-4003-435e-9461-02a6cfabb05a",
+            "name": "Sweet potato, baked, no added fat"
           }
         ]
       },
@@ -1024,6 +1028,10 @@
           {
             "id": "2e60b731-7270-475e-b51b-e4eaf43fa972",
             "name": "Soup, chunky chicken noodle, canned, ready-to-serve"
+          },
+          {
+            "id": "91799412-aa45-4375-9bd5-10af9fa5c65c",
+            "name": "Soup, chicken noodle, canned, prepared with equal volume water"
           }
         ]
       },
@@ -1085,6 +1093,10 @@
           {
             "id": "3dd2ac5b-bff6-4065-bc28-aea894224fd8",
             "name": "Beef, top sirloin, steak, separable lean and fat, trimmed to 1/8\" fat, all grades, cooked, broiled"
+          },
+          {
+            "id": "4310ccd5-f504-4eaa-b149-27183f6c83f0",
+            "name": "Beef, top sirloin, steak, separable lean only, trimmed to 0\" fat, all grades, cooked, broiled"
           }
         ]
       },
@@ -1215,6 +1227,10 @@
           {
             "id": "a86f9019-aed2-4e2a-8898-948f7ca7f815",
             "name": "Pizza with pepperoni, from restaurant or fast food, NS as to type of crust"
+          },
+          {
+            "id": "35250130-a93c-44be-902c-cb47a6ed604a",
+            "name": "Pizza with pepperoni, from restaurant or fast food, thin crust"
           }
         ]
       }
@@ -1641,6 +1657,10 @@
           {
             "id": "4935a9c6-be51-4cc9-9785-1acff5327b25",
             "name": "Spanish rice, no added fat"
+          },
+          {
+            "id": "9c2daeef-dac4-4701-8c56-b20b42541433",
+            "name": "Spanish rice, from restaurant"
           }
         ]
       },
