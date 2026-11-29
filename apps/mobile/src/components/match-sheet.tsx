@@ -1,6 +1,6 @@
 import type { Food, MatchCandidate, TrayItem } from '@hh/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -39,18 +39,40 @@ function MatchSheetBody({ item, onClose, onPick }: { item: TrayItem } & Omit<Pro
     enabled: term.length >= 2,
   });
   const candidates = item.capture?.candidates ?? [];
+  // Set once the sheet is closed or a food is picked: a search pick still loading its portions
+  // then does nothing, so it can't change the item after you closed the sheet or picked another food.
+  const finished = useRef(false);
+  useEffect(() => {
+    // Reset on mount too: Strict Mode runs this cleanup once before the sheet is really closed.
+    finished.current = false;
+    return () => {
+      finished.current = true;
+    };
+  }, []);
+
+  function pick(food: MatchCandidate) {
+    if (finished.current) return;
+    finished.current = true;
+    onPick(food);
+  }
+
+  function close() {
+    finished.current = true;
+    onClose();
+  }
 
   // A food from search has no score or portions yet; fetch its portions so it is portioned like a candidate.
   async function pickFood(food: Food) {
-    if (picking) return;
+    if (picking || finished.current) return;
     setPicking(true);
     setError(null);
     try {
-      onPick({ ...food, score: 0, portions: await foodPortions(food.id) });
+      const portions = await foodPortions(food.id);
+      pick({ ...food, score: 0, portions });
     } catch {
-      setError('Could not load that food. Try again.');
+      if (!finished.current) setError('Could not load that food. Try again.');
     } finally {
-      setPicking(false);
+      if (!finished.current) setPicking(false);
     }
   }
 
@@ -58,13 +80,13 @@ function MatchSheetBody({ item, onClose, onPick }: { item: TrayItem } & Omit<Pro
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Pressable accessibilityRole="button" onPress={onClose}>
+          <Pressable accessibilityRole="button" onPress={close}>
             <ThemedText type="linkPrimary">Close</ThemedText>
           </Pressable>
           <ThemedText type="subtitle">Match “{item.name}”</ThemedText>
           {candidates.length > 0 ? <ThemedText type="smallBold">Best matches</ThemedText> : null}
           {candidates.map((food) => (
-            <FoodRow key={food.id} food={food} onPress={() => onPick(food)} />
+            <FoodRow key={food.id} food={food} onPress={() => pick(food)} />
           ))}
           <ThemedText type="smallBold">Search all foods</ThemedText>
           <TextInput
