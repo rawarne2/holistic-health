@@ -6,6 +6,7 @@ import {
   trayTotals,
   type MealType,
   type TrayItem,
+  withMatch,
 } from '@hh/shared';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
+import { MatchSheet } from '@/components/match-sheet';
 import { keepOrigin, PortionSheet, trayItemAsFood } from '@/components/portion-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -38,6 +40,7 @@ export default function TrayScreen() {
   const queryClient = useQueryClient();
   const { tray, dispatch } = useTray();
   const [editing, setEditing] = useState<TrayItem | null>(null);
+  const [matching, setMatching] = useState<TrayItem | null>(null);
   // The keys of the items whose answers are being re-matched, and why the last re-match failed.
   const [answering, setAnswering] = useState<ReadonlySet<string>>(new Set());
   const [answerError, setAnswerError] = useState<string | null>(null);
@@ -181,6 +184,7 @@ export default function TrayScreen() {
               onEdit={setEditing}
               onRemove={(key) => dispatch({ type: 'remove', key })}
               onAnswer={(target, label) => void answer(target, label)}
+              onChangeMatch={setMatching}
             />
           ))}
           {answerError ? <ThemedText style={styles.error}>{answerError}</ThemedText> : null}
@@ -254,6 +258,15 @@ export default function TrayScreen() {
           // otherwise read `editing.foodId` during render, where `editing` is often null.
           if (editing) dispatch({ type: 'update', item: keepOrigin(item, editing) });
           setEditing(null);
+        }}
+      />
+      <MatchSheet
+        item={matching}
+        onClose={() => setMatching(null)}
+        onPick={(food) => {
+          // withMatch lives outside the component, so the React Compiler never reads `matching` during render.
+          if (matching) dispatch({ type: 'update', item: withMatch(matching, food) });
+          setMatching(null);
         }}
       />
     </ThemedView>

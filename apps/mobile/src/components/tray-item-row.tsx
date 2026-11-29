@@ -15,6 +15,7 @@ type Props = {
   onEdit: (item: TrayItem) => void;
   onRemove: (key: string) => void;
   onAnswer: (item: TrayItem, label: string) => void;
+  onChangeMatch: (item: TrayItem) => void;
 };
 
 /** "Bread · whole wheat, toasted": your words for the item. */
@@ -28,10 +29,10 @@ function secondLine(item: TrayItem): string {
   return item.numbersFrom === 'estimate' ? `${item.portionLabel} · estimated` : item.portionLabel;
 }
 
-/** One item in the meal tray: what it is, its calories, Remove, and for AI items the matched food and its question. */
-export function TrayItemRow({ item, busy, answering, onEdit, onRemove, onAnswer }: Props) {
+/** One item in the meal tray: what it is, its calories, Remove, and for AI items the matched food, its question, and Change match. */
+export function TrayItemRow({ item, busy, answering, onEdit, onRemove, onAnswer, onChangeMatch }: Props) {
   const question = item.capture?.question ?? null;
-  // While its answer is re-matched, the row can't be edited or removed: the re-match would overwrite the change.
+  // While its answer is re-matched, the row can't be edited, removed or matched to another food: the re-match would overwrite the change.
   const locked = busy || answering;
   return (
     <ThemedView type="backgroundElement" style={styles.item}>
@@ -66,6 +67,17 @@ export function TrayItemRow({ item, busy, answering, onEdit, onRemove, onAnswer 
           busy={locked}
           onAnswer={(label) => onAnswer(item, label)}
         />
+      ) : null}
+      {item.capture ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={locked}
+          onPress={() => {
+            if (!locked) onChangeMatch(item);
+          }}>
+          {/* An estimate has no food yet, so there is nothing to change. */}
+          <ThemedText type="linkPrimary">{item.capture.matchedName ? 'Change match' : 'Pick a match'}</ThemedText>
+        </Pressable>
       ) : null}
       {answering ? (
         <ThemedText type="small" themeColor="textSecondary">
