@@ -30,6 +30,7 @@ const MealItemSchema = z.object({
   numbers_from: z.enum(['database', 'label', 'estimate']),
   entered_as: EnteredAsSchema,
   cooked_kind: CookedKindSchema.nullable(),
+  is_generic: z.boolean(),
 });
 
 const MealSchema = z.object({
@@ -50,7 +51,7 @@ export type MealItem = z.infer<typeof MealItemSchema>;
 export type UnmatchedItem = z.infer<typeof UnmatchedItemSchema>;
 
 const MEAL_COLUMNS =
-  'id, eaten_at, meal_type, meal_items(id, food_id, position, name, detail, brand, amount, basis_unit, portion_label, kcal, protein_g, carbs_g, fat_g, numbers_from, entered_as, cooked_kind)';
+  'id, eaten_at, meal_type, meal_items(id, food_id, position, name, detail, brand, amount, basis_unit, portion_label, kcal, protein_g, carbs_g, fat_g, numbers_from, entered_as, cooked_kind, is_generic)';
 
 const sortItems = (meal: Meal): Meal => ({
   ...meal,
@@ -120,7 +121,7 @@ export async function recentUnmatchedItems(limit = 100): Promise<UnmatchedItem[]
   const { data, error } = await supabase
     .from('meal_items')
     .select(
-      'food_id, name, detail, brand, amount, basis_unit, portion_label, kcal, protein_g, carbs_g, fat_g, numbers_from, created_at, entered_as, cooked_kind',
+      'food_id, name, detail, brand, amount, basis_unit, portion_label, kcal, protein_g, carbs_g, fat_g, numbers_from, created_at, entered_as, cooked_kind, is_generic',
     )
     .is('food_id', null)
     .order('created_at', { ascending: false })
