@@ -5,17 +5,24 @@ import {
   parseCaptureWithClaude,
   parseCaptureWithGemini,
   readLabelWithGemini,
+  rerankWithClaude,
+  rerankWithGemini,
   type CaptureProvider,
   type LabelProvider,
+  type RerankProvider,
 } from "@hh/ai";
 
 const GEMINI_TIMEOUT_MS = 45_000;
+// The re-rank runs after a capture that may have taken most of the route's minute, and it is
+// optional (a failure falls back to the match rule), so it gets a short limit and no retries.
+const RERANK_TIMEOUT_MS = 12_000;
 
 export type ProviderEnv = {
   AI_PROVIDER?: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   GEMINI_LABEL_MODEL?: string;
+  GEMINI_RERANK_MODEL?: string;
 };
 
 const missingKey = async (): Promise<never> => {
@@ -23,7 +30,7 @@ const missingKey = async (): Promise<never> => {
 };
 
 // Give up before the route's 60-second limit so the app gets a clear error, not a hang.
-const geminiClient = (apiKey: string) => new GoogleGenAI({ apiKey, httpOptions: { timeout: GEMINI_TIMEOUT_MS } });
+const geminiClient = (apiKey: string, timeout = GEMINI_TIMEOUT_MS) => new GoogleGenAI({ apiKey, httpOptions: { timeout } });
 
 /**
  * Picks the AI provider from settings. Gemini is the default; set AI_PROVIDER=claude to
@@ -49,4 +56,19 @@ export function createLabelProvider(env: ProviderEnv): LabelProvider {
   const client = geminiClient(env.GEMINI_API_KEY);
   const model = env.GEMINI_LABEL_MODEL || undefined;
   return (input) => readLabelWithGemini(client, input, model);
+}
+
+/**
+ * The AI choice among a capture's database candidates, from the same AI_PROVIDER as capture.
+ * GEMINI_RERANK_MODEL overrides the default Gemini model for this call only.
+ */
+export function createRerankProvider(env: ProviderEnv): RerankProvider {
+  if (env.AI_PROVIDER === "claude") {
+    const client = new Anthropic({ timeout: RERANK_TIMEOUT_MS, maxRetries: 0 });
+    return (items) => rerankWithClaude(client, items);
+  }
+  if (!env.GEMINI_API_KEY) return missingKey;
+  const client = geminiClient(env.GEMINI_API_KEY, RERANK_TIMEOUT_MS);
+  const model = env.GEMINI_RERANK_MODEL || undefined;
+  return (items) => rerankWithGemini(client, items, model);
 }

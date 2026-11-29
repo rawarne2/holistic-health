@@ -65,10 +65,25 @@ export async function handleAiRoute<Input, Draft>(
     throw error;
   }
 
-  // The user already has their draft; a failed usage write must not take it away.
+  await recordAiUsage(deps, user, spec.route, result);
+
+  const extra = spec.extend ? await spec.extend(user, parsed.data, result) : {};
+  return Response.json({ draft: result.draft, ...extra });
+}
+
+/**
+ * Records one AI call's tokens and list-price cost in ai_usage under `route`. Never throws: the
+ * user already has their answer, and a failed usage write must not take it away.
+ */
+export async function recordAiUsage(
+  deps: Pick<AiRouteDeps, "recordUsage">,
+  user: AuthedUser,
+  route: string,
+  result: { model: string; usage: TokenUsage },
+): Promise<void> {
   try {
     await deps.recordUsage(user, {
-      route: spec.route,
+      route,
       model: result.model,
       input_tokens: result.usage.input_tokens,
       output_tokens: result.usage.output_tokens,
@@ -76,9 +91,6 @@ export async function handleAiRoute<Input, Draft>(
       cost_usd: estimateCostUsd(result.model, result.usage),
     });
   } catch (error) {
-    console.error("Could not record AI usage", error);
+    console.error("Could not record AI usage", route, error);
   }
-
-  const extra = spec.extend ? await spec.extend(user, parsed.data, result) : {};
-  return Response.json({ draft: result.draft, ...extra });
 }

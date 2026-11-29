@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { AiProviderError, CaptureFailedError, type CaptureResult } from "@hh/ai";
+import { AiProviderError, CaptureFailedError, RerankFailedError, type CaptureResult, type RerankResult } from "@hh/ai";
+import { candidate } from "@hh/shared/src/test-fixtures";
 import type { AuthedUser } from "@/lib/auth";
 import { handleCapture, type CaptureDeps } from "./capture-handler";
 
@@ -15,12 +16,15 @@ const result: CaptureResult = {
   usage: { input_tokens: 1000, output_tokens: 500 },
 };
 
+const reranked: RerankResult = { picks: ["apple"], model: "gemini-3.5-flash-lite", usage: { input_tokens: 400, output_tokens: 20 } };
+
 function deps(overrides: Partial<CaptureDeps> = {}): CaptureDeps {
   return {
     authenticate: vi.fn().mockResolvedValue(user),
     parse: vi.fn().mockResolvedValue(result),
     recordUsage: vi.fn().mockResolvedValue(undefined),
     match: vi.fn().mockResolvedValue([[]]),
+    rerank: vi.fn().mockResolvedValue(reranked),
     storeCapture: vi.fn().mockResolvedValue("cap-1"),
     ...overrides,
   };
@@ -58,7 +62,7 @@ describe("handleCapture", () => {
     const d = deps();
     const response = await handleCapture(post({ text: "an apple" }), d);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ draft: result.draft, matches: [[]], capture_id: "cap-1" });
+    expect(await response.json()).toEqual({ draft: result.draft, matches: [[]], capture_id: "cap-1", picks: [null] });
     expect(d.parse).toHaveBeenCalledWith({ text: "an apple" });
     expect(d.recordUsage).toHaveBeenCalledWith(user, {
       route: "capture",
@@ -100,13 +104,71 @@ describe("handleCapture", () => {
 });
 
 describe("matching and storing", () => {
-  it("matches each meal item's search terms and returns the candidates", async () => {
-    const candidates = [[{ id: "apple" }]];
-    const d = deps({ match: vi.fn().mockResolvedValue(candidates) });
+  const apple = candidate({ id: "apple", name: "Apple", detail: "raw, with skin", kcal_per_100: 52 });
+  const juice = candidate({ id: "juice", name: "Apple juice", detail: null, kcal_per_100: 46 });
+
+  it("matches each meal item's search terms, 10 candidates each, and returns them", async () => {
+    const d = deps({ match: vi.fn().mockResolvedValue([[apple]]) });
     const response = await handleCapture(post({ text: "an apple" }), d);
     expect(response.status).toBe(200);
-    expect(d.match).toHaveBeenCalledWith(user, [["apple raw"]]);
-    expect(await response.json()).toMatchObject({ matches: candidates, capture_id: "cap-1" });
+    expect(d.match).toHaveBeenCalledWith(user, [["apple raw"]], 10);
+    expect(await response.json()).toMatchObject({ matches: [[apple]], capture_id: "cap-1" });
+  });
+
+  it("asks the re-rank to pick among each item's candidates and returns its picks", async () => {
+    const d = deps({ match: vi.fn().mockResolvedValue([[juice, apple]]) });
+    const response = await handleCapture(post({ text: "an apple" }), d);
+    const item = result.draft.meal!.items[0];
+    expect(d.rerank).toHaveBeenCalledWith([
+      { name: item.name, detail: item.detail, brand: item.brand, quantity: item.quantity, unit: item.unit, grams: item.grams, candidates: [juice, apple] },
+    ]);
+    expect(await response.json()).toMatchObject({ matches: [[juice, apple]], picks: ["apple"] });
+  });
+
+  it("records the re-rank's tokens and cost under its own route", async () => {
+    const d = deps({ match: vi.fn().mockResolvedValue([[apple]]) });
+    await handleCapture(post({ text: "an apple" }), d);
+    expect(d.recordUsage).toHaveBeenCalledWith(user, {
+      route: "rerank",
+      model: "gemini-3.5-flash-lite",
+      input_tokens: 400,
+      output_tokens: 20,
+      cache_read_tokens: 0,
+      cost_usd: 0.00017,
+    });
+  });
+
+  it("still returns the draft and matches, with null picks, when the re-rank fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const d = deps({ match: vi.fn().mockResolvedValue([[apple]]), rerank: vi.fn().mockRejectedValue(new RerankFailedError("unparseable")) });
+    const response = await handleCapture(post({ text: "an apple" }), d);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ draft: result.draft, matches: [[apple]], capture_id: "cap-1", picks: null });
+    expect(spy).toHaveBeenCalled();
+    expect(d.recordUsage).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  });
+
+  it("still returns the picks when recording the re-rank's usage fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const recordUsage = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("db down"));
+    const d = deps({ match: vi.fn().mockResolvedValue([[apple]]), recordUsage });
+    const response = await handleCapture(post({ text: "an apple" }), d);
+    expect(await response.json()).toMatchObject({ picks: ["apple"] });
+    spy.mockRestore();
+  });
+
+  it("skips the re-rank when no item has a candidate: every pick is null", async () => {
+    const d = deps();
+    const response = await handleCapture(post({ text: "an apple" }), d);
+    expect(d.rerank).not.toHaveBeenCalled();
+    expect(await response.json()).toMatchObject({ picks: [null] });
+  });
+
+  it("stores the re-rank's pick by marking the picked candidate in the stored matches", async () => {
+    const d = deps({ match: vi.fn().mockResolvedValue([[juice, apple]]) });
+    await handleCapture(post({ text: "an apple" }), d);
+    expect(d.storeCapture).toHaveBeenCalledWith(user, expect.objectContaining({ matches: [[juice, { ...apple, picked: true }]] }));
   });
 
   it("stores the capture with the input, the model, the draft and the matches", async () => {
@@ -126,7 +188,8 @@ describe("matching and storing", () => {
     const d = deps({ match: vi.fn().mockRejectedValue(new Error("db down")) });
     const response = await handleCapture(post({ text: "an apple" }), d);
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ draft: result.draft, matches: [[]] });
+    expect(await response.json()).toMatchObject({ draft: result.draft, matches: [[]], picks: [null] });
+    expect(d.rerank).not.toHaveBeenCalled();
     spy.mockRestore();
   });
 
@@ -143,6 +206,7 @@ describe("matching and storing", () => {
     const d = deps({ parse: vi.fn().mockResolvedValue(workout) });
     const response = await handleCapture(post({ text: "squats" }), d);
     expect(d.match).not.toHaveBeenCalled();
-    expect(await response.json()).toMatchObject({ matches: [] });
+    expect(d.rerank).not.toHaveBeenCalled();
+    expect(await response.json()).toMatchObject({ matches: [], picks: [] });
   });
 });

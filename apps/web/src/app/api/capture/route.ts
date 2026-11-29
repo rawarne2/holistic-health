@@ -1,7 +1,7 @@
-import type { CaptureProvider } from "@hh/ai";
+import type { CaptureProvider, RerankProvider } from "@hh/ai";
 import { authenticate } from "@/lib/auth";
 import { handleCapture } from "@/lib/capture-handler";
-import { createCaptureProvider } from "@/lib/capture-provider";
+import { createCaptureProvider, createRerankProvider } from "@/lib/capture-provider";
 import { storeCapture } from "@/lib/captures";
 import { matchFoods } from "@/lib/match";
 import { recordUsage } from "@/lib/usage";
@@ -10,13 +10,21 @@ import { recordUsage } from "@/lib/usage";
 export const maxDuration = 60;
 
 let provider: CaptureProvider | undefined;
+let reranker: RerankProvider | undefined;
+
+const providerEnv = () => ({
+  AI_PROVIDER: process.env.AI_PROVIDER,
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+  GEMINI_MODEL: process.env.GEMINI_MODEL,
+  GEMINI_RERANK_MODEL: process.env.GEMINI_RERANK_MODEL,
+});
 
 function captureProvider(): CaptureProvider {
-  return (provider ??= createCaptureProvider({
-    AI_PROVIDER: process.env.AI_PROVIDER,
-    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
-    GEMINI_MODEL: process.env.GEMINI_MODEL,
-  }));
+  return (provider ??= createCaptureProvider(providerEnv()));
+}
+
+function rerankProvider(): RerankProvider {
+  return (reranker ??= createRerankProvider(providerEnv()));
 }
 
 export async function POST(request: Request) {
@@ -26,5 +34,6 @@ export async function POST(request: Request) {
     match: matchFoods,
     storeCapture,
     parse: (input) => captureProvider()(input),
+    rerank: (items) => rerankProvider()(items),
   });
 }
