@@ -1,0 +1,1706 @@
+[
+  {
+    "id": 1,
+    "text": "two scrambled eggs, a slice of whole wheat toast with butter and a cup of black coffee",
+    "items": [
+      {
+        "label": "scrambled eggs",
+        "accept": [
+          {
+            "id": "7d257812-bb2a-4f93-bbb9-1869de348083",
+            "name": "Egg, whole, cooked, scrambled"
+          },
+          {
+            "id": "97d594f9-d73c-4ab2-a7e7-c5f36d62e9af",
+            "name": "Egg omelet or scrambled egg, NS as to fat"
+          },
+          {
+            "id": "77eb52f7-6c51-4ebd-8961-648362084e60",
+            "name": "Egg omelet or scrambled egg, made with butter"
+          },
+          {
+            "id": "0118f38c-7b05-4e72-b9a5-9e4a1f5f43d3",
+            "name": "Egg omelet or scrambled egg, made with oil"
+          }
+        ]
+      },
+      {
+        "label": "whole wheat toast",
+        "accept": [
+          {
+            "id": "c2a4ec4b-b39f-48b3-b252-e4389dc6a899",
+            "name": "Bread, whole wheat, toasted"
+          },
+          {
+            "id": "e6055a5f-046d-4f06-b880-9414b1ffc5b7",
+            "name": "Bread, whole-wheat, commercially prepared, toasted"
+          },
+          {
+            "id": "8dff7a02-ab6d-4609-a100-e209eaef951c",
+            "name": "Bread, whole wheat, made from home recipe or purchased at bakery, toasted"
+          },
+          {
+            "id": "f702fb19-0481-4886-a6f5-0bd81083b3bb",
+            "name": "Bread, whole wheat"
+          }
+        ]
+      },
+      {
+        "label": "butter",
+        "accept": [
+          {
+            "id": "e30735a0-835c-408a-83ca-ccbf3429666f",
+            "name": "Butter, salted"
+          },
+          {
+            "id": "8740e472-abcc-4b04-b74f-fe5d957af760",
+            "name": "Butter, without salt"
+          },
+          {
+            "id": "5796e718-4d5c-41c3-b255-5610635db644",
+            "name": "Butter, NFS"
+          },
+          {
+            "id": "a298fb62-5ef2-4736-b127-1ce72362a129",
+            "name": "Butter, stick"
+          }
+        ]
+      },
+      {
+        "label": "black coffee",
+        "accept": [
+          {
+            "id": "35199220-23ee-45eb-92ed-14cd6ea91faf",
+            "name": "Coffee, brewed"
+          },
+          {
+            "id": "57d8ae8c-5495-4890-a356-758d0195b1e7",
+            "name": "Beverages, coffee, brewed, prepared with tap water"
+          },
+          {
+            "id": "cca207c4-8cd1-431c-b31b-f3c6ce8de170",
+            "name": "Coffee, NS as to brewed or instant"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "text": "a bowl of oatmeal made with water, a sliced banana and a spoonful of peanut butter",
+    "items": [
+      {
+        "label": "oatmeal",
+        "accept": [
+          {
+            "id": "a181bfb5-5b7a-49a7-92fa-8fff3ef8baa7",
+            "name": "Oatmeal, regular or quick, made with water, no added fat"
+          },
+          {
+            "id": "7225bb51-13cc-4d0d-a276-eb8cd5e4651d",
+            "name": "Oatmeal, regular or quick, made with water, fat added"
+          },
+          {
+            "id": "ef8f3601-98b0-47a4-8bc5-adc70d256692",
+            "name": "Cereals, oats, regular and quick, unenriched, cooked with water (includes boiling and microwaving), without salt"
+          },
+          {
+            "id": "0cf4a6e4-8db4-4829-b9d6-60b3b6278516",
+            "name": "Oatmeal, NFS"
+          }
+        ]
+      },
+      {
+        "label": "banana",
+        "accept": [
+          {
+            "id": "0a304d06-dba6-45bd-abd1-f92dbb6ad648",
+            "name": "Banana, raw"
+          },
+          {
+            "id": "2dbeb722-93bc-4368-8980-6456d43fb94a",
+            "name": "Bananas, raw"
+          },
+          {
+            "id": "15c895fd-4b56-4119-aaa3-762d869e265a",
+            "name": "Bananas, ripe and slightly ripe, raw"
+          }
+        ]
+      },
+      {
+        "label": "peanut butter",
+        "accept": [
+          {
+            "id": "35b43929-96c0-4ced-b848-6c0de87e2480",
+            "name": "Peanut butter"
+          },
+          {
+            "id": "deac09ce-b6e3-4312-a4ab-e958c4730fe0",
+            "name": "Peanut butter, smooth style, with salt (Includes foods for USDA's Food Distribution Program)"
+          },
+          {
+            "id": "f19fd08b-51b4-4360-b582-39c3df96bc73",
+            "name": "Peanut butter, smooth style, without salt"
+          },
+          {
+            "id": "f2cdde59-a74b-43c8-ab41-81f6dd832aaf",
+            "name": "Peanut butter, creamy"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "text": "plain nonfat greek yogurt with blueberries, a handful of granola and a drizzle of honey",
+    "items": [
+      {
+        "label": "greek yogurt",
+        "accept": [
+          {
+            "id": "02bee845-5a91-4927-b8ce-441e6aeed514",
+            "name": "Yogurt, Greek, plain, nonfat"
+          },
+          {
+            "id": "1bbe004a-42f3-4460-8323-b3b0efc41726",
+            "name": "Yogurt, Greek, nonfat milk, plain"
+          },
+          {
+            "id": "f6b20ff3-a04f-4311-a967-c762d2b24dc7",
+            "name": "Yogurt, Greek, plain, nonfat (Includes foods for USDA's Food Distribution Program)"
+          },
+          {
+            "id": "2f3227df-bd77-4c20-b48d-c0e5a31629d8",
+            "name": "Yogurt, Greek, nonfat, plain, CHOBANI"
+          }
+        ]
+      },
+      {
+        "label": "blueberries",
+        "accept": [
+          {
+            "id": "c095d61f-9258-4a8f-b156-f895a92c2fc5",
+            "name": "Blueberries, raw"
+          },
+          {
+            "id": "c3f41341-83a7-4aa2-9436-bcb73ab1378c",
+            "name": "Blueberries, raw"
+          },
+          {
+            "id": "e1090778-d796-47e7-837b-f7c438877f43",
+            "name": "Blueberries, raw"
+          }
+        ]
+      },
+      {
+        "label": "granola",
+        "accept": [
+          {
+            "id": "676e9b46-6826-48f9-883e-89b6763dad60",
+            "name": "Cereal, granola"
+          },
+          {
+            "id": "f8f0a87b-73ba-4b70-a95c-7bebc02707cf",
+            "name": "Cereals ready-to-eat, granola, homemade"
+          }
+        ]
+      },
+      {
+        "label": "honey",
+        "accept": [
+          {
+            "id": "004c3c9f-48f9-4955-b209-5c15c532da15",
+            "name": "Honey"
+          },
+          {
+            "id": "7cf56a7a-b4d7-47ad-ab68-8b18b711d11d",
+            "name": "Honey"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "text": "coffee with a splash of whole milk and two hard boiled eggs",
+    "items": [
+      {
+        "label": "coffee",
+        "accept": [
+          {
+            "id": "35199220-23ee-45eb-92ed-14cd6ea91faf",
+            "name": "Coffee, brewed"
+          },
+          {
+            "id": "57d8ae8c-5495-4890-a356-758d0195b1e7",
+            "name": "Beverages, coffee, brewed, prepared with tap water"
+          },
+          {
+            "id": "cca207c4-8cd1-431c-b31b-f3c6ce8de170",
+            "name": "Coffee, NS as to brewed or instant"
+          }
+        ]
+      },
+      {
+        "label": "whole milk",
+        "accept": [
+          {
+            "id": "a5776576-fc4b-45f9-9255-81ee2dd0090d",
+            "name": "Milk, whole"
+          },
+          {
+            "id": "dd35ccb7-6c36-4a72-a10a-d3f413efa590",
+            "name": "Milk, whole, 3.25% milkfat, with added vitamin D"
+          },
+          {
+            "id": "5abe2028-d7af-428b-bb30-292639d276bd",
+            "name": "Milk, whole, 3.25% milkfat, with added vitamin D"
+          },
+          {
+            "id": "39f6d53a-8193-4e8b-a90f-d0742c42f096",
+            "name": "Milk, whole, 3.25% milkfat, without added vitamin A and vitamin D"
+          }
+        ]
+      },
+      {
+        "label": "hard boiled eggs",
+        "accept": [
+          {
+            "id": "3d9248b6-6fea-4691-8599-404d1ee21047",
+            "name": "Egg, whole, cooked, hard-boiled"
+          },
+          {
+            "id": "8f393ba8-479a-4d33-a570-120647a875ad",
+            "name": "Egg, whole, boiled or poached"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "text": "an apple, a handful of almonds and a string cheese",
+    "items": [
+      {
+        "label": "apple",
+        "accept": [
+          {
+            "id": "8c80948a-57e2-4a62-ae8f-174f6bddd161",
+            "name": "Apple, raw"
+          },
+          {
+            "id": "1643cf17-8778-4c57-a2a2-15c4492fc59a",
+            "name": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)"
+          },
+          {
+            "id": "df0f3e79-beb1-4d4a-861f-0d7ea26f39a1",
+            "name": "Apples, gala, with skin, raw"
+          },
+          {
+            "id": "3f8a6581-6ab2-42fe-8431-0f4722797851",
+            "name": "Apples, fuji, with skin, raw"
+          }
+        ]
+      },
+      {
+        "label": "almonds",
+        "accept": [
+          {
+            "id": "170adb25-1cba-4647-8ef8-64d0fdb83747",
+            "name": "Almonds, NFS"
+          },
+          {
+            "id": "c28dfbc0-d79f-4bc5-9e91-861b973749d9",
+            "name": "Nuts, almonds"
+          },
+          {
+            "id": "e94fb053-87ed-4667-ab71-c1698a6d8c4d",
+            "name": "Nuts, almonds, whole, raw"
+          },
+          {
+            "id": "9f25874f-e267-475a-939e-0bc31e3d3efb",
+            "name": "Almonds, unsalted"
+          }
+        ]
+      },
+      {
+        "label": "string cheese",
+        "accept": [
+          {
+            "id": "a1ba2e1c-13ce-4822-88bb-39b983ec87ad",
+            "name": "Cheese, Mozzarella, part skim"
+          },
+          {
+            "id": "14da7e87-6844-42e4-894f-c0fc450d6dba",
+            "name": "Cheese, mozzarella, part skim milk"
+          },
+          {
+            "id": "26d25b9a-ad2c-414a-882a-43c03cd1076e",
+            "name": "Cheese, Mozzarella, NFS"
+          },
+          {
+            "id": "f49d62f2-9ea5-4eda-aa10-1e2e4c99a9d1",
+            "name": "Cheese, mozzarella, whole milk"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "text": "avocado toast on sourdough with sliced tomato and a fried egg on top",
+    "items": [
+      {
+        "label": "sourdough toast",
+        "accept": [
+          {
+            "id": "832d816f-cc9d-4a4a-987a-b17a817f9e0d",
+            "name": "Bread, french or vienna, toasted (includes sourdough)"
+          },
+          {
+            "id": "8ddef6e4-53ad-4fca-8562-6863ad8f3a73",
+            "name": "Bread, french or vienna (includes sourdough)"
+          }
+        ]
+      },
+      {
+        "label": "avocado",
+        "accept": [
+          {
+            "id": "5c4f1d2a-e21e-4159-98be-103c38840cb9",
+            "name": "Avocado, raw"
+          },
+          {
+            "id": "6ac7238e-fdfd-410d-9f8c-2a72a69e5192",
+            "name": "Avocados, raw, all commercial varieties"
+          },
+          {
+            "id": "0277e4d4-e6f2-4f84-aa34-4ec02e88c9d1",
+            "name": "Avocados, raw, California"
+          },
+          {
+            "id": "f453d380-41c7-406a-90a8-a4e4ca1f5845",
+            "name": "Avocado, for use on a sandwich"
+          }
+        ]
+      },
+      {
+        "label": "tomato",
+        "accept": [
+          {
+            "id": "af5906dd-df61-4150-83bd-74d0f9880bf5",
+            "name": "Tomatoes, raw"
+          },
+          {
+            "id": "8f67dca9-cc14-460d-9352-6b7f5645e4f0",
+            "name": "Tomatoes, red, ripe, raw, year round average"
+          },
+          {
+            "id": "b3feb3d5-738f-4e08-9eb3-d551a01a5f10",
+            "name": "Tomato, roma"
+          }
+        ]
+      },
+      {
+        "label": "fried egg",
+        "accept": [
+          {
+            "id": "a707ec9d-04af-40a4-8cb8-88495f84bd1c",
+            "name": "Egg, whole, cooked, fried"
+          },
+          {
+            "id": "072519ef-370a-437a-978e-3f0650df838c",
+            "name": "Egg, whole, fried, NS as to fat"
+          },
+          {
+            "id": "16877380-c8c1-48f0-b0f1-90a6b87d0ebe",
+            "name": "Egg, whole, fried with oil"
+          },
+          {
+            "id": "ea13d058-e131-4d79-b053-af9ffe9cadb4",
+            "name": "Egg, whole, fried with butter"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "text": "a plain bagel with cream cheese and an orange",
+    "items": [
+      {
+        "label": "bagel",
+        "accept": [
+          {
+            "id": "a847ee5c-3589-4226-a44a-23f3dfd2d013",
+            "name": "Bagel"
+          },
+          {
+            "id": "765b2c6e-8e2d-4586-af98-5691d5d9e021",
+            "name": "Bagels, plain, enriched, with calcium propionate (includes onion, poppy, sesame)"
+          },
+          {
+            "id": "1f719a38-7ff0-43ef-99e9-018682c5cee4",
+            "name": "Bagels, plain, enriched, without calcium propionate (includes onion, poppy, sesame)"
+          }
+        ]
+      },
+      {
+        "label": "cream cheese",
+        "accept": [
+          {
+            "id": "1558a7ce-8b90-445a-84e2-571040bfa1c8",
+            "name": "Cheese, cream"
+          },
+          {
+            "id": "2364f00e-d88b-4999-861e-614a31ea28d7",
+            "name": "Cream cheese, regular, plain"
+          }
+        ]
+      },
+      {
+        "label": "orange",
+        "accept": [
+          {
+            "id": "28d77c5f-5cca-4d2b-94d2-1722108f7028",
+            "name": "Orange, raw"
+          },
+          {
+            "id": "4de8b4e6-f876-4688-bb63-9d056189a248",
+            "name": "Oranges, raw, all commercial varieties"
+          },
+          {
+            "id": "00a249cf-8551-4447-a959-cbecaf258332",
+            "name": "Oranges, raw, navels"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "text": "3 pancakes with maple syrup, 2 strips of bacon and a glass of orange juice",
+    "items": [
+      {
+        "label": "pancakes",
+        "accept": [
+          {
+            "id": "c85ba47c-153e-4265-8d4a-96a78b7f506b",
+            "name": "Pancakes, plain"
+          },
+          {
+            "id": "c54b1d7d-b44e-4340-8c0b-703252318a3b",
+            "name": "Pancakes, plain, prepared from recipe"
+          },
+          {
+            "id": "6fddd44e-b55a-4923-90dc-6104cc348b38",
+            "name": "Pancakes, plain, fast food / restaurant"
+          }
+        ]
+      },
+      {
+        "label": "maple syrup",
+        "accept": [
+          {
+            "id": "ae4df29e-c845-493d-a960-35f61e1a0509",
+            "name": "Syrups, maple"
+          },
+          {
+            "id": "56a31676-ccfe-4987-a608-4005923e7cf7",
+            "name": "Syrup, maple, Canadian"
+          },
+          {
+            "id": "60340d4b-39ca-44c8-bcbd-6e8e80669001",
+            "name": "Syrups, table blends, pancake, with 2% maple"
+          },
+          {
+            "id": "ec20dc48-9f40-47f3-af1f-2fc7d23ac920",
+            "name": "Syrup, NFS"
+          }
+        ]
+      },
+      {
+        "label": "bacon",
+        "accept": [
+          {
+            "id": "12af02ae-a14e-4023-a92b-bddf15dd3ff0",
+            "name": "Pork bacon, NS as to fresh, smoked or cured, cooked"
+          },
+          {
+            "id": "07e8e5b0-8825-4b6c-8b1d-ac44c040c7d7",
+            "name": "Pork bacon, smoked or cured, cooked"
+          },
+          {
+            "id": "992cff5e-7640-4247-8d0a-329b3dff8e18",
+            "name": "Bacon, NS as to type of meat, cooked"
+          },
+          {
+            "id": "df2bfa4a-8be0-48bc-ab2d-3ed7dfedce2d",
+            "name": "Pork, cured, bacon, pre-sliced, cooked, pan-fried"
+          }
+        ]
+      },
+      {
+        "label": "orange juice",
+        "accept": [
+          {
+            "id": "b7ecb377-0085-4fd8-a38d-d469d4d21a83",
+            "name": "Orange juice, 100%, NFS"
+          },
+          {
+            "id": "2cc53b68-2d28-418b-b2b4-da230eb17d73",
+            "name": "Orange juice, 100%, canned, bottled or in a carton"
+          },
+          {
+            "id": "d6f41f59-2460-4cbb-a966-d78c4109f15e",
+            "name": "Orange juice, chilled, includes from concentrate"
+          },
+          {
+            "id": "4c541519-2c74-4fc2-be28-04871c5005ab",
+            "name": "Orange juice, 100%,  freshly squeezed"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "text": "grilled chicken breast, a cup of white rice and steamed broccoli with a little olive oil",
+    "items": [
+      {
+        "label": "grilled chicken breast",
+        "accept": [
+          {
+            "id": "535df081-dab6-4e0f-9ea5-b1c0b12dc7f4",
+            "name": "Chicken breast, grilled without sauce, skin not eaten"
+          },
+          {
+            "id": "8923f5df-83b6-475e-9e8e-d7a6f59b64d6",
+            "name": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, cooked, grilled"
+          },
+          {
+            "id": "a22f7ffb-282b-4168-9c0b-1265f6d57b1b",
+            "name": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, with added solution, cooked, grilled"
+          }
+        ]
+      },
+      {
+        "label": "white rice",
+        "accept": [
+          {
+            "id": "20d9e043-ce1c-4f0c-b250-e1f9c225a4be",
+            "name": "Rice, white, cooked, no added fat"
+          },
+          {
+            "id": "6b43e182-a3cf-4855-9535-1c1b9848ff66",
+            "name": "Rice, white, cooked, NS as to fat"
+          },
+          {
+            "id": "d543e58d-ae54-4886-a264-16f9f4e86db1",
+            "name": "Rice, white, long-grain, regular, enriched, cooked"
+          },
+          {
+            "id": "91fad480-ffad-453e-92aa-1f04f98d0b34",
+            "name": "Rice, white, cooked, as ingredient"
+          }
+        ]
+      },
+      {
+        "label": "steamed broccoli",
+        "accept": [
+          {
+            "id": "b792af3d-b62d-4cec-b655-18b252cad752",
+            "name": "Broccoli, fresh, cooked, no added fat"
+          },
+          {
+            "id": "6f488bd6-a0ce-43b8-99a9-c71401952799",
+            "name": "Broccoli, cooked, boiled, drained, without salt"
+          },
+          {
+            "id": "722dd31d-a940-415e-83b3-6a99fd5ba97a",
+            "name": "Broccoli, cooked, boiled, drained, with salt"
+          },
+          {
+            "id": "dd616e6f-0c03-4955-93bf-af63930f2696",
+            "name": "Broccoli, cooked, as ingredient"
+          }
+        ]
+      },
+      {
+        "label": "olive oil",
+        "accept": [
+          {
+            "id": "ebc2296f-c741-4ae2-ba7c-3eb93b344e84",
+            "name": "Olive oil"
+          },
+          {
+            "id": "3292a002-3d66-49a4-8d1f-37dada69673c",
+            "name": "Oil, olive, salad or cooking"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "text": "spaghetti with meat sauce, a side salad with ranch dressing and a piece of garlic bread",
+    "items": [
+      {
+        "label": "spaghetti with meat sauce",
+        "accept": [
+          {
+            "id": "234c363c-9bfb-4182-8f09-95ae5eef53d5",
+            "name": "Pasta with tomato-based sauce and meat, home recipe"
+          },
+          {
+            "id": "5e4ad1e2-d73e-48f3-b2fe-871ba96cd9a2",
+            "name": "Pasta with tomato-based sauce, meat, and added vegetables, home recipe"
+          }
+        ]
+      },
+      {
+        "label": "side salad",
+        "accept": [
+          {
+            "id": "371325e6-11c4-4d26-8b1d-db03fa2a818e",
+            "name": "Lettuce, salad with assorted vegetables excluding tomatoes and carrots, no dressing"
+          },
+          {
+            "id": "534cac44-fc72-451a-9a53-b9193f1523fa",
+            "name": "Lettuce, salad with assorted vegetables including tomatoes and/or carrots, no dressing"
+          },
+          {
+            "id": "66fe8a3f-9970-4e77-a513-1c0d303ee49f",
+            "name": "Mixed salad greens, raw"
+          }
+        ]
+      },
+      {
+        "label": "ranch dressing",
+        "accept": [
+          {
+            "id": "86eb0d6a-d5c5-44e2-b26e-e5346ddb3624",
+            "name": "Dressing, Ranch"
+          },
+          {
+            "id": "5e22ffec-b102-4502-84b2-aea7f616f5b0",
+            "name": "Ranch dressing"
+          },
+          {
+            "id": "dd6da3da-b2b7-4532-88e7-41bbb3b2de6f",
+            "name": "Salad dressing, ranch dressing, regular"
+          }
+        ]
+      },
+      {
+        "label": "garlic bread",
+        "accept": [
+          {
+            "id": "31e20c16-0bd3-494d-9561-3458eed34215",
+            "name": "Garlic bread, NFS"
+          },
+          {
+            "id": "78f3138f-ca0b-4eee-98f5-cddd74a53421",
+            "name": "Garlic bread, from frozen"
+          },
+          {
+            "id": "bf12d690-1504-4d37-9373-4a895c6d9b5c",
+            "name": "Garlic bread, frozen"
+          },
+          {
+            "id": "805a29ae-0a44-4b09-9711-93aa988e3f8d",
+            "name": "Garlic bread, from fast food / restaurant"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "text": "a turkey sandwich, a small bag of potato chips and an apple",
+    "items": [
+      {
+        "label": "turkey sandwich",
+        "accept": [
+          {
+            "id": "f15592f7-80db-4543-92c2-8296d3ccc36e",
+            "name": "Turkey sandwich on wheat"
+          },
+          {
+            "id": "6c832530-9081-4b4c-8fcf-d8d363d3da1c",
+            "name": "Turkey sandwich on white"
+          },
+          {
+            "id": "a510761e-6e55-46de-86a9-0f1d66bbbe96",
+            "name": "Turkey sandwich or sub, restaurant"
+          }
+        ]
+      },
+      {
+        "label": "potato chips",
+        "accept": [
+          {
+            "id": "40506573-5727-4ce7-86f4-96867fae76ef",
+            "name": "Potato chips, NFS"
+          },
+          {
+            "id": "33237f63-341b-4437-a43d-cc4ed14792b0",
+            "name": "Potato chips, plain"
+          },
+          {
+            "id": "057cf2a7-e44c-4b51-b2b0-9a0bd3bc53ee",
+            "name": "Snacks, potato chips, plain, salted"
+          }
+        ]
+      },
+      {
+        "label": "apple",
+        "accept": [
+          {
+            "id": "8c80948a-57e2-4a62-ae8f-174f6bddd161",
+            "name": "Apple, raw"
+          },
+          {
+            "id": "1643cf17-8778-4c57-a2a2-15c4492fc59a",
+            "name": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)"
+          },
+          {
+            "id": "df0f3e79-beb1-4d4a-861f-0d7ea26f39a1",
+            "name": "Apples, gala, with skin, raw"
+          },
+          {
+            "id": "3f8a6581-6ab2-42fe-8431-0f4722797851",
+            "name": "Apples, fuji, with skin, raw"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "text": "baked salmon with a roasted sweet potato, green beans and a dinner roll",
+    "items": [
+      {
+        "label": "baked salmon",
+        "accept": [
+          {
+            "id": "99b363c0-9bd5-4cd4-b395-f4dfdc0bf5da",
+            "name": "Fish, salmon, baked or broiled"
+          },
+          {
+            "id": "9befb51a-18fd-4778-ac4d-b3e938a50af3",
+            "name": "Fish, salmon, NFS"
+          },
+          {
+            "id": "6a38c42c-7d0b-4d99-8c0e-fcb03552a597",
+            "name": "Fish, salmon, Atlantic, farmed, cooked, dry heat"
+          }
+        ]
+      },
+      {
+        "label": "roasted sweet potato",
+        "accept": [
+          {
+            "id": "78d072bc-4403-4d97-ad9c-1c3be31d547e",
+            "name": "Sweet potato, baked, NS as to fat"
+          },
+          {
+            "id": "b329abe2-4d56-4945-b63c-276ef5662b1b",
+            "name": "Sweet potato, baked, fat added"
+          },
+          {
+            "id": "b86b515a-fb7e-4b7f-8fa6-7173ed38b3b5",
+            "name": "Sweet potato, NFS"
+          }
+        ]
+      },
+      {
+        "label": "green beans",
+        "accept": [
+          {
+            "id": "da838e00-f983-4215-9a14-ab9eaa457646",
+            "name": "Green beans, NS as to form, cooked"
+          },
+          {
+            "id": "1e804426-42fd-48af-b22e-05b3a0022c65",
+            "name": "Green beans, fresh, cooked, no added fat"
+          },
+          {
+            "id": "04b9a064-a5e7-4bfb-8845-fe361cfc85c1",
+            "name": "Beans, snap, green, cooked, boiled, drained, without salt"
+          },
+          {
+            "id": "96b5c2e1-89e9-418f-92e7-d5fad78a57b4",
+            "name": "Green beans, cooked, as ingredient"
+          }
+        ]
+      },
+      {
+        "label": "dinner roll",
+        "accept": [
+          {
+            "id": "42db39c5-2915-4986-a0da-aaadced1b631",
+            "name": "Rolls, dinner, plain, commercially prepared (includes brown-and-serve)"
+          },
+          {
+            "id": "8aea2fdf-a0e9-45fc-b151-fe552b250cf6",
+            "name": "Roll, white, soft"
+          },
+          {
+            "id": "7bbcdb40-3104-437d-84ca-580ee64c081a",
+            "name": "Rolls, dinner, plain, prepared from recipe, made with low fat (2%) milk"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "text": "a bowl of beef chili with kidney beans, topped with shredded cheddar and a spoonful of sour cream, with a piece of cornbread",
+    "items": [
+      {
+        "label": "beef chili with beans",
+        "accept": [
+          {
+            "id": "0e32a9bf-b035-47af-a75d-7802d017ee6e",
+            "name": "Chili with meat and beans"
+          },
+          {
+            "id": "cbf1bddf-9343-4a13-a283-3ea4d91b1134",
+            "name": "Chili con carne with beans, canned entree"
+          }
+        ]
+      },
+      {
+        "label": "shredded cheddar",
+        "accept": [
+          {
+            "id": "78f1c9ef-95ed-46c9-9e31-ebcb95732829",
+            "name": "Cheese, Cheddar"
+          },
+          {
+            "id": "e1b364f0-1f37-4e10-b294-98cd956ad17a",
+            "name": "Cheese, cheddar"
+          }
+        ]
+      },
+      {
+        "label": "sour cream",
+        "accept": [
+          {
+            "id": "e0e396b3-9343-4252-b616-9ca6a7a39417",
+            "name": "Sour cream, regular"
+          },
+          {
+            "id": "80ff475c-968e-4e43-b8a9-854cd9a72e6e",
+            "name": "Cream, sour, cultured"
+          },
+          {
+            "id": "7dcb843c-cfdd-459e-b118-07d27ac932cc",
+            "name": "Cream, sour, full fat"
+          }
+        ]
+      },
+      {
+        "label": "cornbread",
+        "accept": [
+          {
+            "id": "0960bfb2-8021-4d12-ab7d-82c3ee316b4e",
+            "name": "Cornbread, made from home recipe"
+          },
+          {
+            "id": "37905fc3-9720-4896-aed7-ae6f7d9c8acc",
+            "name": "Cornbread, prepared from mix"
+          },
+          {
+            "id": "c761be93-c4fe-4546-b8c9-89557d46a0ea",
+            "name": "Bread, cornbread, prepared from recipe, made with low fat (2%) milk"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "text": "two pork chops, mashed potatoes, a side of corn and some applesauce",
+    "items": [
+      {
+        "label": "pork chops",
+        "accept": [
+          {
+            "id": "cc4d9b46-fd7c-4d1d-a5b6-584e54f0e56d",
+            "name": "Pork, chop, NS as to fat eaten"
+          },
+          {
+            "id": "c811bf00-5bef-4f4e-b3d3-3f7970fe0b7b",
+            "name": "Pork, chop, lean only eaten"
+          },
+          {
+            "id": "582b0746-1cf1-4ab3-bc9f-01af6c700eac",
+            "name": "Pork, chop, lean and fat eaten"
+          },
+          {
+            "id": "ad9e4502-9136-4616-9336-c63c8d1a53f4",
+            "name": "Pork, fresh, loin, top loin (chops), boneless, separable lean only, cooked, broiled"
+          }
+        ]
+      },
+      {
+        "label": "mashed potatoes",
+        "accept": [
+          {
+            "id": "4db0556c-11a7-4194-b785-ab22151f1913",
+            "name": "Potato, mashed, NFS"
+          },
+          {
+            "id": "1edc6f2b-b5d3-4af5-8235-309088fde893",
+            "name": "Potato, mashed, from fresh, NFS"
+          },
+          {
+            "id": "98de9582-fc73-4e8d-90c6-8299df2f30c7",
+            "name": "Potato, mashed, from fresh, made with milk"
+          }
+        ]
+      },
+      {
+        "label": "corn",
+        "accept": [
+          {
+            "id": "9090a8cc-ae9c-49a4-b02d-38fb9ef4cbc0",
+            "name": "Corn, sweet, yellow, cooked, boiled, drained, with salt"
+          },
+          {
+            "id": "4859e3af-cb94-46df-b04d-dd5776144d39",
+            "name": "Corn, sweet, yellow, cooked, boiled, drained, without salt"
+          },
+          {
+            "id": "07ba3fab-0d56-4690-9ad1-f099fded97f2",
+            "name": "Corn, NS as to form, cooked"
+          },
+          {
+            "id": "0e1abaac-59c8-4b5f-a098-f4524a8b1e18",
+            "name": "Corn, fresh, cooked, no added fat"
+          }
+        ]
+      },
+      {
+        "label": "applesauce",
+        "accept": [
+          {
+            "id": "0e43daf0-d5f7-4011-b81d-5686bdc99b52",
+            "name": "Applesauce, regular"
+          },
+          {
+            "id": "c963769c-f8b1-4890-814b-0e3f4f9e8c02",
+            "name": "Applesauce, unsweetened"
+          },
+          {
+            "id": "b0b0766f-5bbd-4380-83d1-58c00915c2a1",
+            "name": "Applesauce, canned, sweetened, with salt"
+          },
+          {
+            "id": "29aa2b56-5ef6-421b-b7fc-526ec78fd07c",
+            "name": "Applesauce, canned, unsweetened, with added ascorbic acid"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "text": "a bowl of chicken noodle soup, a grilled cheese sandwich and a few saltine crackers",
+    "items": [
+      {
+        "label": "chicken noodle soup",
+        "accept": [
+          {
+            "id": "59a242b2-3bff-4cba-9737-b06231bfaa6e",
+            "name": "Soup, chicken noodle"
+          },
+          {
+            "id": "51ec2a27-94e1-427f-9177-ec8e3bfb1774",
+            "name": "Soup, chicken noodle, canned"
+          },
+          {
+            "id": "2e60b731-7270-475e-b51b-e4eaf43fa972",
+            "name": "Soup, chunky chicken noodle, canned, ready-to-serve"
+          }
+        ]
+      },
+      {
+        "label": "grilled cheese sandwich",
+        "accept": [
+          {
+            "id": "a5b4e2e6-7c2f-419d-a80c-2427fcfe3da5",
+            "name": "Grilled cheese sandwich, NFS"
+          },
+          {
+            "id": "0fe423d1-7cbe-4444-8644-6826b48d4094",
+            "name": "Grilled cheese sandwich, American cheese, on white bread"
+          },
+          {
+            "id": "1c374ebb-d2a2-4c56-8d1e-d0b5fd927494",
+            "name": "Grilled cheese sandwich, cheddar cheese, on white bread"
+          },
+          {
+            "id": "1e0b3d43-680c-4137-a403-406f9889b9bd",
+            "name": "Grilled cheese sandwich, cheddar cheese, on wheat bread"
+          }
+        ]
+      },
+      {
+        "label": "saltine crackers",
+        "accept": [
+          {
+            "id": "4be702bd-bd61-47ba-ad4d-481051a55225",
+            "name": "Crackers, saltine"
+          },
+          {
+            "id": "1c952abd-67b2-463a-b98b-dad6fa75cbc1",
+            "name": "Crackers, saltines (includes oyster, soda, soup)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 16,
+    "text": "a grilled sirloin steak, a baked potato with butter, and asparagus",
+    "items": [
+      {
+        "label": "grilled sirloin steak",
+        "accept": [
+          {
+            "id": "8b62b47f-16e6-412d-8811-0d5f6e897887",
+            "name": "Beef, steak, sirloin, NS as to fat eaten"
+          },
+          {
+            "id": "c7773eb7-a9ec-490e-8d99-416606a850a0",
+            "name": "Beef, steak, sirloin, lean only eaten"
+          },
+          {
+            "id": "dbb5905a-72be-444d-95c4-37c09ce5b384",
+            "name": "Beef, steak, sirloin, lean and fat eaten"
+          },
+          {
+            "id": "3dd2ac5b-bff6-4065-bc28-aea894224fd8",
+            "name": "Beef, top sirloin, steak, separable lean and fat, trimmed to 1/8\" fat, all grades, cooked, broiled"
+          }
+        ]
+      },
+      {
+        "label": "baked potato",
+        "accept": [
+          {
+            "id": "45e3e09c-c3fa-499b-ab0f-b271c7c1d698",
+            "name": "Potato, baked, NFS"
+          },
+          {
+            "id": "ba255133-91d2-4710-ae82-e06e97b49b3a",
+            "name": "Potato, baked, peel eaten"
+          },
+          {
+            "id": "b53ce906-b442-4d2a-9ee9-9c51a920a465",
+            "name": "Potatoes, baked, flesh and skin, with salt"
+          },
+          {
+            "id": "83ab0121-3337-469f-bb2b-eb32bd1ebacb",
+            "name": "Potatoes, Russet, flesh and skin, baked"
+          }
+        ]
+      },
+      {
+        "label": "butter",
+        "accept": [
+          {
+            "id": "e30735a0-835c-408a-83ca-ccbf3429666f",
+            "name": "Butter, salted"
+          },
+          {
+            "id": "8740e472-abcc-4b04-b74f-fe5d957af760",
+            "name": "Butter, without salt"
+          },
+          {
+            "id": "5796e718-4d5c-41c3-b255-5610635db644",
+            "name": "Butter, NFS"
+          },
+          {
+            "id": "a298fb62-5ef2-4736-b127-1ce72362a129",
+            "name": "Butter, stick"
+          }
+        ]
+      },
+      {
+        "label": "asparagus",
+        "accept": [
+          {
+            "id": "44544193-19e0-42f0-8b19-55ca5c6efcc6",
+            "name": "Asparagus, NS as to form, cooked"
+          },
+          {
+            "id": "47dcc5c6-c3ed-433f-b048-ee773e73e9d9",
+            "name": "Asparagus, fresh, cooked, no added fat"
+          },
+          {
+            "id": "14fb79d5-38b5-41bd-aef1-ee4938fa61de",
+            "name": "Asparagus, cooked, boiled, drained"
+          },
+          {
+            "id": "88d15ed2-5ad9-47c4-a3ac-bd962a94bf18",
+            "name": "Asparagus, fresh, cooked with oil"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 17,
+    "text": "a Chipotle chicken burrito bowl and a side of chips",
+    "items": [
+      {
+        "label": "chicken burrito bowl",
+        "accept": [
+          {
+            "id": "27368abe-5314-4d8c-8c6a-607298b8a16d",
+            "name": "Burrito bowl, chicken"
+          },
+          {
+            "id": "7a384c5d-7fd2-4282-bd8e-b5bcf2c4abb5",
+            "name": "Burrito bowl, chicken, with rice"
+          },
+          {
+            "id": "c7bef9a6-8b25-40dc-911b-c1dc01d1f478",
+            "name": "Burrito bowl, chicken, with beans and rice"
+          },
+          {
+            "id": "611f9d0d-b359-4c7c-acaf-50836da16c84",
+            "name": "Burrito bowl, chicken, with beans"
+          }
+        ]
+      },
+      {
+        "label": "tortilla chips",
+        "accept": [
+          {
+            "id": "bf0b5fa3-42fa-4034-9a0f-2d42a1a97a67",
+            "name": "Tortilla chips, plain"
+          },
+          {
+            "id": "2168c7a2-cc97-436e-be14-2b86926b4345",
+            "name": "Tortilla chips, yellow, plain, salted"
+          },
+          {
+            "id": "e0d1bb71-d265-44f3-a070-878f71f48346",
+            "name": "Snacks, tortilla chips, plain, white corn, salted"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "text": "two slices of large pepperoni pizza from Domino's",
+    "items": [
+      {
+        "label": "pepperoni pizza",
+        "accept": [
+          {
+            "id": "5511221a-d570-42fc-bd72-8ea6f1f30630",
+            "name": "DOMINO'S 14\" Pepperoni Pizza, Classic Hand-Tossed Crust"
+          },
+          {
+            "id": "d33f4068-4b0a-4142-9580-730798829730",
+            "name": "Pizza with pepperoni, from restaurant or fast food,  medium crust"
+          },
+          {
+            "id": "a86f9019-aed2-4e2a-8898-948f7ca7f815",
+            "name": "Pizza with pepperoni, from restaurant or fast food, NS as to type of crust"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 19,
+    "text": "a Big Mac, medium fries and a medium Coke from McDonald's",
+    "items": [
+      {
+        "label": "Big Mac",
+        "accept": [
+          {
+            "id": "1f7bb75e-0e13-4d53-9df0-de127d651783",
+            "name": "McDONALD'S, BIG MAC"
+          },
+          {
+            "id": "8b028f39-465e-49a9-94c1-b4bd4af07f3a",
+            "name": "Big Mac (McDonalds)"
+          }
+        ]
+      },
+      {
+        "label": "medium fries",
+        "accept": [
+          {
+            "id": "e22e5221-d249-47fa-9221-297700e0abdf",
+            "name": "McDONALD'S, french fries"
+          },
+          {
+            "id": "a5e4f28e-4a2a-4f9e-af0d-52ad89e724d5",
+            "name": "Potato, french fries, fast food"
+          }
+        ]
+      },
+      {
+        "label": "medium Coke",
+        "accept": [
+          {
+            "id": "4f8fb030-742e-4855-a575-f466fd374f6f",
+            "name": "Soft drink, cola"
+          },
+          {
+            "id": "ad7b41bf-078d-4758-9bf5-c46ba63fd3e7",
+            "name": "Beverages, carbonated, cola, regular"
+          },
+          {
+            "id": "13f616f5-6abd-4291-8a1d-29d69ffb9bf1",
+            "name": "Beverages, carbonated, cola, fast-food cola"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "text": "chicken pad thai and two spring rolls from the thai place down the street",
+    "items": [
+      {
+        "label": "chicken pad thai",
+        "accept": [
+          {
+            "id": "08de9bbc-aef7-407b-906a-992f19805300",
+            "name": "Pad Thai with chicken"
+          },
+          {
+            "id": "aa7fec3d-6b12-435c-b908-b27ce98e02f7",
+            "name": "Pad Thai, NFS"
+          },
+          {
+            "id": "1a064b68-607a-46e8-9c04-c3d43499f001",
+            "name": "Pad Thai with meat"
+          }
+        ]
+      },
+      {
+        "label": "spring rolls",
+        "accept": []
+      }
+    ]
+  },
+  {
+    "id": 21,
+    "text": "chicken madeira and an order of avocado egg rolls at the Cheesecake Factory",
+    "items": [
+      {
+        "label": "chicken madeira",
+        "accept": []
+      },
+      {
+        "label": "avocado egg rolls",
+        "accept": []
+      }
+    ]
+  },
+  {
+    "id": 22,
+    "text": "a Sweetgreen Harvest Bowl and a Starbucks iced brown sugar oatmilk shaken espresso",
+    "items": [
+      {
+        "label": "Harvest Bowl",
+        "accept": []
+      },
+      {
+        "label": "iced brown sugar oatmilk shaken espresso",
+        "accept": []
+      }
+    ]
+  },
+  {
+    "id": 23,
+    "text": "a grande latte with 2% milk and a blueberry muffin",
+    "items": [
+      {
+        "label": "latte with 2% milk",
+        "accept": [
+          {
+            "id": "e1405a30-615a-41e8-9a2f-e3e34f8ae3ce",
+            "name": "Coffee, Latte"
+          }
+        ]
+      },
+      {
+        "label": "blueberry muffin",
+        "accept": [
+          {
+            "id": "d30acfd9-f9b1-4cfc-8cc9-4bac7fb30aca",
+            "name": "Muffins, blueberry, commercially prepared (Includes mini-muffins)"
+          },
+          {
+            "id": "cae89c88-bc3a-480f-b6cd-37b7112ea0ed",
+            "name": "Muffin, NFS"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 24,
+    "text": "a glass of orange juice and a granola bar",
+    "items": [
+      {
+        "label": "orange juice",
+        "accept": [
+          {
+            "id": "b7ecb377-0085-4fd8-a38d-d469d4d21a83",
+            "name": "Orange juice, 100%, NFS"
+          },
+          {
+            "id": "2cc53b68-2d28-418b-b2b4-da230eb17d73",
+            "name": "Orange juice, 100%, canned, bottled or in a carton"
+          },
+          {
+            "id": "d6f41f59-2460-4cbb-a966-d78c4109f15e",
+            "name": "Orange juice, chilled, includes from concentrate"
+          },
+          {
+            "id": "4c541519-2c74-4fc2-be28-04871c5005ab",
+            "name": "Orange juice, 100%,  freshly squeezed"
+          }
+        ]
+      },
+      {
+        "label": "granola bar",
+        "accept": [
+          {
+            "id": "5b1c1deb-058f-4e95-94ec-df8117d70421",
+            "name": "Cereal or Granola bar, NFS"
+          },
+          {
+            "id": "25927ede-05c3-46e3-938d-944fbfa371b4",
+            "name": "Snacks, granola bars, hard, plain"
+          },
+          {
+            "id": "0c7a2d6b-8ec9-4786-a644-7a14bba46cc3",
+            "name": "Snacks, granola bars, soft, uncoated, plain"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 25,
+    "text": "a can of Coca-Cola and a bag of pretzels",
+    "items": [
+      {
+        "label": "Coca-Cola",
+        "accept": [
+          {
+            "id": "4f8fb030-742e-4855-a575-f466fd374f6f",
+            "name": "Soft drink, cola"
+          },
+          {
+            "id": "ad7b41bf-078d-4758-9bf5-c46ba63fd3e7",
+            "name": "Beverages, carbonated, cola, regular"
+          }
+        ]
+      },
+      {
+        "label": "pretzels",
+        "accept": [
+          {
+            "id": "0370ba16-d234-4063-abd9-0e03635b1dbd",
+            "name": "Pretzels, hard, NFS"
+          },
+          {
+            "id": "fafc6698-53fd-4121-9478-85d5a1908664",
+            "name": "Pretzels, hard, plain, salted"
+          },
+          {
+            "id": "6dfb7f0f-4b0f-470f-8574-965081353d5f",
+            "name": "Snacks, pretzels, hard, plain, salted"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 26,
+    "text": "a protein shake with one scoop of whey protein and unsweetened almond milk, plus a banana",
+    "items": [
+      {
+        "label": "whey protein powder",
+        "accept": [
+          {
+            "id": "022d0181-1d0e-4c2b-a583-2d4c4ae2479c",
+            "name": "Beverages, Protein powder whey based"
+          },
+          {
+            "id": "118a468a-8cae-417c-b488-3be41f6bdca9",
+            "name": "Beverages, Whey protein powder isolate"
+          },
+          {
+            "id": "e3519234-cbf5-4a74-9786-906b811d4a19",
+            "name": "Nutritional powder mix (EAS Whey Protein Powder)"
+          },
+          {
+            "id": "55710764-9fba-4746-971c-24a9afc3c6b3",
+            "name": "Beverages, ABBOTT, EAS whey protein powder"
+          }
+        ]
+      },
+      {
+        "label": "unsweetened almond milk",
+        "accept": [
+          {
+            "id": "c3197625-2855-436c-b5e8-283d64cce869",
+            "name": "Almond milk, unsweetened"
+          },
+          {
+            "id": "6b01d903-55b6-40f1-9f71-4938ad964152",
+            "name": "Almond milk, unsweetened, plain, refrigerated"
+          },
+          {
+            "id": "1b166501-01ca-4ef8-a915-3899ea41a8cd",
+            "name": "Almond milk, unsweetened, plain, shelf stable"
+          }
+        ]
+      },
+      {
+        "label": "banana",
+        "accept": [
+          {
+            "id": "0a304d06-dba6-45bd-abd1-f92dbb6ad648",
+            "name": "Banana, raw"
+          },
+          {
+            "id": "2dbeb722-93bc-4368-8980-6456d43fb94a",
+            "name": "Bananas, raw"
+          },
+          {
+            "id": "15c895fd-4b56-4119-aaa3-762d869e265a",
+            "name": "Bananas, ripe and slightly ripe, raw"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 27,
+    "text": "a glass of milk and two chocolate chip cookies",
+    "items": [
+      {
+        "label": "milk",
+        "accept": [
+          {
+            "id": "4a57a79a-e5bd-4b5f-9ca6-3e4c7866765a",
+            "name": "Milk, NFS"
+          },
+          {
+            "id": "a5776576-fc4b-45f9-9255-81ee2dd0090d",
+            "name": "Milk, whole"
+          },
+          {
+            "id": "62ff96bd-f8c1-4245-8c94-1a11e7622a8f",
+            "name": "Milk, reduced fat (2%)"
+          },
+          {
+            "id": "40e6e404-bd08-4534-b700-ef66899f9142",
+            "name": "Milk, low fat (1%)"
+          },
+          {
+            "id": "47abc52b-0310-40eb-9082-34500d1d5259",
+            "name": "Milk, fat free (skim)"
+          }
+        ]
+      },
+      {
+        "label": "chocolate chip cookies",
+        "accept": [
+          {
+            "id": "f65293af-b64b-4f5b-8c67-053ff3a80bf1",
+            "name": "Cookie, chocolate chip"
+          },
+          {
+            "id": "96432791-be61-49f8-a9a2-5a661405c7af",
+            "name": "Cookies, chocolate chip, commercially prepared, regular, higher fat, enriched"
+          },
+          {
+            "id": "5afdf84b-d9bb-4bb4-a36e-68aec5dcf887",
+            "name": "Cookies, chocolate chip, commercially prepared, regular, higher fat, unenriched"
+          },
+          {
+            "id": "9a8e188b-7e44-492c-b9ec-9b8e480a2873",
+            "name": "Cookies, chocolate chip, refrigerated dough, baked"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 28,
+    "text": "a bowl of cereal with milk and a sliced banana",
+    "items": [
+      {
+        "label": "cereal",
+        "accept": [
+          {
+            "id": "63be6c9c-6a44-43d3-b413-ec9837e8e2f4",
+            "name": "Cereal, ready-to-eat, NFS"
+          },
+          {
+            "id": "dbc06baf-4be7-4580-80f1-75048f22d084",
+            "name": "Cereal, other, NFS"
+          }
+        ]
+      },
+      {
+        "label": "milk",
+        "accept": [
+          {
+            "id": "4a57a79a-e5bd-4b5f-9ca6-3e4c7866765a",
+            "name": "Milk, NFS"
+          },
+          {
+            "id": "a5776576-fc4b-45f9-9255-81ee2dd0090d",
+            "name": "Milk, whole"
+          },
+          {
+            "id": "62ff96bd-f8c1-4245-8c94-1a11e7622a8f",
+            "name": "Milk, reduced fat (2%)"
+          },
+          {
+            "id": "40e6e404-bd08-4534-b700-ef66899f9142",
+            "name": "Milk, low fat (1%)"
+          },
+          {
+            "id": "47abc52b-0310-40eb-9082-34500d1d5259",
+            "name": "Milk, fat free (skim)"
+          }
+        ]
+      },
+      {
+        "label": "banana",
+        "accept": [
+          {
+            "id": "0a304d06-dba6-45bd-abd1-f92dbb6ad648",
+            "name": "Banana, raw"
+          },
+          {
+            "id": "2dbeb722-93bc-4368-8980-6456d43fb94a",
+            "name": "Bananas, raw"
+          },
+          {
+            "id": "15c895fd-4b56-4119-aaa3-762d869e265a",
+            "name": "Bananas, ripe and slightly ripe, raw"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 29,
+    "text": "three ground beef tacos with Mexican rice and refried beans",
+    "items": [
+      {
+        "label": "ground beef tacos",
+        "accept": [
+          {
+            "id": "47161554-4f73-409b-8074-fc649dcf3e59",
+            "name": "Taco, corn tortilla, beef, cheese"
+          },
+          {
+            "id": "7c2aca07-51d2-46e7-94d1-b5cc7d2006d6",
+            "name": "Taco, flour tortilla, beef, cheese"
+          },
+          {
+            "id": "0f579438-43a3-4afe-a91c-4c95deded399",
+            "name": "Taco, NFS"
+          }
+        ]
+      },
+      {
+        "label": "Mexican rice",
+        "accept": [
+          {
+            "id": "63959249-cbef-4885-8a27-eb8358c2f466",
+            "name": "Spanish rice, NS as to fat"
+          },
+          {
+            "id": "6e2cdefe-30e7-4572-af78-aa42a179640d",
+            "name": "Spanish rice, fat added"
+          },
+          {
+            "id": "4935a9c6-be51-4cc9-9785-1acff5327b25",
+            "name": "Spanish rice, no added fat"
+          }
+        ]
+      },
+      {
+        "label": "refried beans",
+        "accept": [
+          {
+            "id": "d6145c30-ea40-41c2-97b3-2891cab36fc8",
+            "name": "Refried beans"
+          },
+          {
+            "id": "97eb6e84-f47d-4d0e-9f2f-2e5bb7db26b8",
+            "name": "Refried beans, canned (pinto)"
+          },
+          {
+            "id": "09337450-0871-45ef-8c2d-7afbc5c315cd",
+            "name": "Refried beans, canned, traditional style"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 30,
+    "text": "a soda and a bag of chips",
+    "items": [
+      {
+        "label": "soda",
+        "accept": [
+          {
+            "id": "45d1a259-aee9-4caf-b36a-2a77f6281727",
+            "name": "Soft drink, NFS"
+          },
+          {
+            "id": "4f8fb030-742e-4855-a575-f466fd374f6f",
+            "name": "Soft drink, cola"
+          },
+          {
+            "id": "ad7b41bf-078d-4758-9bf5-c46ba63fd3e7",
+            "name": "Beverages, carbonated, cola, regular"
+          }
+        ]
+      },
+      {
+        "label": "chips",
+        "accept": [
+          {
+            "id": "40506573-5727-4ce7-86f4-96867fae76ef",
+            "name": "Potato chips, NFS"
+          },
+          {
+            "id": "33237f63-341b-4437-a43d-cc4ed14792b0",
+            "name": "Potato chips, plain"
+          },
+          {
+            "id": "057cf2a7-e44c-4b51-b2b0-9a0bd3bc53ee",
+            "name": "Snacks, potato chips, plain, salted"
+          }
+        ]
+      }
+    ]
+  }
+]
