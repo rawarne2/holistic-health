@@ -14,7 +14,8 @@ import {
 
 const GEMINI_TIMEOUT_MS = 45_000;
 // The re-rank runs after a capture that may have taken most of the route's minute, and it is
-// optional (a failure falls back to the match rule), so it gets a short limit and no retries.
+// optional (a failure falls back to the match rule), so it gets a short limit and no retries
+// (the Gemini SDK retries only when given retryOptions; the Anthropic SDK is told maxRetries 0).
 const RERANK_TIMEOUT_MS = 12_000;
 
 export type ProviderEnv = {

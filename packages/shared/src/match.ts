@@ -21,7 +21,7 @@ export type MatchRow = z.infer<typeof MatchRowSchema>;
 /**
  * What `POST /api/capture` returns. `matches[i]` are meal item i's candidates, best score first.
  * `picks[i]` is the AI's choice among them (a candidate id), or null for "none fits; estimate it".
- * `picks` is null when the AI choice did not run, and the match rule decides instead.
+ * `picks` is null when the AI choice failed (or a server sent none), and the match rule decides instead.
  */
 export const CaptureResponseSchema = z.object({
   draft: CaptureDraftSchema,
