@@ -13,13 +13,11 @@ import {
   resolvedMealType,
   trayItemFromFood,
   trayItemFromLogged,
-  trayItemsFromDraft,
   trayReducer,
   trayTotals,
   uniqueMeals,
   type Food,
   type LoggedItem,
-  type MealDraft,
   type MealItemDraft,
 } from "./index";
 
@@ -113,7 +111,7 @@ describe("trayItemFromLogged", () => {
   });
 });
 
-describe("estimateTrayItem and trayItemsFromDraft", () => {
+describe("estimateTrayItem", () => {
   const draftItem = (overrides: Partial<MealItemDraft> = {}): MealItemDraft => ({
     name: "Popcorn",
     detail: "air-popped",
@@ -128,11 +126,6 @@ describe("estimateTrayItem and trayItemsFromDraft", () => {
     question: null,
     ...overrides,
   });
-  const meal = (...items: MealItemDraft[]): MealDraft => ({ meal_type: "snack", items });
-  const keys = () => {
-    let n = 0;
-    return () => `d${n++}`;
-  };
 
   it("turns a recognised item into an estimate at the eaten weight", () => {
     expect(estimateTrayItem(draftItem(), "k")).toEqual({
@@ -168,13 +161,6 @@ describe("estimateTrayItem and trayItemsFromDraft", () => {
   it("is null for an estimate with negative or non-finite numbers", () => {
     expect(estimateTrayItem(draftItem({ estimate_per_100: { kcal: -1, protein_g: 0, carbs_g: 0, fat_g: 0 } }), "k")).toBeNull();
     expect(estimateTrayItem(draftItem({ estimate_per_100: { kcal: 1, protein_g: Number.NaN, carbs_g: 0, fat_g: 0 } }), "k")).toBeNull();
-  });
-
-  it("trayItemsFromDraft keeps the usable items, in order, each with a new key", () => {
-    const bad = draftItem({ name: "Bad", estimate_per_100: { kcal: Number.POSITIVE_INFINITY, protein_g: 0, carbs_g: 0, fat_g: 0 } });
-    const items = trayItemsFromDraft(meal(draftItem(), bad, draftItem({ name: "Kept" })), keys());
-    expect(items.map((item) => [item.key, item.name])).toEqual([["d0", "Popcorn"], ["d2", "Kept"]]);
-    expect(trayItemsFromDraft(meal(), keys())).toEqual([]);
   });
 });
 

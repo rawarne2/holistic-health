@@ -1,12 +1,12 @@
 import {
-  CaptureDraftSchema,
+  CaptureResponseSchema,
   LabelDraftSchema,
-  type CaptureDraft,
   type CaptureRequest,
+  type CaptureResponse,
   type LabelDraft,
   type LabelRequest,
 } from '@hh/shared';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import { supabase } from '@/lib/supabase';
 
@@ -34,7 +34,7 @@ export class ApiRequestError extends Error {
   }
 }
 
-/** Posts to one of our AI routes as the signed-in user and returns its validated draft. */
+/** Posts to one of our AI routes as the signed-in user and returns its validated response. */
 async function postAi<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
@@ -68,15 +68,15 @@ async function postAi<T>(path: string, body: unknown, schema: z.ZodType<T>): Pro
       typeof payload?.reason === 'string' ? payload.reason : null,
     );
   }
-  return schema.parse(payload.draft);
+  return schema.parse(payload);
 }
 
-/** Sends a photo and/or text to the capture API and returns the draft log entry. */
-export function postCapture(body: CaptureRequest): Promise<CaptureDraft> {
-  return postAi('/api/capture', body, CaptureDraftSchema);
+/** Sends a photo and/or text to the capture API: the draft, each meal item's database candidates, and the capture's id. */
+export function postCapture(body: CaptureRequest): Promise<CaptureResponse> {
+  return postAi('/api/capture', body, CaptureResponseSchema);
 }
 
 /** Sends a nutrition label photo (and optionally the package front) and returns what was read. */
-export function postLabel(body: LabelRequest): Promise<LabelDraft> {
-  return postAi('/api/label', body, LabelDraftSchema);
+export async function postLabel(body: LabelRequest): Promise<LabelDraft> {
+  return (await postAi('/api/label', body, z.object({ draft: LabelDraftSchema }))).draft;
 }

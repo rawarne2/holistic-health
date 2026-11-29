@@ -1,4 +1,4 @@
-import type { ItemQuestion, MealDraft, MealItemDraft } from "./capture";
+import type { ItemQuestion, MealItemDraft } from "./capture";
 import { resolveCookedKind, type CookedKind, type EnteredAs } from "./cooked";
 import { mealTypeForHour, nutrientsFor, sumNutrients, type Food, type MealType, type Nutrients, type Per100 } from "./food";
 import type { MatchCandidate } from "./match";
@@ -197,14 +197,6 @@ export function estimateTrayItem(item: MealItemDraft, key: string): TrayItem | n
     portionLabel: draftPortionLabel(item, amount),
     numbersFrom: "estimate",
   };
-}
-
-/** Every usable recognised item as an estimate: the pre-slice-5 path, kept until database matching replaces it. */
-export function trayItemsFromDraft(meal: MealDraft, newKey: () => string): TrayItem[] {
-  return meal.items.flatMap((item) => {
-    const tray = estimateTrayItem(item, newKey());
-    return tray ? [tray] : [];
-  });
 }
 
 /** "1 item", "3 items": a count of things to log, never called a meal. */
