@@ -2,6 +2,8 @@ import type { CaptureProvider } from "@hh/ai";
 import { authenticate } from "@/lib/auth";
 import { handleCapture } from "@/lib/capture-handler";
 import { createCaptureProvider } from "@/lib/capture-provider";
+import { storeCapture } from "@/lib/captures";
+import { matchFoods } from "@/lib/match";
 import { recordUsage } from "@/lib/usage";
 
 // High-effort reading of a photo can take a while; allow up to a minute.
@@ -18,5 +20,11 @@ function captureProvider(): CaptureProvider {
 }
 
 export async function POST(request: Request) {
-  return handleCapture(request, { authenticate, recordUsage, parse: (input) => captureProvider()(input) });
+  return handleCapture(request, {
+    authenticate,
+    recordUsage,
+    match: matchFoods,
+    storeCapture,
+    parse: (input) => captureProvider()(input),
+  });
 }

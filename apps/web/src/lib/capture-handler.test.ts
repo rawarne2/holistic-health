@@ -20,6 +20,8 @@ function deps(overrides: Partial<CaptureDeps> = {}): CaptureDeps {
     authenticate: vi.fn().mockResolvedValue(user),
     parse: vi.fn().mockResolvedValue(result),
     recordUsage: vi.fn().mockResolvedValue(undefined),
+    match: vi.fn().mockResolvedValue([[]]),
+    storeCapture: vi.fn().mockResolvedValue("cap-1"),
     ...overrides,
   };
 }
@@ -56,7 +58,7 @@ describe("handleCapture", () => {
     const d = deps();
     const response = await handleCapture(post({ text: "an apple" }), d);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ draft: result.draft });
+    expect(await response.json()).toEqual({ draft: result.draft, matches: [[]], capture_id: "cap-1" });
     expect(d.parse).toHaveBeenCalledWith({ text: "an apple" });
     expect(d.recordUsage).toHaveBeenCalledWith(user, {
       route: "capture",
@@ -94,5 +96,53 @@ describe("handleCapture", () => {
     const response = await handleCapture(post({ text: "an apple" }), d);
     expect(response.status).toBe(200);
     spy.mockRestore();
+  });
+});
+
+describe("matching and storing", () => {
+  it("matches each meal item's search terms and returns the candidates", async () => {
+    const candidates = [[{ id: "apple" }]];
+    const d = deps({ match: vi.fn().mockResolvedValue(candidates) });
+    const response = await handleCapture(post({ text: "an apple" }), d);
+    expect(response.status).toBe(200);
+    expect(d.match).toHaveBeenCalledWith(user, [["apple raw"]]);
+    expect(await response.json()).toMatchObject({ matches: candidates, capture_id: "cap-1" });
+  });
+
+  it("stores the capture with the input, the model, the draft and the matches", async () => {
+    const d = deps();
+    await handleCapture(post({ text: "an apple", image: { media_type: "image/jpeg", data: "QUJD" } }), d);
+    expect(d.storeCapture).toHaveBeenCalledWith(user, {
+      input_text: "an apple",
+      had_image: true,
+      model: result.model,
+      draft: result.draft,
+      matches: [[]],
+    });
+  });
+
+  it("still returns the draft, all estimates, when matching fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const d = deps({ match: vi.fn().mockRejectedValue(new Error("db down")) });
+    const response = await handleCapture(post({ text: "an apple" }), d);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ draft: result.draft, matches: [[]] });
+    spy.mockRestore();
+  });
+
+  it("returns a null capture id when storing fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const d = deps({ storeCapture: vi.fn().mockRejectedValue(new Error("db down")) });
+    const response = await handleCapture(post({ text: "an apple" }), d);
+    expect(await response.json()).toMatchObject({ capture_id: null });
+    spy.mockRestore();
+  });
+
+  it("does not match a workout draft", async () => {
+    const workout = { ...result, draft: { kind: "workout" as const, meal: null, workout: { exercises: [{ name: "Squat", equipment: null, sets: [] }] }, question: null } };
+    const d = deps({ parse: vi.fn().mockResolvedValue(workout) });
+    const response = await handleCapture(post({ text: "squats" }), d);
+    expect(d.match).not.toHaveBeenCalled();
+    expect(await response.json()).toMatchObject({ matches: [] });
   });
 });

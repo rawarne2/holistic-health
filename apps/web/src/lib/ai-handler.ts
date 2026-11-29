@@ -23,6 +23,8 @@ type AiRouteSpec<Input, Draft> = {
   run: (input: Input) => Promise<{ draft: Draft; model: string; usage: TokenUsage }>;
   /** Turns a "the model answered, but unusably" error into the response body; null for any other error. */
   describeFailure: (error: unknown) => { error: string; reason: string } | null;
+  /** Extra response fields worked out after the draft (for example database matches). Must not throw. */
+  extend?: (user: AuthedUser, input: Input, result: { draft: Draft; model: string }) => Promise<Record<string, unknown>>;
 };
 
 /**
@@ -77,5 +79,6 @@ export async function handleAiRoute<Input, Draft>(
     console.error("Could not record AI usage", error);
   }
 
-  return Response.json({ draft: result.draft });
+  const extra = spec.extend ? await spec.extend(user, parsed.data, result) : {};
+  return Response.json({ draft: result.draft, ...extra });
 }
