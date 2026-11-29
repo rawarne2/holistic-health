@@ -1,5 +1,6 @@
 import {
-  itemNutrients,
+  answerQuestion,
+  NOT_SURE,
   resolvedEatenAt,
   resolvedMealType,
   trayTotals,
@@ -18,8 +19,11 @@ import { Chip } from '@/components/chip';
 import { keepOrigin, PortionSheet, trayItemAsFood } from '@/components/portion-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { TrayItemRow } from '@/components/tray-item-row';
 import { Spacing } from '@/constants/theme';
 import { useTray } from '@/ctx/tray';
+import { recordCaptureSaved } from '@/lib/captures';
+import { rematch } from '@/lib/match';
 import { deleteMeal, isMealNotFound, saveMeal } from '@/lib/meals';
 
 const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -34,6 +38,9 @@ export default function TrayScreen() {
   const queryClient = useQueryClient();
   const { tray, dispatch } = useTray();
   const [editing, setEditing] = useState<TrayItem | null>(null);
+  // The key of the item whose answer is being re-matched, and why the last re-match failed.
+  const [answering, setAnswering] = useState<string | null>(null);
+  const [answerError, setAnswerError] = useState<string | null>(null);
   // The latest time you can pick; refreshed on focus and every minute so it never falls behind.
   const [now, setNow] = useState(() => new Date());
   useFocusEffect(useCallback(() => setNow(new Date()), []));
@@ -62,17 +69,16 @@ export default function TrayScreen() {
 
   const save = useMutation({
     // The meal id is passed in, not read from the tray, so "Log as new" can save as new right after detaching.
-    mutationFn: (mealId: string | null) => {
+    // The items are passed in too, so what was saved can be recorded on the captures they came from.
+    mutationFn: ({ mealId, items }: { mealId: string | null; items: TrayItem[] }) => {
       // Resolve the time now, not at the last render, so a tray left open logs the current time.
       const at = new Date();
-      return saveMeal({
-        mealId,
-        eatenAt: resolvedEatenAt(tray, at),
-        mealType: resolvedMealType(tray, at),
-        items: tray.items,
-      });
+      return saveMeal({ mealId, eatenAt: resolvedEatenAt(tray, at), mealType: resolvedMealType(tray, at), items });
     },
-    onSuccess: finish,
+    onSuccess: (savedId, { items }) => {
+      void recordCaptureSaved(savedId, items);
+      finish();
+    },
     onError: (error) => {
       if (!isMealNotFound(error)) return;
       Alert.alert('This entry was deleted', 'You can log these items as new instead.', [
@@ -94,7 +100,26 @@ export default function TrayScreen() {
   function startSave(mealId: string | null) {
     if (saving.current) return;
     saving.current = true;
-    save.mutate(mealId);
+    save.mutate({ mealId, items: tray.items });
+  }
+
+  // Tapping an answer re-matches that one item from the database; Not sure only records the answer.
+  async function answer(item: TrayItem, label: string) {
+    setAnswerError(null);
+    const choice = item.capture?.question?.answers.find((option) => option.label === label);
+    if (label === NOT_SURE || !choice) {
+      dispatch({ type: 'update', item: answerQuestion(item, label, []) });
+      return;
+    }
+    setAnswering(item.key);
+    try {
+      dispatch({ type: 'update', item: answerQuestion(item, label, await rematch(choice.search_terms)) });
+    } catch {
+      dispatch({ type: 'update', item: answerQuestion(item, label, []) });
+      setAnswerError("Couldn't check the food database, so the match was kept.");
+    } finally {
+      setAnswering(null);
+    }
   }
 
   const remove = useMutation({
@@ -142,28 +167,17 @@ export default function TrayScreen() {
           ) : null}
 
           {tray.items.map((item) => (
-            <ThemedView key={item.key} type="backgroundElement" style={styles.item}>
-              <Pressable accessibilityRole="button" style={styles.itemText} onPress={() => {
-                  if (!busy) setEditing(item);
-                }}>
-                <ThemedText type="smallBold">{item.name}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {item.portionLabel}
-                  {item.numbersFrom === 'estimate' ? ' · estimated' : ''}
-                </ThemedText>
-              </Pressable>
-              <ThemedText type="smallBold">{Math.round(itemNutrients(item).kcal)} kcal</ThemedText>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${item.name}`}
-                disabled={busy}
-                onPress={() => {
-                  if (!busy) dispatch({ type: 'remove', key: item.key });
-                }}>
-                <ThemedText type="linkPrimary">Remove</ThemedText>
-              </Pressable>
-            </ThemedView>
+            <TrayItemRow
+              key={item.key}
+              item={item}
+              busy={busy}
+              answering={answering === item.key}
+              onEdit={setEditing}
+              onRemove={(key) => dispatch({ type: 'remove', key })}
+              onAnswer={(target, label) => void answer(target, label)}
+            />
           ))}
+          {answerError ? <ThemedText style={styles.error}>{answerError}</ThemedText> : null}
 
           <View style={styles.block}>
             <ThemedText type="smallBold">Time eaten</ThemedText>
@@ -208,7 +222,8 @@ export default function TrayScreen() {
 
           <Button
             label={save.isPending ? 'Saving…' : isEdit ? 'Save changes' : 'Log'}
-            disabled={tray.items.length === 0 || busy}
+            // Not while an answer is re-matched, so a meal is never saved halfway through one.
+            disabled={tray.items.length === 0 || busy || answering !== null}
             onPress={() => startSave(tray.editingMealId)}
           />
           {isEdit ? (
@@ -244,8 +259,6 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.three },
   header: { flexDirection: 'row', justifyContent: 'space-between' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: Spacing.three },
-  itemText: { flex: 1 },
   block: { gap: Spacing.two, alignItems: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   summary: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },

@@ -8,6 +8,7 @@ import {
   nutrientsFor,
   parseCookedCups,
   parsePortionLabel,
+  rememberEditedPortion,
   resolveCookedKind,
   trayItemFromFood,
   type EnteredAs,
@@ -69,9 +70,23 @@ export function trayItemAsFood(item: TrayItem): Food {
   };
 }
 
-/** The sheet's result, keeping where the original's numbers came from (the sheet only changes amount and label). */
+/**
+ * The sheet's result, keeping the original's origin: where its numbers came from, its capture, and its generic tag.
+ * When you changed a captured item's portion, a later answer or re-match keeps the weight you set.
+ */
 export function keepOrigin(edited: TrayItem, original: TrayItem): TrayItem {
-  return { ...edited, foodId: original.foodId, numbersFrom: original.numbersFrom };
+  const kept: TrayItem = {
+    ...edited,
+    foodId: original.foodId,
+    numbersFrom: original.numbersFrom,
+    ...(original.capture ? { capture: original.capture } : {}),
+    ...(original.isGeneric ? { isGeneric: true } : {}),
+  };
+  const portionChanged =
+    edited.amount !== original.amount ||
+    edited.portionLabel !== original.portionLabel ||
+    (edited.enteredAs ?? 'as_sold') !== (original.enteredAs ?? 'as_sold');
+  return portionChanged ? rememberEditedPortion(kept) : kept;
 }
 
 type Initial = { amount: number; portionLabel: string | null; key?: string; enteredAs?: EnteredAs };
