@@ -9,11 +9,22 @@ import {
   type CaptureResult,
 } from "../capture";
 import { CAPTURE_SYSTEM_PROMPT } from "../prompts/capture-system";
+import { RERANK_SYSTEM_PROMPT } from "../prompts/rerank-system";
+import { picksFromAnswer, RerankAnswerSchema, RerankFailedError, rerankPrompt, type RerankItem, type RerankResult } from "../rerank";
 
 export const CLAUDE_CAPTURE_MODEL = "claude-opus-5-5";
+// The only Claude model with a listed price in pricing.ts; the re-rank runs it at low effort.
+export const CLAUDE_RERANK_MODEL = "claude-opus-5-5";
 
 /** The one SDK method this provider needs, so tests can pass a fake. */
 export type ClaudeCaptureClient = { beta: { messages: Pick<Anthropic["beta"]["messages"], "parse"> } };
+
+/** SDK service failures (rate limits, outages) as AiProviderError; anything else unchanged. */
+function providerError(error: unknown): unknown {
+  if (error instanceof Anthropic.RateLimitError) return new AiProviderError("busy", 429, { cause: error });
+  if (error instanceof Anthropic.APIError) return new AiProviderError("unavailable", error.status, { cause: error });
+  return error;
+}
 
 export async function parseCaptureWithClaude(
   client: ClaudeCaptureClient,
@@ -40,13 +51,34 @@ export async function parseCaptureWithClaude(
       messages: [{ role: "user", content }],
     });
   } catch (error) {
-    if (error instanceof Anthropic.RateLimitError) throw new AiProviderError("busy", 429, { cause: error });
-    if (error instanceof Anthropic.APIError) throw new AiProviderError("unavailable", error.status, { cause: error });
-    throw error;
+    throw providerError(error);
   }
 
   if (response.stop_reason === "refusal") throw new CaptureFailedError("refusal");
   if (response.stop_reason === "max_tokens") throw new CaptureFailedError("truncated");
 
   return { draft: validateDraft(response.parsed_output), model: response.model, usage: response.usage };
+}
+
+/** One call for the whole meal: the candidate that fits each item, or null. */
+export async function rerankWithClaude(client: ClaudeCaptureClient, items: RerankItem[]): Promise<RerankResult> {
+  let response;
+  try {
+    response = await client.beta.messages.parse({
+      model: CLAUDE_RERANK_MODEL,
+      max_tokens: 4000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: RERANK_SYSTEM_PROMPT,
+      output_config: { effort: "low", format: zodOutputFormat(RerankAnswerSchema) },
+      messages: [{ role: "user", content: [{ type: "text", text: rerankPrompt(items) }] }],
+    });
+  } catch (error) {
+    throw providerError(error);
+  }
+
+  if (response.stop_reason === "refusal") throw new RerankFailedError("refusal");
+  if (response.stop_reason === "max_tokens") throw new RerankFailedError("truncated");
+
+  return { picks: picksFromAnswer(items, response.parsed_output), model: response.model, usage: response.usage };
 }

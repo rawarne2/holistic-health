@@ -2,7 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { CaptureDraft } from "@hh/shared";
 import Anthropic from "@anthropic-ai/sdk";
 import { CaptureFailedError } from "../capture";
-import { CLAUDE_CAPTURE_MODEL as CAPTURE_MODEL, parseCaptureWithClaude as parseCapture, type ClaudeCaptureClient as CaptureClient } from "./claude";
+import type { RerankItem } from "../rerank";
+import {
+  CLAUDE_CAPTURE_MODEL as CAPTURE_MODEL,
+  CLAUDE_RERANK_MODEL,
+  parseCaptureWithClaude as parseCapture,
+  rerankWithClaude,
+  type ClaudeCaptureClient as CaptureClient,
+} from "./claude";
 
 const mealDraft: CaptureDraft = {
   kind: "meal",
@@ -59,5 +66,54 @@ describe("parseCaptureWithClaude", () => {
     const parse = vi.fn().mockRejectedValue(Object.create(ErrorClass.prototype));
     const client = { beta: { messages: { parse } } } as unknown as CaptureClient;
     await expect(parseCapture(client, { text: "x" })).rejects.toMatchObject({ name: "AiProviderError", kind });
+  });
+});
+
+const rerankItems: RerankItem[] = [
+  {
+    name: "Bacon",
+    detail: "cooked",
+    brand: null,
+    quantity: 3,
+    unit: "slice",
+    grams: 24,
+    candidates: [
+      { id: "meatless", name: "Bacon strip", detail: "meatless", brand: null, kcal_per_100: 310 },
+      { id: "pork", name: "Pork", detail: "cured, bacon, cooked", brand: null, kcal_per_100: 541 },
+    ],
+  },
+];
+
+describe("rerankWithClaude", () => {
+  const answer = { items: [{ item: 1, pick: 2 }] };
+
+  it("returns one pick per item, the model, and usage", async () => {
+    const { client } = fakeClient({ stop_reason: "end_turn", parsed_output: answer, model: CLAUDE_RERANK_MODEL, usage });
+    await expect(rerankWithClaude(client, rerankItems)).resolves.toEqual({ picks: ["pork"], model: CLAUDE_RERANK_MODEL, usage });
+  });
+
+  it("sends the re-rank prompt at low effort", async () => {
+    const { client, parse } = fakeClient({ stop_reason: "end_turn", parsed_output: answer, model: CLAUDE_RERANK_MODEL, usage });
+    await rerankWithClaude(client, rerankItems);
+    const request = parse.mock.calls[0][0];
+    expect(request.model).toBe("claude-opus-5-5");
+    expect(request.output_config.effort).toBe("low");
+    expect(request.system).toContain("cooked");
+    expect(request.messages[0].content[0].text).toContain('Item 1: "Bacon", cooked');
+  });
+
+  it.each([
+    ["refusal", { stop_reason: "refusal", parsed_output: null }],
+    ["truncated", { stop_reason: "max_tokens", parsed_output: null }],
+    ["unparseable", { stop_reason: "end_turn", parsed_output: null }],
+  ])("throws RerankFailedError(%s)", async (reason, partial) => {
+    const { client } = fakeClient({ model: CLAUDE_RERANK_MODEL, usage, ...partial });
+    await expect(rerankWithClaude(client, rerankItems)).rejects.toMatchObject({ name: "RerankFailedError", reason });
+  });
+
+  it("turns a rate limit into AiProviderError(busy)", async () => {
+    const parse = vi.fn().mockRejectedValue(Object.create(Anthropic.RateLimitError.prototype));
+    const client = { beta: { messages: { parse } } } as unknown as CaptureClient;
+    await expect(rerankWithClaude(client, rerankItems)).rejects.toMatchObject({ name: "AiProviderError", kind: "busy" });
   });
 });
