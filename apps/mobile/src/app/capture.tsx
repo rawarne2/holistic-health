@@ -2,7 +2,7 @@ import { trayItemsFromCapture } from '@hh/shared';
 import { useMutation } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -25,8 +25,16 @@ export default function CaptureScreen() {
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [nothingFound, setNothingFound] = useState(false);
   const { dispatch } = useTray();
-  // Set by Search instead: a capture that finishes after you left must not fill the tray.
+  // Set when the screen closes (Close, swipe down, Search instead): a capture that finishes
+  // after you left must not fill the tray or open it over another screen.
   const abandoned = useRef(false);
+  useEffect(() => {
+    // Reset on mount too, for development's Strict Mode, which unmounts and remounts once.
+    abandoned.current = false;
+    return () => {
+      abandoned.current = true;
+    };
+  }, []);
   const note = text.trim();
 
   const capture = useMutation({
@@ -52,7 +60,6 @@ export default function CaptureScreen() {
   }
 
   function searchInstead() {
-    abandoned.current = true;
     router.back();
   }
 
