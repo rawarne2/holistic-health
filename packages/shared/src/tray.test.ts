@@ -16,9 +16,11 @@ import {
   trayReducer,
   trayTotals,
   uniqueMeals,
+  type CaptureInfo,
   type Food,
   type LoggedItem,
   type MealItemDraft,
+  type TrayItem,
 } from "./index";
 
 const egg: Food = {
@@ -266,6 +268,48 @@ describe("trayReducer", () => {
       eatenAt: "2026-11-20T07:30:00.000Z",
       mealType: "breakfast",
       editingMealId: "m1",
+    });
+  });
+});
+
+describe("replace action", () => {
+  const a = trayItemFromFood(egg, 50, "1 large", "a");
+  const b = trayItemFromFood(egg, 100, "2 x 1 large", "b");
+  const scanned = trayItemFromFood({ ...egg, id: "scanned", name: "Zzq Crunch", detail: "protein bar", source: "label" }, 30, "30 g", "new");
+  const capture: CaptureInfo = {
+    captureId: "cap-1",
+    quantity: 1,
+    unit: "bar",
+    grams: 60,
+    packaged: true,
+    question: null,
+    answer: null,
+    candidates: [],
+    matchedName: null,
+    estimate: null,
+  };
+
+  it("puts the new item where the old one was, under the old key", () => {
+    const state = trayReducer({ ...emptyTray, items: [a, b] }, { type: "replace", key: "a", item: scanned });
+    expect(state.items.map((item) => [item.key, item.amount])).toEqual([["a", 30], ["b", 100]]);
+  });
+
+  it("adds the item when the old one is gone", () => {
+    const state = trayReducer({ ...emptyTray, items: [b] }, { type: "replace", key: "a", item: scanned });
+    expect(state.items.map((item) => item.key)).toEqual(["b", "new"]);
+  });
+
+  it("keeps the old item's capture, matched to the scanned food, and the scanned food's own numbers", () => {
+    const estimate: TrayItem = { ...a, foodId: null, numbersFrom: "estimate", capture };
+    const [item] = trayReducer({ ...emptyTray, items: [estimate] }, { type: "replace", key: "a", item: scanned }).items;
+    expect(item.capture).toEqual({ ...capture, matchedName: "Zzq Crunch, protein bar" });
+    expect(item).toMatchObject({
+      key: "a",
+      foodId: "scanned",
+      amount: 30,
+      portionLabel: "30 g",
+      numbersFrom: "label",
+      per100: scanned.per100,
     });
   });
 });

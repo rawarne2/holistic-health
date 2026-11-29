@@ -1,9 +1,7 @@
 import type { MealItemDraft } from "./capture";
 import { COOKED_KIND_INFO, cookedFromDry, parseCookedCups } from "./cooked";
 import { chooseMatch, MATCH_RULE, portionForCapture, type CaptureResponse, type MatchCandidate, type MatchRule } from "./match";
-import { draftPortionLabel, estimateTrayItem, mealItemRows, NOT_SURE, trayItemFromFood, validGrams, type CaptureInfo, type LoggedItem, type TrayItem } from "./tray";
-
-const matchedName = (food: { name: string; detail: string | null }) => (food.detail ? `${food.name}, ${food.detail}` : food.name);
+import { draftPortionLabel, estimateTrayItem, matchedFoodName, mealItemRows, NOT_SURE, trayItemFromFood, validGrams, type CaptureInfo, type LoggedItem, type TrayItem } from "./tray";
 
 const ZERO = { kcal_per_100: 0, protein_g_per_100: 0, carbs_g_per_100: 0, fat_g_per_100: 0 };
 
@@ -35,7 +33,7 @@ export function withMatch(item: TrayItem, food: MatchCandidate): TrayItem {
     name: item.name,
     detail: item.detail,
     brand: item.brand ?? food.brand,
-    ...(item.capture ? { capture: { ...item.capture, matchedName: matchedName(food) } } : {}),
+    ...(item.capture ? { capture: { ...item.capture, matchedName: matchedFoodName(food) } } : {}),
   };
 }
 

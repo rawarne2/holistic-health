@@ -1,6 +1,6 @@
 import { barcodeTypeFrom, normalizeBarcode, type BarcodeType, type Food } from '@hh/shared';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,6 +30,8 @@ const PROBLEMS = {
 export default function BarcodeScanScreen() {
   const theme = useTheme();
   const { dispatch } = useTray();
+  // The tray item the scanned food replaces, when you came to scan an estimate's package.
+  const { replace } = useLocalSearchParams<{ replace?: string }>();
   const [permission, requestPermission] = useCameraPermissions();
   const [typed, setTyped] = useState('');
   const [status, setStatus] = useState<Status>({ state: 'scanning' });
@@ -63,7 +65,7 @@ export default function BarcodeScanScreen() {
       if (outcome.status === 'found') {
         setFound(outcome.food);
       } else if (outcome.status === 'not_found') {
-        router.replace({ pathname: '/label-scan', params: { barcode: result.code } });
+        router.replace({ pathname: '/label-scan', params: { barcode: result.code, ...(replace ? { replace } : {}) } });
       } else {
         setStatus({ state: 'unavailable', code: result.code });
       }
@@ -130,7 +132,7 @@ export default function BarcodeScanScreen() {
                 <Button
                   label="Scan label"
                   kind="secondary"
-                  onPress={() => router.replace({ pathname: '/label-scan', params: { barcode: status.code } })}
+                  onPress={() => router.replace({ pathname: '/label-scan', params: { barcode: status.code, ...(replace ? { replace } : {}) } })}
                 />
               </View>
             ) : null}
@@ -162,7 +164,7 @@ export default function BarcodeScanScreen() {
           setStatus({ state: 'scanning' });
         }}
         onDone={(item) => {
-          dispatch({ type: 'add', items: [item] });
+          dispatch(replace ? { type: 'replace', key: replace, item } : { type: 'add', items: [item] });
           router.back();
         }}
       />

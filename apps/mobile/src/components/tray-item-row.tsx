@@ -16,6 +16,7 @@ type Props = {
   onRemove: (key: string) => void;
   onAnswer: (item: TrayItem, label: string) => void;
   onChangeMatch: (item: TrayItem) => void;
+  onScanLabel: (key: string) => void;
 };
 
 /** "Bread · whole wheat, toasted": your words for the item. */
@@ -29,8 +30,11 @@ function secondLine(item: TrayItem): string {
   return item.numbersFrom === 'estimate' ? `${item.portionLabel} · estimated` : item.portionLabel;
 }
 
-/** One item in the meal tray: what it is, its calories, Remove, and for AI items the matched food, its question, and Change match. */
-export function TrayItemRow({ item, busy, answering, onEdit, onRemove, onAnswer, onChangeMatch }: Props) {
+/**
+ * One item in the meal tray: what it is, its calories, Remove, and for AI items the matched food,
+ * its question, Change match, and for a packaged estimate an offer to scan its label.
+ */
+export function TrayItemRow({ item, busy, answering, onEdit, onRemove, onAnswer, onChangeMatch, onScanLabel }: Props) {
   const question = item.capture?.question ?? null;
   // While its answer is re-matched, the row can't be edited, removed or matched to another food: the re-match would overwrite the change.
   const locked = busy || answering;
@@ -77,6 +81,16 @@ export function TrayItemRow({ item, busy, answering, onEdit, onRemove, onAnswer,
           }}>
           {/* An estimate has no food yet, so there is nothing to change. */}
           <ThemedText type="linkPrimary">{item.capture.matchedName ? 'Change match' : 'Pick a match'}</ThemedText>
+        </Pressable>
+      ) : null}
+      {item.capture?.packaged && item.numbersFrom === 'estimate' ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={locked}
+          onPress={() => {
+            if (!locked) onScanLabel(item.key);
+          }}>
+          <ThemedText type="linkPrimary">Have the package? Scan its label for exact numbers.</ThemedText>
         </Pressable>
       ) : null}
       {answering ? (

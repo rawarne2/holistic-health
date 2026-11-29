@@ -37,7 +37,8 @@ async function pickPhoto(source: 'camera' | 'library'): Promise<Photo | null> {
 export default function LabelScanScreen() {
   const queryClient = useQueryClient();
   const { dispatch } = useTray();
-  const { barcode } = useLocalSearchParams<{ barcode?: string }>();
+  // `replace`: the tray item the new food replaces, when you came to scan an estimate's package.
+  const { barcode, replace } = useLocalSearchParams<{ barcode?: string; replace?: string }>();
   const [label, setLabel] = useState<Photo | null>(null);
   const [front, setFront] = useState<Photo | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -167,7 +168,7 @@ export default function LabelScanScreen() {
         food={created}
         onClose={() => router.back()}
         onDone={(item) => {
-          dispatch({ type: 'add', items: [item] });
+          dispatch(replace ? { type: 'replace', key: replace, item } : { type: 'add', items: [item] });
           router.back();
         }}
       />

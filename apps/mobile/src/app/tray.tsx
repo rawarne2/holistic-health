@@ -185,6 +185,7 @@ export default function TrayScreen() {
               onRemove={(key) => dispatch({ type: 'remove', key })}
               onAnswer={(target, label) => void answer(target, label)}
               onChangeMatch={setMatching}
+              onScanLabel={(key) => router.push({ pathname: '/scan-packaging', params: { replace: key } })}
             />
           ))}
           {answerError ? <ThemedText style={styles.error}>{answerError}</ThemedText> : null}

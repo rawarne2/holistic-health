@@ -262,10 +262,32 @@ export function uniqueMeals<M extends { meal_items: SignatureItem[] }>(meals: M[
   });
 }
 
+/** A food as the database names it: "Bread, whole-wheat, toasted". */
+export function matchedFoodName(food: { name: string; detail: string | null }): string {
+  return food.detail ? `${food.name}, ${food.detail}` : food.name;
+}
+
+/**
+ * The new item in the old one's place: its own food, numbers and portion, under the old key. An AI
+ * item's capture stays, matched to the new food, so the item is still saved back to its capture.
+ */
+function replaced(old: TrayItem, item: TrayItem): TrayItem {
+  return {
+    ...item,
+    key: old.key,
+    ...(old.capture ? { capture: { ...old.capture, matchedName: matchedFoodName(item) } } : {}),
+  };
+}
+
 export type TrayAction =
   | { type: "add"; items: TrayItem[] }
   | { type: "update"; item: TrayItem }
   | { type: "remove"; key: string }
+  /**
+   * Swap an item for another (an estimate for a scanned food), keeping its place and, for an AI
+   * item, its capture; add it if the old one is gone.
+   */
+  | { type: "replace"; key: string; item: TrayItem }
   | { type: "setEatenAt"; eatenAt: string }
   | { type: "setMealType"; mealType: MealType }
   | { type: "edit"; mealId: string; eatenAt: string; mealType: MealType; items: TrayItem[] }
@@ -282,6 +304,10 @@ export function trayReducer(state: TrayState, action: TrayAction): TrayState {
       return { ...state, items: state.items.map((item) => (item.key === action.item.key ? action.item : item)) };
     case "remove":
       return { ...state, items: state.items.filter((item) => item.key !== action.key) };
+    case "replace":
+      return state.items.some((item) => item.key === action.key)
+        ? { ...state, items: state.items.map((item) => (item.key === action.key ? replaced(item, action.item) : item)) }
+        : { ...state, items: [...state.items, action.item] };
     case "setEatenAt":
       return { ...state, eatenAt: action.eatenAt };
     case "setMealType":
