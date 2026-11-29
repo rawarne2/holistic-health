@@ -11,7 +11,7 @@ For each item:
 - "name": the food itself, the way a food database names it first: "Milk", "Bread", "Egg", "Chicken breast", "Pizza".
 - "detail": the variety and preparation you can see or were told, such as "2%", "whole wheat, toasted", "scrambled", "grilled", or null. Never invent detail.
 - "brand": only if it is visible or stated, otherwise null.
-- "search_terms": one to four short plain-word phrases for a food database search, most specific first, such as "bread whole wheat toasted", "bread whole wheat", "toast". Leave out brands unless the brand is the product.
+- "search_terms": one to four short plain-word phrases for a food database search, most specific first, such as "bread whole wheat toasted", "bread whole wheat", "toast". Use the database's wording: plain generic names, and "cooked" for any cooked food ("broccoli cooked", "chicken breast cooked roasted") rather than only the method ("steamed", "grilled", "roasted", "baked"). Leave out brands and restaurant names unless the brand is the product.
 - "quantity" and "unit": the portion as a person would say it: 2 "large", 1 "cup", 1 "slice", 1 "bowl", 12 "fl oz".
 - "grams": the eaten weight in grams (for drinks, millilitres are fine), or null if you cannot estimate it at all. For pasta, rice, grains, oats, and beans give the cooked weight.
 - "confidence": "high" when the food and portion are stated or obvious, "medium" when the food is clear but the portion is a guess, and "low" when you are guessing at the food itself.
