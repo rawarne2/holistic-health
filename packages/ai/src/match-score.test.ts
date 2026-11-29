@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { bestRule, outcomesFrom, RULE_GRID, scoreMatchSet, type MealOutcome, type TestMeal } from "./match-score";
+import {
+  bestRule,
+  capturedMeals,
+  commonMeals,
+  failures,
+  outcomesFrom,
+  RULE_GRID,
+  scoreMatchSet,
+  type MealOutcome,
+  type TestMeal,
+} from "./match-score";
 
 const meals: TestMeal[] = [
   {
@@ -44,6 +54,22 @@ describe("scoreMatchSet", () => {
   it("counts a missing meal as nothing right", () => {
     expect(scoreMatchSet(meals, [], rule)).toMatchObject({ expected: 2, right: 0, aiItems: 0, wrongRate: 0 });
   });
+
+  it("uses an item's pick instead of the rule when it has one", () => {
+    const picked: MealOutcome[] = [
+      {
+        mealId: 1,
+        items: [
+          // the rule would preselect the bagel; the pick chooses the egg
+          { name: "eggs", candidates: [["bagel", 0.95, 250, "Bagel"], ["egg", 0.4, 149, "Egg"]], pick: "egg" },
+          // a confident candidate, but the pick says estimate it
+          { name: "toast", candidates: [["toast", 0.95, 300, "Toast"]], pick: null },
+          { name: "sauce", candidates: [["bagel", 0.95, 250, "Bagel"]], pick: "bagel" },
+        ],
+      },
+    ];
+    expect(scoreMatchSet(meals, picked, rule)).toEqual({ expected: 2, right: 1, aiItems: 3, wrong: 1, rightRate: 0.5, wrongRate: 1 / 3 });
+  });
 });
 
 describe("bestRule", () => {
@@ -69,6 +95,61 @@ describe("outcomesFrom", () => {
     expect(outcomesFrom(drafts, rows)).toEqual([
       { mealId: 1, items: [{ name: "Egg", candidates: [] }, { name: "Toast", candidates: [["toast", 0.8, 300, "Toast"]] }] },
     ]);
+  });
+});
+
+describe("outcomesFrom with picks", () => {
+  const drafts = [
+    { id: 1, draft: { kind: "meal", meal: { items: [{ name: "Egg" }, { name: "Toast" }] } } },
+    { id: 2, error: "AI provider busy (HTTP 429)" },
+    { id: 3, draft: { kind: "meal", meal: { items: [{ name: "Milk" }] } } },
+    { id: 4, draft: { kind: "meal", meal: { items: [{ name: "Tea" }] } } },
+  ];
+  const rows = [{ m: 1, i: 0, c: [["egg", 0.8, 149, "Egg"]] as [string, number, number, string][] }];
+  const picks = [
+    { id: 1, picks: ["egg"] },
+    { id: 3, error: "AI provider unavailable (HTTP 503)" },
+  ];
+
+  it("gives each item its pick, a missing one as null", () => {
+    const [first] = outcomesFrom(drafts, rows, picks);
+    expect(first.items.map((item) => item.pick)).toEqual(["egg", null]);
+    expect(first.failed).toBeUndefined();
+  });
+
+  it("marks a meal failed when its capture or its re-rank failed, or it has no re-rank record", () => {
+    const outcomes = outcomesFrom(drafts, rows, picks);
+    expect(outcomes.map((outcome) => outcome.failed ?? null)).toEqual([
+      null,
+      "capture: AI provider busy (HTTP 429)",
+      "re-rank: AI provider unavailable (HTTP 503)",
+      "re-rank: no record",
+    ]);
+  });
+
+  it("leaves picks out, and marks only failed captures, without a picks file", () => {
+    const outcomes = outcomesFrom(drafts, rows);
+    expect(outcomes[0].items[0]).not.toHaveProperty("pick");
+    expect(outcomes.map((outcome) => outcome.failed ?? null)).toEqual([null, "capture: AI provider busy (HTTP 429)", null, null]);
+  });
+});
+
+describe("capturedMeals, commonMeals and failures", () => {
+  const set: TestMeal[] = [1, 2, 3].map((id) => ({ id, text: `meal ${id}`, items: [] }));
+  const a: MealOutcome[] = [{ mealId: 1, items: [] }, { mealId: 2, items: [], failed: "capture: 504" }, { mealId: 3, items: [] }];
+  const b: MealOutcome[] = [{ mealId: 1, items: [] }, { mealId: 2, items: [] }, { mealId: 3, items: [], failed: "re-rank: 429" }];
+
+  it("keeps a model's meals that did not fail", () => {
+    expect(capturedMeals(set, a).map((meal) => meal.id)).toEqual([1, 3]);
+    expect(capturedMeals(set, []).map((meal) => meal.id)).toEqual([]);
+  });
+
+  it("keeps the meals no model failed", () => {
+    expect(commonMeals(set, [a, b]).map((meal) => meal.id)).toEqual([1]);
+  });
+
+  it("lists failed meals with their reasons", () => {
+    expect(failures(b)).toEqual([{ mealId: 3, reason: "re-rank: 429" }]);
   });
 });
 

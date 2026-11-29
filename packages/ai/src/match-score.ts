@@ -4,7 +4,15 @@ import { chooseMatch, type MatchRule } from "@hh/shared";
 export type TestMeal = { id: number; text: string; items: { label: string; accept: { id: string; name: string }[] }[] };
 /** A candidate from the measurement query: [food id, score, kcal per 100, name]. */
 export type CompactCandidate = [string, number, number, string];
-export type MealOutcome = { mealId: number; items: { name: string; candidates: CompactCandidate[] }[] };
+/**
+ * One meal as a model captured it. `pick` is the re-rank's choice (a candidate id, or null for an
+ * estimate); without it the rule decides. `failed` says why the meal has no usable result.
+ */
+export type MealOutcome = {
+  mealId: number;
+  items: { name: string; candidates: CompactCandidate[]; pick?: string | null }[];
+  failed?: string;
+};
 export type MatchScore = { expected: number; right: number; aiItems: number; wrong: number; rightRate: number; wrongRate: number };
 export type RuleResult = { rule: MatchRule; score: MatchScore };
 
@@ -13,6 +21,7 @@ const ratio = (part: number, whole: number) => (whole === 0 ? 0 : part / whole);
 /**
  * Right: expected items (with acceptable foods) for which some AI item in the meal preselected one
  * of them, each AI item used once. Wrong: preselected AI items whose food is acceptable for no item in the meal.
+ * An item's pick, when it has one, is its preselection; otherwise `rule` picks.
  */
 export function scoreMatchSet(meals: TestMeal[], outcomes: MealOutcome[], rule: MatchRule): MatchScore {
   const byMeal = new Map(outcomes.map((outcome) => [outcome.mealId, outcome]));
@@ -21,8 +30,10 @@ export function scoreMatchSet(meals: TestMeal[], outcomes: MealOutcome[], rule: 
   let aiItems = 0;
   let wrong = 0;
   for (const meal of meals) {
-    const chosen = (byMeal.get(meal.id)?.items ?? []).map(
-      (item) => chooseMatch(item.candidates.map(([id, score, kcal]) => ({ id, score, kcal_per_100: kcal })), rule)?.id ?? null,
+    const chosen = (byMeal.get(meal.id)?.items ?? []).map((item) =>
+      item.pick !== undefined
+        ? item.pick
+        : (chooseMatch(item.candidates.map(([id, score, kcal]) => ({ id, score, kcal_per_100: kcal })), rule)?.id ?? null),
     );
     aiItems += chosen.length;
     const used = new Set<number>();
@@ -61,17 +72,53 @@ export function bestRule(results: RuleResult[], maxWrong = 0.05): RuleResult | n
   return allowed[0] ?? null;
 }
 
-type DraftRecord = { id: number; draft?: { kind: string; meal: { items: { name: string }[] } | null } | null };
+type DraftRecord = { id: number; draft?: { kind: string; meal: { items: { name: string }[] } | null } | null; error?: string };
 type MatchRecord = { m: number; i: number; c: CompactCandidate[] };
+/** One meal's re-rank: a pick per item, or the error that stopped it. */
+export type PicksRecord = { id: number; picks?: (string | null)[]; error?: string };
 
-/** Joins saved drafts with the measurement query's rows. Meals whose capture failed have no items. */
-export function outcomesFrom(drafts: DraftRecord[], rows: MatchRecord[]): MealOutcome[] {
+/**
+ * Joins saved drafts with the measurement query's rows and, when given, the re-rank's picks.
+ * Meals whose capture failed have no items. With picks, a meal whose re-rank failed or has no
+ * record is marked failed too.
+ */
+export function outcomesFrom(drafts: DraftRecord[], rows: MatchRecord[], picks?: PicksRecord[]): MealOutcome[] {
   const byKey = new Map(rows.map((row) => [`${row.m}:${row.i}`, row.c]));
-  return drafts.map((record) => ({
-    mealId: record.id,
-    items: (record.draft?.kind === "meal" ? (record.draft.meal?.items ?? []) : []).map((item, index) => ({
+  const picksById = new Map((picks ?? []).map((record) => [record.id, record]));
+  return drafts.map((record) => {
+    const rerank = picks ? picksById.get(record.id) : undefined;
+    const items = (record.draft?.kind === "meal" ? (record.draft.meal?.items ?? []) : []).map((item, index) => ({
       name: item.name,
       candidates: byKey.get(`${record.id}:${index}`) ?? [],
-    })),
-  }));
+      ...(picks ? { pick: rerank?.picks?.[index] ?? null } : {}),
+    }));
+    const failed =
+      record.error !== undefined
+        ? `capture: ${record.error}`
+        : picks && !rerank
+          ? "re-rank: no record"
+          : rerank?.error !== undefined
+            ? `re-rank: ${rerank.error}`
+            : undefined;
+    return { mealId: record.id, items, ...(failed ? { failed } : {}) };
+  });
+}
+
+const okIds = (outcomes: MealOutcome[]) => new Set(outcomes.filter((outcome) => !outcome.failed).map((outcome) => outcome.mealId));
+
+/** The test meals a model has a usable result for: captured, and re-ranked if picks were given. */
+export function capturedMeals(meals: TestMeal[], outcomes: MealOutcome[]): TestMeal[] {
+  const ok = okIds(outcomes);
+  return meals.filter((meal) => ok.has(meal.id));
+}
+
+/** The test meals every model has a usable result for, so models are compared on the same meals. */
+export function commonMeals(meals: TestMeal[], outcomesByModel: MealOutcome[][]): TestMeal[] {
+  const sets = outcomesByModel.map(okIds);
+  return meals.filter((meal) => sets.every((ok) => ok.has(meal.id)));
+}
+
+/** The meals that failed, with why. */
+export function failures(outcomes: MealOutcome[]): { mealId: number; reason: string }[] {
+  return outcomes.flatMap((outcome) => (outcome.failed ? [{ mealId: outcome.mealId, reason: outcome.failed }] : []));
 }
