@@ -38,17 +38,32 @@ export function withMatch(item: TrayItem, food: MatchCandidate): TrayItem {
   };
 }
 
-/** One AI item as a tray item: its confident match if there is one, else its estimate. Null if neither is usable. */
+/**
+ * The food to preselect. With an AI pick (`pick` given), the candidate with that id, or none for
+ * null or an id not in the list; when that leaves no usable estimate, the match rule decides, so
+ * the item is not lost. Without a pick (`undefined`), the match rule decides.
+ */
+function preselect(candidates: MatchCandidate[], pick: string | null | undefined, rule: MatchRule, hasEstimate: boolean) {
+  if (pick === undefined) return chooseMatch(candidates, rule);
+  const picked = pick === null ? null : (candidates.find((food) => food.id === pick) ?? null);
+  return picked ?? (hasEstimate ? null : chooseMatch(candidates, rule));
+}
+
+/**
+ * One AI item as a tray item: its preselected match if there is one, else its estimate. Null if
+ * neither is usable. `pick` is the AI's choice among the candidates (see `CaptureResponse.picks`).
+ */
 export function trayItemFromCapture(
   item: MealItemDraft,
   candidates: MatchCandidate[],
   key: string,
   captureId: string | null,
   rule: MatchRule = MATCH_RULE,
+  pick?: string | null,
 ): TrayItem | null {
   const capture = captureInfo(item, candidates, captureId);
   const estimate = estimateTrayItem(item, key);
-  const chosen = chooseMatch(candidates, rule);
+  const chosen = preselect(candidates, pick, rule, estimate !== null);
   if (chosen) {
     const base: TrayItem = estimate ?? {
       key,
@@ -67,11 +82,16 @@ export function trayItemFromCapture(
   return estimate ? { ...estimate, capture } : null;
 }
 
-/** Every meal item of a capture response as a tray item, in order. Workout and unclear drafts give none. */
+/**
+ * Every meal item of a capture response as a tray item, in order. Workout and unclear drafts give none.
+ * With AI picks, each item takes its pick (a missing one counts as null); without, the match rule decides.
+ */
 export function trayItemsFromCapture(response: CaptureResponse, newKey: () => string, rule: MatchRule = MATCH_RULE): TrayItem[] {
   const items = response.draft.kind === "meal" ? (response.draft.meal?.items ?? []) : [];
+  const picks = Array.isArray(response.picks) ? response.picks : null;
   return items.flatMap((item, index) => {
-    const tray = trayItemFromCapture(item, response.matches[index] ?? [], newKey(), response.capture_id, rule);
+    const pick = picks ? (picks[index] ?? null) : undefined;
+    const tray = trayItemFromCapture(item, response.matches[index] ?? [], newKey(), response.capture_id, rule, pick);
     return tray ? [tray] : [];
   });
 }

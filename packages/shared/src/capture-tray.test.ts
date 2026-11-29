@@ -85,6 +85,16 @@ describe("trayItemFromCapture", () => {
     expect(trayItemFromCapture(broken, [candidate()], "k1", null, rule)?.foodId).toBe("egg");
   });
 
+  it("preselects the picked candidate even when the match rule would not", () => {
+    const weak = candidate({ id: "weak", score: 0.3 });
+    expect(trayItemFromCapture(eggs, [candidate(), weak], "k1", null, rule, "weak")!.foodId).toBe("weak");
+  });
+
+  it("uses the match rule when a null pick leaves no usable estimate, so the item is not lost", () => {
+    const broken = { ...eggs, estimate_per_100: { kcal: -1, protein_g: 0, carbs_g: 0, fat_g: 0 } };
+    expect(trayItemFromCapture(broken, [candidate()], "k1", null, rule, null)?.foodId).toBe("egg");
+  });
+
   it("marks labels and manual foods as label numbers", () => {
     const mine = candidate({ id: "mine", source: "label", is_mine: true, score: 0.9 });
     expect(trayItemFromCapture(eggs, [mine], "k1", null, rule)!.numbersFrom).toBe("label");
@@ -102,6 +112,7 @@ describe("trayItemsFromCapture", () => {
       draft: { kind: "meal", meal: { meal_type: "breakfast", items: [eggs, milk] }, workout: null, question: null },
       matches: [[candidate()], []],
       capture_id: "cap-1",
+      picks: null,
     };
     const items = trayItemsFromCapture(response, keys(), rule);
     expect(items.map((item) => [item.key, item.foodId, item.capture?.captureId])).toEqual([
@@ -111,8 +122,40 @@ describe("trayItemsFromCapture", () => {
   });
 
   it("makes nothing from a workout or unclear draft", () => {
-    const response: CaptureResponse = { draft: { kind: "unclear", meal: null, workout: null, question: "What was it?" }, matches: [], capture_id: null };
+    const response: CaptureResponse = { draft: { kind: "unclear", meal: null, workout: null, question: "What was it?" }, matches: [], capture_id: null, picks: null };
     expect(trayItemsFromCapture(response, keys(), rule)).toEqual([]);
+  });
+
+  const scrambled = candidate({ id: "scrambled", score: 0.9 });
+  const fried = candidate({ id: "fried", name: "Egg", detail: "whole, cooked, fried", kcal_per_100: 196, score: 0.99 });
+  const withPicks = (picks: (string | null)[] | null | undefined): CaptureResponse => ({
+    draft: { kind: "meal", meal: { meal_type: "breakfast", items: [eggs, milk] }, workout: null, question: null },
+    matches: [[fried, scrambled], [milk2, wholeMilk]],
+    capture_id: "cap-1",
+    picks: picks as (string | null)[] | null,
+  });
+
+  it("preselects each item's picked candidate, keeping the candidates in score order", () => {
+    const items = trayItemsFromCapture(withPicks(["scrambled", "milk-whole"]), keys(), rule);
+    expect(items.map((item) => item.foodId)).toEqual(["scrambled", "milk-whole"]);
+    expect(items[0].capture!.candidates.map((c) => c.id)).toEqual(["fried", "scrambled"]);
+    expect(items[0].capture!.matchedName).toBe("Egg, whole, cooked, scrambled");
+  });
+
+  it("shows an item as an estimate when its pick is null, even with a confident candidate", () => {
+    const items = trayItemsFromCapture(withPicks([null, "milk-whole"]), keys(), rule);
+    expect(items[0]).toMatchObject({ foodId: null, numbersFrom: "estimate" });
+    expect(items[0].capture!.candidates).toHaveLength(2);
+  });
+
+  it("counts a missing pick, or a pick not among the item's candidates, as null", () => {
+    const items = trayItemsFromCapture(withPicks(["milk-whole"]), keys(), rule);
+    expect(items.map((item) => item.foodId)).toEqual([null, null]);
+  });
+
+  it.each([null, undefined])("falls back to the match rule when picks is %s", (picks) => {
+    const items = trayItemsFromCapture(withPicks(picks), keys(), rule);
+    expect(items.map((item) => item.foodId)).toEqual(["fried", "milk-2"]);
   });
 });
 

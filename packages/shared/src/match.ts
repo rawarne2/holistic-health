@@ -18,11 +18,16 @@ export const MatchRowSchema = MatchCandidateSchema.extend({
 });
 export type MatchRow = z.infer<typeof MatchRowSchema>;
 
-/** What `POST /api/capture` returns. `matches[i]` are meal item i's candidates, best first. */
+/**
+ * What `POST /api/capture` returns. `matches[i]` are meal item i's candidates, best score first.
+ * `picks[i]` is the AI's choice among them (a candidate id), or null for "none fits; estimate it".
+ * `picks` is null when the AI choice did not run, and the match rule decides instead.
+ */
 export const CaptureResponseSchema = z.object({
   draft: CaptureDraftSchema,
   matches: z.array(z.array(MatchCandidateSchema)),
   capture_id: z.string().nullable(),
+  picks: z.array(z.string().nullable()).nullable().default(null),
 });
 export type CaptureResponse = z.infer<typeof CaptureResponseSchema>;
 
@@ -162,10 +167,11 @@ export type RpcClient = {
   rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 };
 
-/** Candidates for each item's search terms, in one `match_foods` call. */
-export async function matchFoodsVia(client: RpcClient, terms: string[][]): Promise<MatchCandidate[][]> {
+/** Candidates for each item's search terms, in one `match_foods` call: `perItem` each (the database's default 5 if left out, at most 10). */
+export async function matchFoodsVia(client: RpcClient, terms: string[][], perItem?: number): Promise<MatchCandidate[][]> {
   if (terms.length === 0) return [];
-  const { data, error } = await client.rpc("match_foods", { items: terms.map((search_terms) => ({ search_terms })) });
+  const items = terms.map((search_terms) => ({ search_terms }));
+  const { data, error } = await client.rpc("match_foods", perItem === undefined ? { items } : { items, per_item: perItem });
   if (error) throw new Error(error.message);
   return groupMatchRows(MatchRowSchema.array().parse(data ?? []), terms.length);
 }

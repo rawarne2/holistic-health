@@ -134,6 +134,12 @@ describe("matchFoodsVia", () => {
     expect(groups.map((group) => group.map((c) => c.id))).toEqual([[], ["x"]]);
   });
 
+  it("asks for more candidates per item when told how many", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [], error: null });
+    await matchFoodsVia({ rpc }, [["egg"]], 10);
+    expect(rpc).toHaveBeenCalledWith("match_foods", { items: [{ search_terms: ["egg"] }], per_item: 10 });
+  });
+
   it("does not call the database for no items", async () => {
     const rpc = vi.fn();
     expect(await matchFoodsVia({ rpc }, [])).toEqual([]);
