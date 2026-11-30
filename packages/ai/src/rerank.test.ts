@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RERANK_SYSTEM_PROMPT } from "./prompts/rerank-system";
 import { hasCandidates, picksFromAnswer, RerankFailedError, rerankPrompt, type RerankItem } from "./rerank";
 
 const candidate = (id: string, name: string, kcal: number, detail: string | null = null, brand: string | null = null) => ({
@@ -89,5 +90,12 @@ describe("hasCandidates", () => {
     expect(hasCandidates([sauce, broccoli])).toBe(true);
     expect(hasCandidates([sauce])).toBe(false);
     expect(hasCandidates([])).toBe(false);
+  });
+});
+
+describe("RERANK_SYSTEM_PROMPT", () => {
+  it("rejects a candidate that leaves out an ingredient or preparation the item names", () => {
+    expect(RERANK_SYSTEM_PROMPT).toContain("When the item names an added ingredient or a preparation");
+    expect(RERANK_SYSTEM_PROMPT).toContain("a candidate without it does not fit");
   });
 });
