@@ -5,7 +5,9 @@ import { CaptureFailedError } from "../capture";
 import type { RerankItem } from "../rerank";
 import {
   CLAUDE_CAPTURE_MODEL as CAPTURE_MODEL,
+  CLAUDE_MODIFY_MODEL,
   CLAUDE_RERANK_MODEL,
+  modifyItemWithClaude,
   parseCaptureWithClaude as parseCapture,
   rerankWithClaude,
   type ClaudeCaptureClient as CaptureClient,
@@ -115,5 +117,63 @@ describe("rerankWithClaude", () => {
     const parse = vi.fn().mockRejectedValue(Object.create(Anthropic.RateLimitError.prototype));
     const client = { beta: { messages: { parse } } } as unknown as CaptureClient;
     await expect(rerankWithClaude(client, rerankItems)).rejects.toMatchObject({ name: "AiProviderError", kind: "busy" });
+  });
+});
+
+describe("modifyItemWithClaude", () => {
+  const input = {
+    name: "Oatmeal",
+    detail: null,
+    brand: null,
+    quantity: 1,
+    unit: "bowl",
+    grams: 240,
+    kcal: 168,
+    protein_g: 6,
+    carbs_g: 28.8,
+    fat_g: 3.6,
+    instruction: "it was a large bowl, made with whole milk",
+  };
+  const answer = {
+    name: "Oatmeal",
+    detail: "made with whole milk",
+    brand: null,
+    search_terms: ["oatmeal cooked with whole milk"],
+    quantity: 1,
+    unit: "large bowl",
+    grams: 360,
+    confidence: "medium",
+    packaged: false,
+    estimate_per_100: { kcal: 110, protein_g: 4.5, carbs_g: 14, fat_g: 4 },
+  };
+
+  it("returns the revised item with no question, the model, and usage", async () => {
+    const { client } = fakeClient({ stop_reason: "end_turn", parsed_output: answer, model: CLAUDE_MODIFY_MODEL, usage });
+    await expect(modifyItemWithClaude(client, input)).resolves.toEqual({ draft: { ...answer, question: null }, model: CLAUDE_MODIFY_MODEL, usage });
+  });
+
+  it("sends the modify prompt at medium effort", async () => {
+    const { client, parse } = fakeClient({ stop_reason: "end_turn", parsed_output: answer, model: CLAUDE_MODIFY_MODEL, usage });
+    await modifyItemWithClaude(client, input);
+    const request = parse.mock.calls[0][0];
+    expect(request.model).toBe("claude-opus-5-5");
+    expect(request.output_config.effort).toBe("medium");
+    expect(request.system).toContain("search_terms");
+    expect(request.messages[0].content[0].text).toContain('The change: "it was a large bowl, made with whole milk"');
+  });
+
+  it.each([
+    ["refusal", { stop_reason: "refusal", parsed_output: null }],
+    ["truncated", { stop_reason: "max_tokens", parsed_output: null }],
+    ["unparseable", { stop_reason: "end_turn", parsed_output: null }],
+  ])("throws ModifyFailedError(%s)", async (reason, partial) => {
+    const { client } = fakeClient({ model: CLAUDE_MODIFY_MODEL, usage, ...partial });
+    await expect(modifyItemWithClaude(client, input)).rejects.toMatchObject({ name: "ModifyFailedError", reason });
+  });
+
+  it("turns a server error into AiProviderError(unavailable)", async () => {
+    const parse = vi.fn().mockRejectedValue(Object.create(Anthropic.InternalServerError.prototype));
+    const client = { beta: { messages: { parse } } } as unknown as CaptureClient;
+    await expect(modifyItemWithClaude(client, input)).rejects.toMatchObject({ name: "AiProviderError", kind: "unavailable" });
   });
 });

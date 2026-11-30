@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { CaptureDraftSchema, type CaptureRequest } from "@hh/shared";
+import { CaptureDraftSchema, type CaptureRequest, type ModifyItemRequest } from "@hh/shared";
 import {
   AiProviderError,
   CaptureFailedError,
@@ -8,13 +8,17 @@ import {
   validateDraft,
   type CaptureResult,
 } from "../capture";
+import { ModifyAnswerSchema, ModifyFailedError, modifyPrompt, revisedItemFromAnswer, type ModifyResult } from "../modify";
 import { CAPTURE_SYSTEM_PROMPT } from "../prompts/capture-system";
+import { MODIFY_SYSTEM_PROMPT } from "../prompts/modify-system";
 import { RERANK_SYSTEM_PROMPT } from "../prompts/rerank-system";
 import { picksFromAnswer, RerankAnswerSchema, RerankFailedError, rerankPrompt, type RerankItem, type RerankResult } from "../rerank";
 
 export const CLAUDE_CAPTURE_MODEL = "claude-opus-5-5";
 // The only Claude model with a listed price in pricing.ts; the re-rank runs it at low effort.
 export const CLAUDE_RERANK_MODEL = "claude-opus-5-5";
+// Revising one item is a small estimate from text, so medium effort.
+export const CLAUDE_MODIFY_MODEL = "claude-opus-5-5";
 
 /** The one SDK method this provider needs, so tests can pass a fake. */
 export type ClaudeCaptureClient = { beta: { messages: Pick<Anthropic["beta"]["messages"], "parse"> } };
@@ -81,4 +85,27 @@ export async function rerankWithClaude(client: ClaudeCaptureClient, items: Reran
   if (response.stop_reason === "max_tokens") throw new RerankFailedError("truncated");
 
   return { picks: picksFromAnswer(items, response.parsed_output), model: response.model, usage: response.usage };
+}
+
+/** The item revised as the person described. */
+export async function modifyItemWithClaude(client: ClaudeCaptureClient, input: ModifyItemRequest): Promise<ModifyResult> {
+  let response;
+  try {
+    response = await client.beta.messages.parse({
+      model: CLAUDE_MODIFY_MODEL,
+      max_tokens: 8000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: MODIFY_SYSTEM_PROMPT,
+      output_config: { effort: "medium", format: zodOutputFormat(ModifyAnswerSchema) },
+      messages: [{ role: "user", content: [{ type: "text", text: modifyPrompt(input) }] }],
+    });
+  } catch (error) {
+    throw providerError(error);
+  }
+
+  if (response.stop_reason === "refusal") throw new ModifyFailedError("refusal");
+  if (response.stop_reason === "max_tokens") throw new ModifyFailedError("truncated");
+
+  return { draft: revisedItemFromAnswer(response.parsed_output), model: response.model, usage: response.usage };
 }
