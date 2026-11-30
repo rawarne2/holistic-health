@@ -10,7 +10,6 @@ import {
   mealSignature,
   NOT_SURE,
   parsePortionLabel,
-  renameTrayItem,
   resolvedEatenAt,
   resolvedMealType,
   trayItemFromFood,
@@ -18,7 +17,11 @@ import {
   trayReducer,
   trayTotals,
   uniqueMeals,
+  withEditedNumbers,
+  withEditedText,
   withMatch,
+  nutrientsFor,
+  per100FromPortion,
   type CaptureInfo,
   type Food,
   type LoggedItem,
@@ -403,11 +406,24 @@ describe("itemCountLabel", () => {
   });
 });
 
-describe("renameTrayItem", () => {
+const eggCapture: CaptureInfo = {
+  captureId: "cap-2",
+  quantity: 2,
+  unit: "large",
+  grams: 122,
+  packaged: false,
+  question: null,
+  answer: null,
+  candidates: [],
+  matchedName: null,
+  estimate: null,
+};
+
+describe("withEditedText", () => {
   const apple = estimateTrayItem(
     {
       name: "Apple",
-      detail: null,
+      detail: "raw",
       brand: null,
       search_terms: ["apple raw"],
       quantity: 1,
@@ -420,13 +436,91 @@ describe("renameTrayItem", () => {
     },
     "k1",
   )!;
+  const matched: TrayItem = {
+    ...trayItemFromFood(egg, 61, "1 x 1 large", "k2"),
+    capture: { ...eggCapture, matchedName: "Egg, whole, raw, fresh" },
+  };
 
-  it("trims the new name and keeps everything else", () => {
-    expect(renameTrayItem(apple, "  Green apple ")).toEqual({ ...apple, name: "Green apple" });
+  it("trims the new name and detail and keeps everything else", () => {
+    expect(withEditedText(apple, { name: "  Green apple ", detail: " sliced  " })).toEqual({ ...apple, name: "Green apple", detail: "sliced" });
   });
 
-  it("keeps the old name when the new one is blank", () => {
-    expect(renameTrayItem(apple, "   ")).toBe(apple);
+  it("keeps the old name when the new one is blank, and clears a blank detail", () => {
+    expect(withEditedText(apple, { name: "   ", detail: "  " })).toEqual({ ...apple, detail: null });
+  });
+
+  it("leaves where the numbers came from alone", () => {
+    const edited = withEditedText(matched, { name: "Eggs", detail: "from the farm" });
+    expect(edited).toMatchObject({ foodId: egg.id, numbersFrom: "database", name: "Eggs", detail: "from the farm" });
+    expect(edited.capture?.matchedName).toBe("Egg, whole, raw, fresh");
+  });
+});
+
+describe("per100FromPortion", () => {
+  it("works the portion's numbers back to per 100 of the basis unit", () => {
+    expect(per100FromPortion({ kcal: 300, protein_g: 10, carbs_g: 40, fat_g: 12.5 }, 250)).toEqual({
+      kcal_per_100: 120,
+      protein_g_per_100: 4,
+      carbs_g_per_100: 16,
+      fat_g_per_100: 5,
+    });
+  });
+
+  it("keeps 4 decimals, so the portion's numbers come back the same", () => {
+    const per100 = per100FromPortion({ kcal: 100, protein_g: 1, carbs_g: 2, fat_g: 3 }, 30)!;
+    expect(per100.kcal_per_100).toBe(333.3333);
+    expect(nutrientsFor(per100, 30)).toEqual({ kcal: 100, protein_g: 1, carbs_g: 2, fat_g: 3 });
+  });
+
+  it("returns null for an amount that is not above 0 or numbers that are negative or not finite", () => {
+    const numbers = { kcal: 100, protein_g: 1, carbs_g: 2, fat_g: 3 };
+    expect(per100FromPortion(numbers, 0)).toBeNull();
+    expect(per100FromPortion(numbers, Number.NaN)).toBeNull();
+    expect(per100FromPortion({ ...numbers, fat_g: -1 }, 30)).toBeNull();
+    expect(per100FromPortion({ ...numbers, kcal: Number.POSITIVE_INFINITY }, 30)).toBeNull();
+    expect(per100FromPortion({ ...numbers, protein_g: Number.NaN }, 30)).toBeNull();
+  });
+});
+
+describe("withEditedNumbers", () => {
+  const eggs: TrayItem = {
+    ...trayItemFromFood(egg, 122, "2 x 1 large", "k3"),
+    capture: { ...eggCapture, matchedName: "Egg, whole, raw, fresh" },
+  };
+
+  it("stores the portion's numbers per 100 and makes them yours: no database food, an estimate", () => {
+    const edited = withEditedNumbers(eggs, { kcal: 244, protein_g: 12.2, carbs_g: 0, fat_g: 18.3 });
+    expect(edited).toMatchObject({
+      key: "k3",
+      foodId: null,
+      numbersFrom: "estimate",
+      amount: 122,
+      portionLabel: "2 x 1 large",
+      per100: { kcal_per_100: 200, protein_g_per_100: 10, carbs_g_per_100: 0, fat_g_per_100: 15 },
+    });
+    expect(itemNutrients(edited)).toEqual({ kcal: 244, protein_g: 12.2, carbs_g: 0, fat_g: 18.3 });
+  });
+
+  it("keeps the capture but no longer claims its database food", () => {
+    const edited = withEditedNumbers(eggs, { kcal: 244, protein_g: 12.2, carbs_g: 0, fat_g: 18.3 });
+    expect(edited.capture).toEqual({ ...eggCapture, matchedName: null });
+  });
+
+  it("does not add a capture to an item from none", () => {
+    const plain = trayItemFromFood(egg, 61, "1 x 1 large", "k4");
+    const edited = withEditedNumbers(plain, { kcal: 100, protein_g: 6, carbs_g: 1, fat_g: 7 });
+    expect(edited).not.toHaveProperty("capture");
+    expect(edited.numbersFrom).toBe("estimate");
+  });
+
+  it("never works kcal out from the macros", () => {
+    const edited = withEditedNumbers(eggs, { kcal: 0, protein_g: 12.2, carbs_g: 0, fat_g: 18.3 });
+    expect(edited.per100.kcal_per_100).toBe(0);
+  });
+
+  it("returns the item unchanged for numbers it cannot use", () => {
+    expect(withEditedNumbers(eggs, { kcal: -1, protein_g: 12, carbs_g: 0, fat_g: 18 })).toBe(eggs);
+    expect(withEditedNumbers({ ...eggs, amount: 0 }, { kcal: 1, protein_g: 1, carbs_g: 0, fat_g: 1 })).toMatchObject({ amount: 0, foodId: egg.id });
   });
 });
 

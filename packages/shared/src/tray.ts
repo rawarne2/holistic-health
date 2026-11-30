@@ -209,10 +209,49 @@ export function itemCountLabel(count: number): string {
   return `${count} ${count === 1 ? "item" : "items"}`;
 }
 
-/** The item with a new name, trimmed. A blank name keeps the old one. */
-export function renameTrayItem(item: TrayItem, name: string): TrayItem {
-  const trimmed = name.trim();
-  return trimmed ? { ...item, name: trimmed } : item;
+/**
+ * The item in your own words: a trimmed name (a blank one keeps the old name) and a trimmed detail
+ * (blank clears it). Where its numbers came from is unchanged.
+ */
+export function withEditedText(item: TrayItem, text: { name: string; detail: string }): TrayItem {
+  const name = text.name.trim() || item.name;
+  const detail = text.detail.trim() || null;
+  return { ...item, name, detail };
+}
+
+const usableNumber = (value: number) => Number.isFinite(value) && value >= 0;
+
+/**
+ * A portion's numbers as per-100 numbers of the basis unit, to 4 decimals. Null when the amount is
+ * not above 0 or a number is negative or not finite.
+ */
+export function per100FromPortion(numbers: Nutrients, amount: number): Per100 | null {
+  const values = [numbers.kcal, numbers.protein_g, numbers.carbs_g, numbers.fat_g];
+  if (!(Number.isFinite(amount) && amount > 0) || !values.every(usableNumber)) return null;
+  const factor = 100 / amount;
+  return {
+    kcal_per_100: round4(numbers.kcal * factor),
+    protein_g_per_100: round4(numbers.protein_g * factor),
+    carbs_g_per_100: round4(numbers.carbs_g * factor),
+    fat_g_per_100: round4(numbers.fat_g * factor),
+  };
+}
+
+/**
+ * The item with numbers you typed for its current portion. They are yours now: no database food,
+ * counted as an estimate, and a capture no longer names a matched food (it stays, so the item is
+ * still saved back to its capture). Numbers it cannot use leave the item unchanged.
+ */
+export function withEditedNumbers(item: TrayItem, numbers: Nutrients): TrayItem {
+  const per100 = per100FromPortion(numbers, item.amount);
+  if (!per100) return item;
+  return {
+    ...item,
+    foodId: null,
+    numbersFrom: "estimate",
+    per100,
+    ...(item.capture ? { capture: { ...item.capture, matchedName: null } } : {}),
+  };
 }
 
 export function itemNutrients(item: TrayItem): Nutrients {
