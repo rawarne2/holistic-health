@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModifyItemRequest } from "@hh/shared";
 import { ModifyAnswerSchema, ModifyFailedError, modifyPrompt, revisedItemFromAnswer } from "./modify";
+import { MODIFY_SYSTEM_PROMPT } from "./prompts/modify-system";
 
 const oatmeal: ModifyItemRequest = {
   name: "Oatmeal",
@@ -69,5 +70,17 @@ describe("revisedItemFromAnswer", () => {
   it("throws ModifyFailedError(unparseable) for an answer that is not an item", () => {
     expect(() => revisedItemFromAnswer({ name: "Oatmeal" })).toThrow(ModifyFailedError);
     expect(() => revisedItemFromAnswer(null)).toThrow(expect.objectContaining({ reason: "unparseable" }));
+  });
+});
+
+describe("MODIFY_SYSTEM_PROMPT", () => {
+  it("asks for an estimate of the whole revised item, including what the change adds", () => {
+    expect(MODIFY_SYSTEM_PROMPT).toContain("the whole revised item as eaten");
+    expect(MODIFY_SYSTEM_PROMPT).toContain("Oatmeal made with whole milk");
+  });
+
+  it("uses the database's words for what an item is made with, and keeps portion words out of detail", () => {
+    expect(MODIFY_SYSTEM_PROMPT).toContain('"oatmeal made with milk"');
+    expect(MODIFY_SYSTEM_PROMPT).toContain('Portion words such as "large bowl"');
   });
 });
