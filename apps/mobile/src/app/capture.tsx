@@ -26,8 +26,12 @@ export default function CaptureScreen() {
   const [nothingFound, setNothingFound] = useState(false);
   const { dispatch } = useTray();
   // Set when the screen closes (Close, swipe down, Search instead): a capture that finishes
-  // after you left must not fill the tray or open it over another screen.
+  // after you left, even during the closing animation, must not fill the tray or open it over
+  // another screen.
   const abandoned = useRef(false);
+  // Set from the tap that starts a capture until it settles, so a quick second tap (before the
+  // buttons re-render as disabled) cannot send a second request.
+  const sending = useRef(false);
   useEffect(() => {
     // Reset on mount too, for development's Strict Mode, which unmounts and remounts once.
     abandoned.current = false;
@@ -51,19 +55,29 @@ export default function CaptureScreen() {
       dispatch({ type: 'add', items });
       router.replace('/tray');
     },
+    onSettled: () => {
+      sending.current = false;
+    },
   });
 
   function findFoods() {
+    if (sending.current) return;
+    sending.current = true;
     // Put the keyboard away so the progress message and any error are in view.
     Keyboard.dismiss();
     capture.mutate({ text: note });
   }
 
-  function searchInstead() {
+  function close() {
+    abandoned.current = true;
     router.back();
   }
 
   async function captureFrom(source: 'camera' | 'library') {
+    // Also keeps a second tap from opening a second picker.
+    if (sending.current) return;
+    sending.current = true;
+    let sent = false;
     setPhotoError(null);
     try {
       if (source === 'camera') {
@@ -81,8 +95,13 @@ export default function CaptureScreen() {
       if (result.canceled || result.assets.length === 0) return;
       const image = await prepareImage(result.assets[0]);
       capture.mutate({ image });
+      sent = true;
     } catch (error) {
       setPhotoError(error instanceof Error ? error.message : 'Could not use that photo.');
+    } finally {
+      // A capture that was sent clears this when it settles; anything else (no permission,
+      // cancelled, a photo that could not be used) clears it now.
+      if (!sent) sending.current = false;
     }
   }
 
@@ -92,7 +111,7 @@ export default function CaptureScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Pressable accessibilityRole="button" onPress={() => router.back()}>
+          <Pressable accessibilityRole="button" onPress={close}>
             <ThemedText type="linkPrimary">Close</ThemedText>
           </Pressable>
           {textMode ? (
@@ -125,14 +144,14 @@ export default function CaptureScreen() {
           {busy ? (
             <>
               <ThemedText themeColor="textSecondary">Finding your foods… this can take up to half a minute.</ThemedText>
-              <Button label="Search instead" kind="secondary" onPress={searchInstead} />
+              <Button label="Search instead" kind="secondary" onPress={close} />
             </>
           ) : null}
           {photoError ? <ThemedText style={styles.error}>{photoError}</ThemedText> : null}
           {capture.isError ? (
             <>
               <ThemedText style={styles.error}>{capture.error.message}</ThemedText>
-              <Button label="Search instead" kind="secondary" onPress={searchInstead} />
+              <Button label="Search instead" kind="secondary" onPress={close} />
             </>
           ) : null}
           {nothingFound ? (
