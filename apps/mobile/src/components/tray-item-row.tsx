@@ -90,7 +90,8 @@ export function TrayItemRow({ item, busy, answering, onEdit, onRemove, onAnswer,
           onPress={() => {
             if (!locked) onScanLabel(item.key);
           }}>
-          <ThemedText type="linkPrimary">Have the package? Scan its label for exact numbers.</ThemedText>
+          {/* One line, like Change match: linkPrimary's tall line height spreads a wrapped link apart. */}
+          <ThemedText type="linkPrimary">Scan its label for exact numbers</ThemedText>
         </Pressable>
       ) : null}
       {answering ? (

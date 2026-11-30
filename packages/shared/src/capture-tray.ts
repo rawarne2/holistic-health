@@ -1,7 +1,6 @@
 import type { MealItemDraft } from "./capture";
-import { COOKED_KIND_INFO, cookedFromDry, parseCookedCups } from "./cooked";
 import { chooseMatch, MATCH_RULE, portionForCapture, type CaptureResponse, type MatchCandidate, type MatchRule } from "./match";
-import { draftPortionLabel, estimateTrayItem, matchedFoodName, mealItemRows, NOT_SURE, trayItemFromFood, validGrams, type CaptureInfo, type LoggedItem, type TrayItem } from "./tray";
+import { draftPortionLabel, eatenAmount, estimateTrayItem, matchedFoodName, mealItemRows, NOT_SURE, trayItemFromFood, validGrams, type CaptureInfo, type LoggedItem, type TrayItem } from "./tray";
 
 const ZERO = { kcal_per_100: 0, protein_g_per_100: 0, carbs_g_per_100: 0, fat_g_per_100: 0 };
 
@@ -140,28 +139,6 @@ export function answerQuestion(
   const hasEstimate = capture.estimate != null;
   const chosen = preselect(candidates, rerank?.pick, rule, hasEstimate);
   return chosen ? withMatch(answered, chosen) : answeredEstimate(answered, answeredCapture);
-}
-
-/**
- * The weight you ate, as the item now stands: for a food that cooks, its amount is the dry weight,
- * so this is the cooked weight (exact for "2 cups cooked", else worked back from the dry amount).
- */
-function eatenAmount(item: TrayItem): number {
-  const kind = item.cookedKind;
-  if (!kind) return item.amount;
-  const cups = item.enteredAs === "cooked" ? parseCookedCups(item.portionLabel) : null;
-  return cups !== null ? cups * COOKED_KIND_INFO[kind].cupGrams : cookedFromDry(kind, item.amount);
-}
-
-/**
- * Makes the item's current portion the one a later re-match or answer portions from, so the weight
- * you set stays (as a plain weight, since a named portion of another food may weigh something else).
- * Call it after you edit a captured item's portion. Items from no capture come back unchanged.
- */
-export function rememberEditedPortion(item: TrayItem): TrayItem {
-  if (!item.capture) return item;
-  const grams = eatenAmount(item);
-  return { ...item, capture: { ...item.capture, quantity: grams, unit: item.basisUnit, grams } };
 }
 
 /** Each capture's items in a logged meal, as saved, for `captures.saved`. Items from no capture are left out. */

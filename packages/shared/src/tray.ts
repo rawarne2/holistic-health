@@ -1,5 +1,5 @@
 import type { ItemQuestion, MealItemDraft } from "./capture";
-import { resolveCookedKind, type CookedKind, type EnteredAs } from "./cooked";
+import { COOKED_KIND_INFO, cookedFromDry, parseCookedCups, resolveCookedKind, type CookedKind, type EnteredAs } from "./cooked";
 import { mealTypeForHour, nutrientsFor, sumNutrients, type Food, type MealType, type Nutrients, type Per100 } from "./food";
 import type { MatchCandidate } from "./match";
 
@@ -262,6 +262,28 @@ export function uniqueMeals<M extends { meal_items: SignatureItem[] }>(meals: M[
   });
 }
 
+/**
+ * The weight you ate, as the item now stands: for a food that cooks, its amount is the dry weight,
+ * so this is the cooked weight (exact for "2 cups cooked", else worked back from the dry amount).
+ */
+export function eatenAmount(item: TrayItem): number {
+  const kind = item.cookedKind;
+  if (!kind) return item.amount;
+  const cups = item.enteredAs === "cooked" ? parseCookedCups(item.portionLabel) : null;
+  return cups !== null ? cups * COOKED_KIND_INFO[kind].cupGrams : cookedFromDry(kind, item.amount);
+}
+
+/**
+ * Makes the item's current portion the one a later re-match or answer portions from, so the weight
+ * you set stays (as a plain weight, since a named portion of another food may weigh something else).
+ * Call it after you edit a captured item's portion. Items from no capture come back unchanged.
+ */
+export function rememberEditedPortion(item: TrayItem): TrayItem {
+  if (!item.capture) return item;
+  const grams = eatenAmount(item);
+  return { ...item, capture: { ...item.capture, quantity: grams, unit: item.basisUnit, grams } };
+}
+
 /** A food as the database names it: "Bread, whole-wheat, toasted". */
 export function matchedFoodName(food: { name: string; detail: string | null }): string {
   return food.detail ? `${food.name}, ${food.detail}` : food.name;
@@ -269,14 +291,14 @@ export function matchedFoodName(food: { name: string; detail: string | null }): 
 
 /**
  * The new item in the old one's place: its own food, numbers and portion, under the old key. An AI
- * item's capture stays, matched to the new food, so the item is still saved back to its capture.
+ * item's capture stays, matched to the new food, so the item is still saved back to its capture. A
+ * scanned food is exact, so its question goes (it is not generic and cannot be re-matched away), and
+ * its portion becomes the one a later Change match portions from.
  */
 function replaced(old: TrayItem, item: TrayItem): TrayItem {
-  return {
-    ...item,
-    key: old.key,
-    ...(old.capture ? { capture: { ...old.capture, matchedName: matchedFoodName(item) } } : {}),
-  };
+  if (!old.capture) return { ...item, key: old.key };
+  const capture: CaptureInfo = { ...old.capture, question: null, answer: null, matchedName: matchedFoodName(item) };
+  return rememberEditedPortion({ ...item, key: old.key, capture });
 }
 
 export type TrayAction =

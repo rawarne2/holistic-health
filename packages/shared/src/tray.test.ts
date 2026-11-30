@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   emptyTray,
   estimateTrayItem,
+  isGenericItem,
   itemCountLabel,
   itemNutrients,
   mealItemRows,
   mealSignature,
+  NOT_SURE,
   parsePortionLabel,
   renameTrayItem,
   resolvedEatenAt,
@@ -16,12 +18,14 @@ import {
   trayReducer,
   trayTotals,
   uniqueMeals,
+  withMatch,
   type CaptureInfo,
   type Food,
   type LoggedItem,
   type MealItemDraft,
   type TrayItem,
 } from "./index";
+import { candidate } from "./test-fixtures";
 
 const egg: Food = {
   id: "10000000-0000-4000-8000-000000000001",
@@ -299,10 +303,19 @@ describe("replace action", () => {
     expect(state.items.map((item) => item.key)).toEqual(["b", "new"]);
   });
 
+  const flavour = {
+    text: "Which flavour?",
+    answers: [
+      { label: "Peanut", detail: "peanut", search_terms: ["protein bar peanut"] },
+      { label: "Chocolate", detail: "chocolate", search_terms: ["protein bar chocolate"] },
+    ],
+  };
+  const estimate: TrayItem = { ...a, foodId: null, numbersFrom: "estimate", capture: { ...capture, question: flavour } };
+  const replace = (items: TrayItem[]) => trayReducer({ ...emptyTray, items }, { type: "replace", key: "a", item: scanned }).items;
+
   it("keeps the old item's capture, matched to the scanned food, and the scanned food's own numbers", () => {
-    const estimate: TrayItem = { ...a, foodId: null, numbersFrom: "estimate", capture };
-    const [item] = trayReducer({ ...emptyTray, items: [estimate] }, { type: "replace", key: "a", item: scanned }).items;
-    expect(item.capture).toEqual({ ...capture, matchedName: "Zzq Crunch, protein bar" });
+    const [item] = replace([estimate]);
+    expect(item.capture).toMatchObject({ captureId: "cap-1", packaged: true, matchedName: "Zzq Crunch, protein bar" });
     expect(item).toMatchObject({
       key: "a",
       foodId: "scanned",
@@ -311,6 +324,18 @@ describe("replace action", () => {
       numbersFrom: "label",
       per100: scanned.per100,
     });
+  });
+
+  it("drops the question, so the exact food is not generic and cannot be re-matched away", () => {
+    const [item] = replace([{ ...estimate, capture: { ...estimate.capture!, answer: NOT_SURE } }]);
+    expect(item.capture).toMatchObject({ question: null, answer: null });
+    expect(isGenericItem(item)).toBe(false);
+  });
+
+  it("makes the scanned portion the one a later Change match portions from", () => {
+    const [item] = replace([estimate]);
+    expect(item.capture).toMatchObject({ quantity: 30, unit: "g", grams: 30 });
+    expect(withMatch(item, candidate())).toMatchObject({ foodId: "egg", amount: 30, portionLabel: "30 g" });
   });
 });
 
