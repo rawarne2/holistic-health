@@ -11,6 +11,6 @@ Return the revised item:
 - "grams": the eaten weight in grams (for drinks, millilitres are fine), or null if you cannot estimate it at all. For pasta, rice, grains, oats, and beans give the cooked weight. Change it when the portion or what is in it changes.
 - "confidence": "high" when the food and portion are stated or obvious, "medium" when the portion is a guess, "low" when you are guessing at the food itself.
 - "packaged": true for a branded or packaged product such as a bar, a can, a bottle, or a box; otherwise false.
-- "estimate_per_100": your best calories, protein, carbs, and fat per 100 g of the whole revised item as eaten, counting everything the change adds. Oatmeal made with whole milk is about 110 to 130 kcal per 100 g, not plain oatmeal's 70; a stir-fry with oil is well above the vegetables alone. It is used if the database has no match, and to check the match.
+- "estimate_per_100": your best calories, protein, carbs, and fat per 100 g of the whole revised item as eaten, counting everything the change adds. Oatmeal made with whole milk is about 110 to 130 kcal per 100 g, not plain oatmeal's 70; a stir-fry with oil is well above the vegetables alone. It is used if the database has no match.
 
 Only describe the item and the change. Do not add other foods.`;

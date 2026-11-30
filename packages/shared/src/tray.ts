@@ -204,11 +204,6 @@ export function estimateTrayItem(item: MealItemDraft, key: string): TrayItem | n
   };
 }
 
-/** "1 item", "3 items": a count of things to log, never called a meal. */
-export function itemCountLabel(count: number): string {
-  return `${count} ${count === 1 ? "item" : "items"}`;
-}
-
 /**
  * The item in your own words: a trimmed name (a blank one keeps the old name) and a trimmed detail
  * (blank clears it). Where its numbers came from is unchanged.

@@ -4,7 +4,6 @@ import {
   emptyTray,
   estimateTrayItem,
   isGenericItem,
-  itemCountLabel,
   itemNutrients,
   mealItemRows,
   mealSignature,
@@ -395,14 +394,6 @@ describe("parsePortionLabel", () => {
     expect(parsePortionLabel("x 1 large")).toBeNull();
     expect(parsePortionLabel("0 x 1 large")).toBeNull();
     expect(parsePortionLabel("")).toBeNull();
-  });
-});
-
-describe("itemCountLabel", () => {
-  it("says item for one and items for any other count", () => {
-    expect(itemCountLabel(1)).toBe("1 item");
-    expect(itemCountLabel(3)).toBe("3 items");
-    expect(itemCountLabel(0)).toBe("0 items");
   });
 });
 

@@ -71,7 +71,7 @@ export function groupMatchRows(rows: MatchRow[], itemCount: number): MatchCandid
 
 export type MatchRule = { minScore: number; minLead: number };
 
-/** When a candidate is preselected. To be tuned on the 30-meal test set. */
+/** When a candidate is preselected if the AI choice among candidates did not run or failed. */
 export const MATCH_RULE: MatchRule = { minScore: 0.6, minLead: 0.05 };
 
 /** Foods this close in calories give the same numbers, so a near tie between them is no reason to hold back. */
@@ -195,8 +195,8 @@ export function portionForCapture(food: MatchCandidate, size: ItemSize): Capture
 }
 
 /**
- * The one Supabase method matching needs, so `apps/web` and the app share `matchFoodsVia` and tests
- * can pass a fake. If TypeScript rejects passing a Supabase client directly, pass
+ * The one Supabase method matching needs, so `apps/web` can pass its Supabase client to
+ * `matchFoodsVia` and tests can pass a fake. The app does not match foods itself; it calls the API. If TypeScript rejects passing a Supabase client directly, pass
  * `{ rpc: (fn, args) => supabase.rpc(fn, args) }`.
  */
 export type RpcClient = {
