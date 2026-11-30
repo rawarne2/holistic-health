@@ -100,6 +100,24 @@ describe("portionForCapture", () => {
     expect(portionForCapture(bread, size(3, "slice", null))).toEqual({ amount: 84, portionLabel: "3 x slice", enteredAs: "as_sold" });
   });
 
+  it("counts a weight-first portion by the number before the unit's word, not the weight", () => {
+    const bar = candidate({ portions: [{ label: "60 g (1 bar)", amount: 60 }] });
+    expect(portionForCapture(bar, size(1, "bar", 60))).toEqual({ amount: 60, portionLabel: "1 x 60 g (1 bar)", enteredAs: "as_sold" });
+    expect(portionForCapture(bar, size(2, "bars", null))).toEqual({ amount: 120, portionLabel: "2 x 60 g (1 bar)", enteredAs: "as_sold" });
+    const tight = candidate({ portions: [{ label: "60g (1 bar)", amount: 60 }] });
+    expect(portionForCapture(tight, size(1, "bar", 60))).toEqual({ amount: 60, portionLabel: "1 x 60g (1 bar)", enteredAs: "as_sold" });
+  });
+
+  it("treats a weight-first portion with no count before the unit's word as one", () => {
+    const bar = candidate({ portions: [{ label: "60 g bar", amount: 60 }] });
+    expect(portionForCapture(bar, size(2, "bar", null))).toEqual({ amount: 120, portionLabel: "2 x 60 g bar", enteredAs: "as_sold" });
+  });
+
+  it("reads a count across describing words before the unit's word", () => {
+    const eggs = candidate({ portions: [{ label: "2 large eggs", amount: 100 }] });
+    expect(portionForCapture(eggs, size(4, "eggs", null))).toEqual({ amount: 200, portionLabel: "2 x 2 large eggs", enteredAs: "as_sold" });
+  });
+
   it("labels millilitre foods in ml", () => {
     const milk = candidate({ basis_unit: "ml", portions: [] });
     expect(portionForCapture(milk, size(1, "glass", 250)).portionLabel).toBe("250 ml");

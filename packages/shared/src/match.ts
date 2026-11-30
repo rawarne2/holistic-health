@@ -128,11 +128,22 @@ function singular(word: string): string {
 /** The unit's first word, singular and without trailing dots: "fl. oz" -> "fl", "Slices" -> "slice". */
 const unitWord = (unit: string) => singular((unit.trim().split(/\s+/)[0] ?? "").replace(/\.+$/, ""));
 
-/** How many units a portion label starts with: "0.5 cup" -> 0.5, "1/2 cup" -> 0.5, "2 slices" -> 2, "slice" -> 1. */
-function leadingCount(label: string): number {
-  const match = /^(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+(?:\.\d+)?))?(?![\d.\/])/.exec(label.trim());
-  if (!match) return 1;
-  const count = match[2] ? Number(match[1]) / Number(match[2]) : Number(match[1]);
+/** A number ("2", "0.5", "1/2"), a word, or one other mark: "60g (1 bar)" -> "60", "g", "(", "1", "bar", ")". */
+const LABEL_TOKENS = /\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?|[a-z]+|[^\sa-z\d]/g;
+
+/**
+ * How many of the unit a portion label holds: the number just before the unit's word, past any
+ * describing words ("2 large eggs" -> 2, "1/2 cup" -> 0.5, "60 g (1 bar)" -> 1), else 1. A weight
+ * ("60 g bar") is never the count.
+ */
+function countBefore(label: string, word: string): number {
+  const tokens = label.toLowerCase().match(LABEL_TOKENS) ?? [];
+  let at = tokens.findIndex((token) => /^[a-z]+$/.test(token) && singular(token) === word) - 1;
+  if (at < -1) return 1;
+  while (at >= 0 && /^[a-z]+$/.test(tokens[at]!) && !WEIGHT_UNITS.has(singular(tokens[at]!))) at -= 1;
+  const number = at >= 0 ? /^(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+(?:\.\d+)?))?$/.exec(tokens[at]!) : null;
+  if (!number) return 1;
+  const count = number[2] ? Number(number[1]) / Number(number[2]) : Number(number[1]);
   return Number.isFinite(count) && count > 0 ? count : 1;
 }
 
@@ -154,7 +165,8 @@ type ItemSize = Pick<MealItemDraft, "quantity" | "unit" | "grams">;
  * A dry food that cooks (pasta, rice, oats...) is entered cooked: by the cup when the unit is cups,
  * else the eaten grams as cooked weight, else 1 cup; the amount is the dry weight that cooks to it.
  * Any other food uses, in order: a named portion whose label has the unit's word (never for weight
- * or volume units), scaled by the quantity over the portion's own count ("2 x 0.5 cup" for 1 cup);
+ * or volume units), scaled by the quantity over the portion's own count of that unit ("2 x 0.5 cup" for
+ * 1 cup, "2 x 60 g (1 bar)" for 2 bars);
  * the eaten grams; the food's default portion.
  */
 export function portionForCapture(food: MatchCandidate, size: ItemSize): CapturePortion {
@@ -172,7 +184,7 @@ export function portionForCapture(food: MatchCandidate, size: ItemSize): Capture
 
   const portion = quantity ? portionForUnit(food.portions, size.unit) : null;
   if (portion && quantity) {
-    const times = quantity / leadingCount(portion.label);
+    const times = quantity / countBefore(portion.label, unitWord(size.unit));
     return { amount: round1(times * portion.amount), portionLabel: `${quantityText(times)} x ${portion.label}`, enteredAs: "as_sold" };
   }
   if (grams) {
