@@ -2,6 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import {
   AiProviderError,
+  modifyItemWithClaude,
+  modifyItemWithGemini,
   parseCaptureWithClaude,
   parseCaptureWithGemini,
   readLabelWithGemini,
@@ -9,6 +11,7 @@ import {
   rerankWithGemini,
   type CaptureProvider,
   type LabelProvider,
+  type ModifyProvider,
   type RerankProvider,
 } from "@hh/ai";
 
@@ -17,6 +20,9 @@ const GEMINI_TIMEOUT_MS = 45_000;
 // optional (a failure falls back to the match rule), so it gets a short limit and no retries
 // (the Gemini SDK retries only when given retryOptions; the Anthropic SDK is told maxRetries 0).
 const RERANK_TIMEOUT_MS = 12_000;
+// "AI modify" runs a revision, a database lookup and a re-rank inside the route's minute, so the
+// revision gets less than a capture.
+const MODIFY_TIMEOUT_MS = 30_000;
 
 export type ProviderEnv = {
   AI_PROVIDER?: string;
@@ -24,6 +30,7 @@ export type ProviderEnv = {
   GEMINI_MODEL?: string;
   GEMINI_LABEL_MODEL?: string;
   GEMINI_RERANK_MODEL?: string;
+  GEMINI_MODIFY_MODEL?: string;
 };
 
 const missingKey = async (): Promise<never> => {
@@ -72,4 +79,19 @@ export function createRerankProvider(env: ProviderEnv): RerankProvider {
   const client = geminiClient(env.GEMINI_API_KEY, RERANK_TIMEOUT_MS);
   const model = env.GEMINI_RERANK_MODEL || undefined;
   return (items) => rerankWithGemini(client, items, model);
+}
+
+/**
+ * "AI modify" (revise one described item), from the same AI_PROVIDER as capture.
+ * GEMINI_MODIFY_MODEL overrides the default Gemini model for this call only.
+ */
+export function createModifyProvider(env: ProviderEnv): ModifyProvider {
+  if (env.AI_PROVIDER === "claude") {
+    const client = new Anthropic({ timeout: MODIFY_TIMEOUT_MS, maxRetries: 0 });
+    return (input) => modifyItemWithClaude(client, input);
+  }
+  if (!env.GEMINI_API_KEY) return missingKey;
+  const client = geminiClient(env.GEMINI_API_KEY, MODIFY_TIMEOUT_MS);
+  const model = env.GEMINI_MODIFY_MODEL || undefined;
+  return (input) => modifyItemWithGemini(client, input, model);
 }

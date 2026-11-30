@@ -1,4 +1,4 @@
-import type { RerankResult } from "@hh/ai";
+import type { RerankItem, RerankResult } from "@hh/ai";
 import { RematchRequestSchema, type MatchCandidate, type RematchResponse } from "@hh/shared";
 import { authedInput, recordAiUsage, type AiRouteDeps } from "@/lib/ai-handler";
 import type { AuthedUser } from "@/lib/auth";
@@ -11,34 +11,42 @@ export type RematchDeps = AiRouteDeps & {
 };
 
 /**
- * After a question is answered: the database foods for the answer's search terms, and the AI's
- * choice among them (recorded in ai_usage as "rerank"). A failed choice still returns the
- * candidates, with `reranked: false`; with no candidates there is nothing to choose and no AI call.
+ * The database foods for one item's search terms, and the AI's choice among them (recorded in
+ * ai_usage as "rerank"). A failed choice still returns the candidates, with `reranked: false`;
+ * with no candidates there is nothing to choose and no AI call. Throws when the database lookup fails.
  */
+export async function matchAndRerank(
+  deps: RematchDeps,
+  user: AuthedUser,
+  item: Omit<RerankItem, "candidates">,
+  searchTerms: string[],
+): Promise<RematchResponse> {
+  const [candidates = []] = await deps.match(user, [searchTerms], CAPTURE_CANDIDATES);
+  const response: RematchResponse = { candidates, pick: null, reranked: false };
+  if (candidates.length === 0) return response;
+
+  let reranked: RerankResult;
+  try {
+    reranked = await deps.rerank([{ ...item, candidates }]);
+  } catch (error) {
+    console.error("Could not re-rank an item", error);
+    return response;
+  }
+  await recordAiUsage(deps, user, "rerank", reranked);
+  return { ...response, pick: reranked.picks[0] ?? null, reranked: true };
+}
+
+/** After a question is answered: the answer's database foods and the AI's choice among them. */
 export async function handleRematch(request: Request, deps: RematchDeps): Promise<Response> {
   const accepted = await authedInput(request, deps, RematchRequestSchema);
   if (accepted instanceof Response) return accepted;
   const { user, input } = accepted;
+  const { search_terms, ...item } = input;
 
-  let candidates: MatchCandidate[];
   try {
-    [candidates = []] = await deps.match(user, [input.search_terms], CAPTURE_CANDIDATES);
+    return Response.json(await matchAndRerank(deps, user, item, search_terms));
   } catch (error) {
     console.error("Could not match an answered item", error);
     return Response.json({ error: "match_failed" }, { status: 502 });
   }
-
-  const response: RematchResponse = { candidates, pick: null, reranked: false };
-  if (candidates.length === 0) return Response.json(response);
-
-  let reranked: RerankResult;
-  try {
-    const { search_terms: _, ...item } = input;
-    reranked = await deps.rerank([{ ...item, candidates }]);
-  } catch (error) {
-    console.error("Could not re-rank an answered item", error);
-    return Response.json(response);
-  }
-  await recordAiUsage(deps, user, "rerank", reranked);
-  return Response.json({ ...response, pick: reranked.picks[0] ?? null, reranked: true });
 }
