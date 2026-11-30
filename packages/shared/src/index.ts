@@ -6,4 +6,5 @@ export * from "./cooked";
 export * from "./food";
 export * from "./label";
 export * from "./match";
+export * from "./modify";
 export * from "./tray";
