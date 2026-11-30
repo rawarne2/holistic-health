@@ -4,6 +4,8 @@ import {
   cupPortion,
   defaultPortion,
   dryFromCooked,
+  INSTRUCTION_MAX,
+  itemNutrients,
   modeNames,
   nutrientsFor,
   parseCookedCups,
@@ -11,14 +13,18 @@ import {
   rememberEditedPortion,
   resolveCookedKind,
   trayItemFromFood,
+  withEditedNumbers,
+  withEditedText,
   type EnteredAs,
   type Food,
+  type Nutrients,
+  type Per100,
   type Portion,
   type TrayItem,
 } from '@hh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -28,7 +34,9 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { newTrayKey } from '@/ctx/tray';
 import { useTheme } from '@/hooks/use-theme';
+import { ApiRequestError } from '@/lib/api';
 import { foodPortions } from '@/lib/foods';
+import { modifyItem } from '@/lib/match';
 
 const trimNumber = (value: number) => String(Math.round(value * 10) / 10);
 
@@ -89,7 +97,42 @@ export function keepOrigin(edited: TrayItem, original: TrayItem): TrayItem {
   return portionChanged ? rememberEditedPortion(kept) : kept;
 }
 
+/**
+ * What you changed besides the portion, applied to the sheet's item: your name and detail, and,
+ * when you typed any number, the numbers for the portion as yours. Origin is kept as in keepOrigin.
+ */
+export function finishEdit(edited: TrayItem, original: TrayItem, edits: { name: string; detail: string; numbersEdited: boolean }): TrayItem {
+  const item = withEditedText(keepOrigin(edited, original), edits);
+  return edits.numbersEdited ? withEditedNumbers(item, itemNutrients(item)) : item;
+}
+
 type Initial = { amount: number; portionLabel: string | null; key?: string; enteredAs?: EnteredAs };
+
+/** Editing a tray item: what the sheet needs beyond choosing a portion. */
+type Edit = {
+  /** The item being edited, origin and all (the AI's revision, after an AI modify). */
+  item: TrayItem;
+  /** Revises `current` (the item as the sheet now shows it) as described; throws when it fails. */
+  modify: (current: TrayItem, instruction: string) => Promise<void>;
+  /** The item was revised by AI modify since the sheet opened. */
+  revised: boolean;
+};
+
+type NumberField = keyof Nutrients;
+const NUMBER_FIELDS: { field: NumberField; per100: keyof Per100; label: string }[] = [
+  { field: 'kcal', per100: 'kcal_per_100', label: 'Calories (kcal)' },
+  { field: 'protein_g', per100: 'protein_g_per_100', label: 'Protein (g)' },
+  { field: 'carbs_g', per100: 'carbs_g_per_100', label: 'Carbs (g)' },
+  { field: 'fat_g', per100: 'fat_g_per_100', label: 'Fat (g)' },
+];
+
+/** A typed number ("12.5", or "12,5" from a comma keyboard); NaN for blank or anything else. */
+function readNumber(text: string): number {
+  const trimmed = text.trim().replace(',', '.');
+  return trimmed === '' ? Number.NaN : Number(trimmed);
+}
+const usable = (value: number) => Number.isFinite(value) && value >= 0;
+const numberText = (field: NumberField, value: number) => (field === 'kcal' ? String(Math.round(value)) : String(value));
 
 type Props = {
   food: Food | null;
@@ -119,16 +162,56 @@ export function PortionSheet({ food, initial = null, fetchPortions = true, onClo
   );
 }
 
+/**
+ * Edit a tray item: its portion, name, detail and numbers, or describe a change for AI modify to
+ * apply. `onDone` gets the finished item, its origin kept; Cancel discards everything, AI changes included.
+ */
+export function ItemEditSheet({ item, onClose, onDone }: { item: TrayItem | null; onClose: () => void; onDone: (item: TrayItem) => void }) {
+  return (
+    <Modal visible={item !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      {item ? <ItemEditor key={item.key} item={item} onClose={onClose} onDone={onDone} /> : null}
+    </Modal>
+  );
+}
+
+function ItemEditor({ item, onClose, onDone }: { item: TrayItem; onClose: () => void; onDone: (item: TrayItem) => void }) {
+  // The item the form edits: the one you opened, or the AI's revision of it. A new revision
+  // remounts the form, so every field starts again from it.
+  const [base, setBase] = useState(item);
+  const [revision, setRevision] = useState(0);
+
+  async function modify(current: TrayItem, instruction: string) {
+    const revised = await modifyItem(current, instruction);
+    setBase(revised);
+    setRevision((count) => count + 1);
+  }
+
+  return (
+    <PortionForm
+      key={revision}
+      food={trayItemAsFood(base)}
+      initial={{ amount: base.amount, portionLabel: base.portionLabel, key: base.key, enteredAs: base.enteredAs }}
+      // A tray item without a database food has no named portions to fetch.
+      fetchPortions={base.foodId !== null}
+      edit={{ item: base, modify, revised: revision > 0 }}
+      onClose={onClose}
+      onDone={onDone}
+    />
+  );
+}
+
 function PortionForm({
   food,
   initial,
   fetchPortions,
+  edit = null,
   onClose,
   onDone,
 }: {
   food: Food;
   initial: Initial | null;
   fetchPortions: boolean;
+  edit?: Edit | null;
   onClose: () => void;
   onDone: (item: TrayItem) => void;
 }) {
@@ -153,6 +236,22 @@ function PortionForm({
   const [amountText, setAmountText] = useState(() =>
     trimNumber(initial ? (cooking && kind ? cookedFromDry(kind, initial.amount) : initial.amount) : firstPortion().amount),
   );
+  // Editing a tray item: its words, and its numbers per 100 (shown, and typed, for the portion).
+  const [nameText, setNameText] = useState(food.name);
+  const [detailText, setDetailText] = useState(food.detail ?? '');
+  const [per100, setPer100] = useState<Per100>(() => ({
+    kcal_per_100: food.kcal_per_100,
+    protein_g_per_100: food.protein_g_per_100,
+    carbs_g_per_100: food.carbs_g_per_100,
+    fat_g_per_100: food.fat_g_per_100,
+  }));
+  // The number field you are typing in, as typed; the others show the numbers for the portion.
+  const [typing, setTyping] = useState<{ field: NumberField; text: string } | null>(null);
+  const [numbersEdited, setNumbersEdited] = useState(false);
+  const [modifyOpen, setModifyOpen] = useState(false);
+  const [instruction, setInstruction] = useState('');
+  const [modifying, setModifying] = useState(false);
+  const [modifyError, setModifyError] = useState<string | null>(null);
 
   useEffect(() => {
     // Never overwrite something you already changed (`initial` is a new object every render).
@@ -195,12 +294,15 @@ function PortionForm({
   // The amount logged is always in the label's own (as sold) unit.
   const amount = untouched ? initial.amount : cooking && kind ? dryFromCooked(kind, shown) : shown;
   const valid = Number.isFinite(amount) && amount > 0;
-  const nutrients = nutrientsFor(food, valid ? amount : 0);
+  const nutrients = nutrientsFor(per100, valid ? amount : 0);
   const names = kind ? modeNames(kind) : null;
+  const numbersValid = typing === null || usable(readNumber(typing.text));
+  const canSave = valid && numbersValid && !modifying;
 
   function switchMode(next: EnteredAs) {
-    if (next === mode) return;
+    if (next === mode || modifying) return;
     setTouched(true);
+    setTyping(null);
     setMode(next);
     const first = next === 'cooked' && kind ? cupPortion(kind) : defaultPortion(food, portions.data ?? []);
     setPortion(first);
@@ -209,13 +311,16 @@ function PortionForm({
   }
 
   function choosePortion(next: Portion) {
+    if (modifying) return;
     setTouched(true);
+    setTyping(null);
     setPortion(next);
     setAmountText(trimNumber(next.amount * (Number.isFinite(quantity) && quantity > 0 ? quantity : 1)));
   }
 
   function changeQuantity(text: string) {
     setTouched(true);
+    setTyping(null);
     setQuantityText(text);
     const next = Number.parseFloat(text);
     if (portion && Number.isFinite(next) && next > 0) {
@@ -225,23 +330,59 @@ function PortionForm({
 
   function changeAmount(text: string) {
     setTouched(true);
+    setTyping(null);
     setAmountText(text);
     setPortion(null); // an exact amount typed by hand is no longer a named portion
   }
 
-  function done() {
+  // A number you type is for the portion; it is kept per 100, so a new portion scales it.
+  function changeNumber(field: NumberField, per100Key: keyof Per100, text: string) {
+    setTyping({ field, text });
+    const value = readNumber(text);
+    if (!valid || !usable(value)) return;
+    setPer100((current) => ({ ...current, [per100Key]: (value / amount) * 100 }));
+    setNumbersEdited(true);
+  }
+
+  /** The item as the sheet shows it, with the portion you chose. */
+  function built(): TrayItem {
     const key = initial?.key ?? newTrayKey();
+    const shownFood: Food = { ...food, ...per100 };
     if (untouched && initial.portionLabel) {
-      onDone(trayItemFromFood(food, initial.amount, initial.portionLabel, key, mode));
-      return;
+      return trayItemFromFood(shownFood, initial.amount, initial.portionLabel, key, mode);
     }
     if (cooking && kind) {
       const entry = portion && Number.isFinite(quantity) && quantity > 0 ? { cups: quantity } : { cookedAmount: shown };
-      onDone(trayItemFromFood(food, amount, cookedEntryLabel(kind, entry, amount, food.basis_unit), key, 'cooked'));
-      return;
+      return trayItemFromFood(shownFood, amount, cookedEntryLabel(kind, entry, amount, food.basis_unit), key, 'cooked');
     }
     const label = portion ? `${quantityText.trim() || '1'} x ${portion.label}` : `${trimNumber(amount)} ${food.basis_unit}`;
-    onDone(trayItemFromFood(food, amount, label, key, 'as_sold'));
+    return trayItemFromFood(shownFood, amount, label, key, 'as_sold');
+  }
+
+  /** The finished item: for a tray item, with your words and numbers and its origin kept. */
+  function current(): TrayItem {
+    const item = built();
+    return edit ? finishEdit(item, edit.item, { name: nameText, detail: detailText, numbersEdited }) : item;
+  }
+
+  function done() {
+    onDone(current());
+  }
+
+  async function submitModify() {
+    const text = instruction.trim();
+    if (!edit || text === '' || !canSave) return;
+    Keyboard.dismiss();
+    setModifying(true);
+    setModifyError(null);
+    try {
+      // On success the editor remounts this form with the revised item.
+      await edit.modify(current(), text);
+    } catch (error) {
+      setModifyError(error instanceof ApiRequestError ? error.message : "Couldn't apply that change. Try again.");
+    } finally {
+      setModifying(false);
+    }
   }
 
   const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }];
@@ -254,12 +395,85 @@ function PortionForm({
             <ThemedText type="linkPrimary">Cancel</ThemedText>
           </Pressable>
 
-          <View style={styles.block}>
-            <ThemedText type="subtitle">{food.name}</ThemedText>
-            {food.detail || food.brand ? (
-              <ThemedText themeColor="textSecondary">{[food.detail, food.brand].filter(Boolean).join(' · ')}</ThemedText>
-            ) : null}
-          </View>
+          {edit ? (
+            <View style={styles.block}>
+              <View style={styles.field}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Name
+                </ThemedText>
+                <TextInput
+                  style={inputStyle}
+                  value={nameText}
+                  onChangeText={setNameText}
+                  editable={!modifying}
+                  maxLength={200}
+                  accessibilityLabel="Name"
+                />
+              </View>
+              <View style={styles.field}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Detail
+                </ThemedText>
+                <TextInput
+                  style={inputStyle}
+                  value={detailText}
+                  onChangeText={setDetailText}
+                  editable={!modifying}
+                  maxLength={500}
+                  placeholder="e.g. whole wheat, toasted"
+                  placeholderTextColor={theme.textSecondary}
+                  accessibilityLabel="Detail"
+                />
+              </View>
+              {food.brand ? <ThemedText themeColor="textSecondary">{food.brand}</ThemedText> : null}
+              {edit.revised ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Revised by AI. Check the fields, then Save.
+                </ThemedText>
+              ) : null}
+            </View>
+          ) : (
+            <View style={styles.block}>
+              <ThemedText type="subtitle">{food.name}</ThemedText>
+              {food.detail || food.brand ? (
+                <ThemedText themeColor="textSecondary">{[food.detail, food.brand].filter(Boolean).join(' · ')}</ThemedText>
+              ) : null}
+            </View>
+          )}
+
+          {edit ? (
+            <View style={styles.block}>
+              {modifyOpen ? (
+                <>
+                  <TextInput
+                    style={[...inputStyle, styles.instruction]}
+                    value={instruction}
+                    onChangeText={setInstruction}
+                    editable={!modifying}
+                    multiline
+                    maxLength={INSTRUCTION_MAX}
+                    autoFocus
+                    placeholder="Describe the change, e.g. 'it was a large bowl, made with whole milk'"
+                    placeholderTextColor={theme.textSecondary}
+                    accessibilityLabel="Describe the change"
+                  />
+                  <Button
+                    label={modifying ? 'Applying…' : 'Apply change'}
+                    disabled={modifying || instruction.trim() === '' || !canSave}
+                    onPress={() => void submitModify()}
+                  />
+                  {modifying ? (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Re-estimating and finding the right food…
+                    </ThemedText>
+                  ) : null}
+                  {modifyError ? <ThemedText style={styles.error}>{modifyError}</ThemedText> : null}
+                </>
+              ) : (
+                <Button label="AI modify" kind="secondary" onPress={() => setModifyOpen(true)} />
+              )}
+            </View>
+          ) : null}
 
           {names ? (
             <View style={styles.chips} accessibilityRole="tablist">
@@ -292,7 +506,7 @@ function PortionForm({
                 value={quantityText}
                 onChangeText={changeQuantity}
                 keyboardType="decimal-pad"
-                editable={portion !== null}
+                editable={portion !== null && !modifying}
                 accessibilityLabel="How many portions"
               />
             </View>
@@ -305,6 +519,7 @@ function PortionForm({
                 value={amountText}
                 onChangeText={changeAmount}
                 keyboardType="decimal-pad"
+                editable={!modifying}
                 accessibilityLabel={cooking && names ? `${names.cooked} weight in ${food.basis_unit}` : `Amount in ${food.basis_unit}`}
               />
               {initial?.portionLabel && !initial.key ? (
@@ -315,19 +530,50 @@ function PortionForm({
             </View>
           </View>
 
-          <ThemedView type="backgroundElement" style={styles.summary}>
-            <ThemedText type="smallBold">{Math.round(nutrients.kcal)} kcal</ThemedText>
-            <ThemedText themeColor="textSecondary">
-              {nutrients.protein_g} g protein · {nutrients.carbs_g} g carbs · {nutrients.fat_g} g fat
-            </ThemedText>
-            {cooking && names && valid ? (
-              <ThemedText type="small" themeColor="textSecondary">
-                Counted as {Math.round(amount)} {food.basis_unit} {names.asSold.toLowerCase()} from the label
+          {edit ? (
+            <View style={styles.block}>
+              <ThemedText type="smallBold">For this portion</ThemedText>
+              <View style={styles.numbers}>
+                {NUMBER_FIELDS.map(({ field, per100: per100Key, label }) => (
+                  <View key={field} style={styles.number}>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {label}
+                    </ThemedText>
+                    <TextInput
+                      style={inputStyle}
+                      value={typing?.field === field ? typing.text : numberText(field, nutrients[field])}
+                      onFocus={() => setTyping({ field, text: numberText(field, nutrients[field]) })}
+                      // Focus can move before the old field's blur arrives: only clear your own text.
+                      onBlur={() => setTyping((current) => (current?.field === field ? null : current))}
+                      onChangeText={(text) => changeNumber(field, per100Key, text)}
+                      keyboardType="decimal-pad"
+                      editable={valid && !modifying}
+                      accessibilityLabel={label}
+                    />
+                  </View>
+                ))}
+              </View>
+              {cooking && names && valid ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Counted as {Math.round(amount)} {food.basis_unit} {names.asSold.toLowerCase()} from the label
+                </ThemedText>
+              ) : null}
+            </View>
+          ) : (
+            <ThemedView type="backgroundElement" style={styles.summary}>
+              <ThemedText type="smallBold">{Math.round(nutrients.kcal)} kcal</ThemedText>
+              <ThemedText themeColor="textSecondary">
+                {nutrients.protein_g} g protein · {nutrients.carbs_g} g carbs · {nutrients.fat_g} g fat
               </ThemedText>
-            ) : null}
-          </ThemedView>
+              {cooking && names && valid ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Counted as {Math.round(amount)} {food.basis_unit} {names.asSold.toLowerCase()} from the label
+                </ThemedText>
+              ) : null}
+            </ThemedView>
+          )}
 
-          <Button label={initial?.key ? 'Update' : 'Add'} disabled={!valid} onPress={done} />
+          <Button label={edit ? 'Save' : initial?.key ? 'Update' : 'Add'} disabled={!canSave} onPress={done} />
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
@@ -344,4 +590,8 @@ const styles = StyleSheet.create({
   field: { flex: 1, gap: Spacing.one },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
   summary: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
+  numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  number: { flexBasis: '40%', flexGrow: 1, gap: Spacing.one },
+  instruction: { minHeight: 80, textAlignVertical: 'top' },
+  error: { color: '#D92D20' },
 });

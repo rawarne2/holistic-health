@@ -18,7 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { MatchSheet } from '@/components/match-sheet';
-import { keepOrigin, PortionSheet, trayItemAsFood } from '@/components/portion-sheet';
+import { ItemEditSheet } from '@/components/portion-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TrayItemRow } from '@/components/tray-item-row';
@@ -30,11 +30,6 @@ import { deleteMeal, isMealNotFound, saveMeal } from '@/lib/meals';
 
 const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** Whether a tray item has a database food whose named portions can be fetched. */
-function hasFood(item: TrayItem | null): boolean {
-  return item === null || item.foodId !== null;
-}
 
 export default function TrayScreen() {
   const queryClient = useQueryClient();
@@ -248,16 +243,12 @@ export default function TrayScreen() {
         </ScrollView>
       </SafeAreaView>
 
-      <PortionSheet
-        food={editing ? trayItemAsFood(editing) : null}
-        // A tray item without a database food has no named portions to fetch.
-        fetchPortions={hasFood(editing)}
-        initial={editing ? { amount: editing.amount, portionLabel: editing.portionLabel, key: editing.key, enteredAs: editing.enteredAs } : null}
+      <ItemEditSheet
+        item={editing}
         onClose={() => setEditing(null)}
         onDone={(item) => {
-          // Property reads live in keepOrigin, outside the component: the React Compiler would
-          // otherwise read `editing.foodId` during render, where `editing` is often null.
-          if (editing) dispatch({ type: 'update', item: keepOrigin(item, editing) });
+          // The sheet keeps the item's origin (or the AI's revision of it) itself.
+          dispatch({ type: 'update', item });
           setEditing(null);
         }}
       />

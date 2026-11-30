@@ -1,6 +1,6 @@
-import { type RematchResponse, type TrayItem } from '@hh/shared';
+import { applyModifiedItem, modifyItemRequest, type RematchResponse, type TrayItem } from '@hh/shared';
 
-import { postRematch } from '@/lib/api';
+import { ApiRequestError, postModifyItem, postRematch } from '@/lib/api';
 
 /**
  * The database candidates for an answered item, and the AI's pick among them, from the API.
@@ -17,4 +17,15 @@ export function rematch(item: TrayItem, detail: string | null, searchTerms: stri
     grams: capture?.grams ?? null,
     search_terms: searchTerms,
   });
+}
+
+/**
+ * The item revised as you described ("it was a large bowl, made with whole milk"), re-estimated
+ * and re-matched by the API, under the same key and capture. Throws ApiRequestError when it fails.
+ */
+export async function modifyItem(item: TrayItem, instruction: string): Promise<TrayItem> {
+  const response = await postModifyItem(modifyItemRequest(item, instruction));
+  const revised = applyModifiedItem(item, response);
+  if (!revised) throw new ApiRequestError("Couldn't apply that change. Try describing it another way, or edit the fields yourself.", null);
+  return revised;
 }

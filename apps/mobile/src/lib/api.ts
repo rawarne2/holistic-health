@@ -1,11 +1,14 @@
 import {
   CaptureResponseSchema,
   LabelDraftSchema,
+  ModifyItemResponseSchema,
   RematchResponseSchema,
   type CaptureRequest,
   type CaptureResponse,
   type LabelDraft,
   type LabelRequest,
+  type ModifyItemRequest,
+  type ModifyItemResponse,
   type RematchRequest,
   type RematchResponse,
 } from '@hh/shared';
@@ -24,6 +27,8 @@ const FAILURE_MESSAGES: Record<string, string> = {
   label_failed: 'Could not read that label. Try a sharper photo with the panel filling the frame.',
   busy: 'The service is busy. Try again in a moment.',
   ai_unavailable: 'The AI service is unavailable. Try again in a moment.',
+  modify_failed: "Couldn't apply that change. Try describing it another way, or edit the fields yourself.",
+  match_failed: "Couldn't check the food database. Try again in a moment.",
 };
 
 /** A failed AI request, with the API's reason when it gave one (for example "not_a_label"). */
@@ -82,6 +87,11 @@ export function postCapture(body: CaptureRequest): Promise<CaptureResponse> {
 /** Sends an answered item to the rematch API: the answer's database candidates and the AI's pick among them. */
 export function postRematch(body: RematchRequest): Promise<RematchResponse> {
   return postAi('/api/rematch', body, RematchResponseSchema);
+}
+
+/** Sends an item and a described change to the modify API: the revised item, its database candidates, and the AI's pick among them. */
+export function postModifyItem(body: ModifyItemRequest): Promise<ModifyItemResponse> {
+  return postAi('/api/modify-item', body, ModifyItemResponseSchema);
 }
 
 /** Sends a nutrition label photo (and optionally the package front) and returns what was read. */
