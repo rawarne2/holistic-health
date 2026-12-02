@@ -1,0 +1,351 @@
+import { describe, expect, it } from "vitest";
+
+import type { Exercise } from "./exercise";
+import { countMuscles, type CountedSet } from "./muscles";
+import {
+  canFinish,
+  canLogSet,
+  emptyWorkout,
+  finishEndTime,
+  kindOf,
+  nextSetPrefill,
+  restSecondsLeft,
+  saveWorkoutPayload,
+  workoutDisplayName,
+  workoutReducer,
+  type LoggedSet,
+  type SessionExercise,
+  type SetValues,
+  type WorkoutAction,
+  type WorkoutState,
+} from "./workout";
+
+const exercise = (over: Partial<Exercise> = {}): Exercise => ({
+  id: "ex-1",
+  name: "Bench press",
+  kind: "weight_reps",
+  equipment: null,
+  body_part: null,
+  main_muscle: "chest",
+  secondary_muscles: [],
+  is_mine: false,
+  ...over,
+});
+
+const values = (over: Partial<SetValues> = {}): SetValues => ({
+  reps: 8,
+  weight: 155,
+  weight_unit: "lb",
+  seconds: null,
+  distance: null,
+  distance_unit: "mi",
+  is_warmup: false,
+  ...over,
+});
+
+const logged = (over: Partial<LoggedSet> = {}): LoggedSet => ({ ...values(), key: "s", logged_at: "2026-12-02T10:00:00.000Z", ...over });
+
+const sessionExercise = (over: Partial<SessionExercise> = {}): SessionExercise => ({
+  key: "k1",
+  ref: { type: "library", exercise: exercise() },
+  sets: [],
+  queued: [],
+  lastTime: null,
+  candidates: [],
+  captureId: null,
+  ...over,
+});
+
+const NOW = "2026-12-02T10:00:00.000Z";
+const at = (iso: string, plusSeconds: number) => new Date(new Date(iso).getTime() + plusSeconds * 1000).toISOString();
+
+const run = (state: WorkoutState, ...actions: WorkoutAction[]) => actions.reduce(workoutReducer, state);
+
+const liveWithBench = (): WorkoutState =>
+  run(emptyWorkout, { type: "start", now: NOW }, { type: "addExercise", exercise: exercise(), lastTime: [], key: "k1" });
+
+describe("workoutReducer", () => {
+  it("start sets startedAt and live mode", () => {
+    const state = workoutReducer(emptyWorkout, { type: "start", now: NOW });
+    expect(state.mode).toBe("live");
+    expect(state.startedAt).toBe(NOW);
+    expect(state.exercises).toEqual([]);
+  });
+
+  it("startFrom adds library exercises with lastTime and no sets", () => {
+    const last = [logged({ key: "a" })];
+    let n = 0;
+    const state = workoutReducer(emptyWorkout, {
+      type: "startFrom",
+      now: NOW,
+      exercises: [{ exercise: exercise(), lastTime: last }, { exercise: exercise({ id: "ex-2", name: "Fly" }), lastTime: [] }],
+      newKey: () => `key-${++n}`,
+    });
+    expect(state.startedAt).toBe(NOW);
+    expect(state.exercises.map((e) => e.key)).toEqual(["key-1", "key-2"]);
+    expect(state.exercises[0]!.lastTime).toEqual(last);
+    expect(state.exercises.every((e) => e.sets.length === 0 && e.ref.type === "library")).toBe(true);
+  });
+
+  it("logSet appends the set and starts a 120 s rest in live mode", () => {
+    const state = run(liveWithBench(), { type: "logSet", exerciseKey: "k1", values: values(), key: "s1", now: NOW });
+    expect(state.exercises[0]!.sets).toEqual([{ ...values(), key: "s1", logged_at: NOW }]);
+    expect(state.rest).toEqual({ endsAt: at(NOW, 120) });
+  });
+
+  it("logSet sets no rest in edit mode", () => {
+    const edit = workoutReducer(emptyWorkout, { type: "openForEdit", state: { ...liveWithBench(), workoutId: "w1" } });
+    const state = run(edit, { type: "logSet", exerciseKey: "k1", values: values(), key: "s1", now: NOW });
+    expect(state.mode).toBe("edit");
+    expect(state.exercises[0]!.sets).toHaveLength(1);
+    expect(state.rest).toBeNull();
+  });
+
+  it("logSet ignores values that cannot be logged", () => {
+    const base = liveWithBench();
+    const state = run(base, { type: "logSet", exerciseKey: "k1", values: values({ reps: null }), key: "s1", now: NOW });
+    expect(state).toBe(base);
+  });
+
+  it("editSet, removeSet and removeExercise change only the target", () => {
+    let state = run(
+      liveWithBench(),
+      { type: "logSet", exerciseKey: "k1", values: values(), key: "s1", now: NOW },
+      { type: "logSet", exerciseKey: "k1", values: values({ reps: 6 }), key: "s2", now: NOW },
+    );
+    state = run(state, { type: "editSet", exerciseKey: "k1", setKey: "s1", values: values({ reps: 10, is_warmup: true }) });
+    expect(state.exercises[0]!.sets[0]).toMatchObject({ key: "s1", reps: 10, is_warmup: true, logged_at: NOW });
+    state = run(state, { type: "removeSet", exerciseKey: "k1", setKey: "s1" });
+    expect(state.exercises[0]!.sets.map((s) => s.key)).toEqual(["s2"]);
+    state = run(state, { type: "removeExercise", exerciseKey: "k1" });
+    expect(state.exercises).toEqual([]);
+  });
+
+  it("setName, setTimes, clear and restore", () => {
+    let state = run(liveWithBench(), { type: "setName", name: "Push day" }, { type: "setTimes", startedAt: "a", endedAt: "b" });
+    expect(state).toMatchObject({ name: "Push day", startedAt: "a", endedAt: "b" });
+    const saved = state;
+    state = run(state, { type: "clear" });
+    expect(state).toEqual(emptyWorkout);
+    expect(run(state, { type: "restore", state: saved })).toEqual(saved);
+  });
+
+  it("addFromCapture appends the items", () => {
+    const item = sessionExercise({ key: "c1", captureId: "cap" });
+    const state = run(liveWithBench(), { type: "addFromCapture", items: [item] });
+    expect(state.exercises.map((e) => e.key)).toEqual(["k1", "c1"]);
+  });
+
+  describe("choosing", () => {
+    const pending = { name: "Cable fly", kind: "weight_reps" as const, main_muscle: "chest" as const, secondary_muscles: [] };
+    const choosing = (): WorkoutState =>
+      run(emptyWorkout, { type: "start", now: NOW }, {
+        type: "addFromCapture",
+        items: [
+          sessionExercise({
+            key: "c1",
+            ref: { type: "choosing", pending, candidates: [] },
+            queued: [values(), values({ reps: 6 })],
+          }),
+        ],
+      });
+
+    it("choose makes the exercise a library one and logs queued sets in order", () => {
+      const lib = exercise({ id: "ex-9", name: "Cable fly" });
+      const state = run(choosing(), { type: "choose", exerciseKey: "c1", exercise: lib, lastTime: [], now: NOW });
+      const ex = state.exercises[0]!;
+      expect(ex.ref).toEqual({ type: "library", exercise: lib });
+      expect(ex.queued).toEqual([]);
+      expect(ex.sets.map((s) => [s.reps, s.logged_at])).toEqual([[8, NOW], [6, NOW]]);
+      expect(new Set(ex.sets.map((s) => s.key)).size).toBe(2);
+    });
+
+    it("notInLibrary makes the exercise pending and logs queued sets", () => {
+      const state = run(choosing(), { type: "notInLibrary", exerciseKey: "c1", now: NOW });
+      const ex = state.exercises[0]!;
+      expect(ex.ref).toEqual({ type: "pending", pending });
+      expect(ex.queued).toEqual([]);
+      expect(ex.sets).toHaveLength(2);
+    });
+  });
+});
+
+describe("rest timer", () => {
+  const logged1 = () => run(liveWithBench(), { type: "logSet", exerciseKey: "k1", values: values(), key: "s1", now: NOW });
+
+  it("counts down from 120", () => {
+    expect(restSecondsLeft(logged1(), new Date(NOW))).toBe(120);
+    expect(restSecondsLeft(logged1(), new Date(at(NOW, 100)))).toBe(20);
+  });
+
+  it("is null with no rest and once endsAt has passed", () => {
+    expect(restSecondsLeft(liveWithBench(), new Date(NOW))).toBeNull();
+    expect(restSecondsLeft(logged1(), new Date(at(NOW, 121)))).toBeNull();
+    expect(restSecondsLeft(logged1(), new Date(at(NOW, 600)))).toBeNull();
+  });
+
+  it("restAdjust moves endsAt and never sets it before now", () => {
+    const plus = run(logged1(), { type: "restAdjust", deltaSeconds: 15, now: NOW });
+    expect(plus.rest).toEqual({ endsAt: at(NOW, 135) });
+    const later = at(NOW, 110);
+    const minus = run(logged1(), { type: "restAdjust", deltaSeconds: -15, now: later });
+    expect(new Date(minus.rest!.endsAt).getTime()).toBeGreaterThanOrEqual(new Date(later).getTime());
+    const far = run(logged1(), { type: "restAdjust", deltaSeconds: -15, now: at(NOW, 119) });
+    expect(new Date(far.rest!.endsAt).getTime()).toBe(new Date(at(NOW, 119)).getTime());
+  });
+
+  it("restSkip clears it", () => {
+    expect(run(logged1(), { type: "restSkip" }).rest).toBeNull();
+  });
+});
+
+describe("nextSetPrefill", () => {
+  it("repeats the last logged set", () => {
+    const ex = sessionExercise({ sets: [logged({ reps: 8, weight: 155, is_warmup: true })] });
+    expect(nextSetPrefill(ex)).toEqual(values({ is_warmup: false }));
+  });
+
+  it("uses last time by position, keeping its unit", () => {
+    const lastTime = [logged({ reps: 10, weight: 135, weight_unit: "kg" }), logged({ reps: 8, weight: 155, weight_unit: "kg" })];
+    const ex = sessionExercise({ lastTime });
+    expect(nextSetPrefill(ex)).toMatchObject({ reps: 10, weight: 135, weight_unit: "kg", is_warmup: false });
+    const second = sessionExercise({ lastTime, sets: [logged()] });
+    // one set logged this session: the last logged set wins over last time
+    expect(nextSetPrefill(second)).toMatchObject({ reps: 8, weight: 155, weight_unit: "lb" });
+  });
+
+  it("is empty with lb and mi when there is nothing to copy", () => {
+    expect(nextSetPrefill(sessionExercise())).toEqual({
+      reps: null,
+      weight: null,
+      weight_unit: "lb",
+      seconds: null,
+      distance: null,
+      distance_unit: "mi",
+      is_warmup: false,
+    });
+  });
+});
+
+describe("canLogSet and kindOf", () => {
+  const withKind = (kind: Exercise["kind"]) => sessionExercise({ ref: { type: "library", exercise: exercise({ kind }) } });
+
+  it("weight_reps needs reps and weight", () => {
+    const ex = withKind("weight_reps");
+    expect(canLogSet(ex, values())).toBe(true);
+    expect(canLogSet(ex, values({ reps: 0 }))).toBe(false);
+    expect(canLogSet(ex, values({ weight: null }))).toBe(false);
+    expect(canLogSet(ex, values({ weight: 0 }))).toBe(false);
+  });
+
+  it("bodyweight needs reps only", () => {
+    const ex = withKind("bodyweight");
+    expect(canLogSet(ex, values({ weight: null }))).toBe(true);
+    expect(canLogSet(ex, values({ reps: null }))).toBe(false);
+  });
+
+  it("hold and cardio need seconds", () => {
+    for (const kind of ["hold", "cardio"] as const) {
+      const ex = withKind(kind);
+      expect(canLogSet(ex, values({ reps: null, weight: null, seconds: 30 }))).toBe(true);
+      expect(canLogSet(ex, values({ seconds: 0 }))).toBe(false);
+      expect(canLogSet(ex, values({ seconds: null }))).toBe(false);
+    }
+  });
+
+  it("is false while choosing, and kindOf reads the pending kind", () => {
+    const pending = { name: "X", kind: "hold" as const, main_muscle: null, secondary_muscles: [] };
+    const ex = sessionExercise({ ref: { type: "choosing", pending, candidates: [] } });
+    expect(canLogSet(ex, values({ seconds: 30 }))).toBe(false);
+    expect(kindOf(ex)).toBe("hold");
+    expect(kindOf(sessionExercise({ ref: { type: "pending", pending } }))).toBe("hold");
+    expect(kindOf(withKind("cardio"))).toBe("cardio");
+  });
+});
+
+describe("finish rules", () => {
+  const stateWithSetAt = (loggedAt: string): WorkoutState => ({
+    ...liveWithBench(),
+    exercises: [sessionExercise({ sets: [logged({ logged_at: loggedAt })] })],
+  });
+  const now = new Date(NOW);
+
+  it("finishEndTime is now when the last set is recent", () => {
+    expect(finishEndTime(stateWithSetAt(at(NOW, -600)), now)).toEqual(now);
+  });
+
+  it("finishEndTime is last set + 2 min when it is over 30 min old", () => {
+    const last = at(NOW, -3 * 3600);
+    expect(finishEndTime(stateWithSetAt(last), now).toISOString()).toBe(at(last, 120));
+  });
+
+  it("finishEndTime uses the newest set across exercises and is now with none", () => {
+    const state: WorkoutState = {
+      ...liveWithBench(),
+      exercises: [
+        sessionExercise({ key: "a", sets: [logged({ logged_at: at(NOW, -7200) })] }),
+        sessionExercise({ key: "b", sets: [logged({ logged_at: at(NOW, -60) })] }),
+      ],
+    };
+    expect(finishEndTime(state, now)).toEqual(now);
+    expect(finishEndTime(liveWithBench(), now)).toEqual(now);
+  });
+
+  it("canFinish needs a set and no choosing exercise", () => {
+    expect(canFinish(liveWithBench())).toBe(false);
+    expect(canFinish(stateWithSetAt(NOW))).toBe(true);
+    const pending = { name: "X", kind: "weight_reps" as const, main_muscle: null, secondary_muscles: [] };
+    const withChoosing: WorkoutState = {
+      ...stateWithSetAt(NOW),
+      exercises: [...stateWithSetAt(NOW).exercises, sessionExercise({ key: "c", ref: { type: "choosing", pending, candidates: [] } })],
+    };
+    expect(canFinish(withChoosing)).toBe(false);
+  });
+});
+
+describe("saveWorkoutPayload", () => {
+  it("drops empty exercises, splits library and pending, keeps set order", () => {
+    const pending = { name: "Sled push", kind: "cardio" as const, main_muscle: null, secondary_muscles: [] };
+    const state: WorkoutState = {
+      ...liveWithBench(),
+      exercises: [
+        sessionExercise({ key: "a", sets: [logged({ key: "1", reps: 5 }), logged({ key: "2", reps: 3 })] }),
+        sessionExercise({ key: "empty" }),
+        sessionExercise({ key: "p", ref: { type: "pending", pending }, sets: [logged({ key: "3", reps: null, weight: null, seconds: 60 })] }),
+      ],
+    };
+    const payload = saveWorkoutPayload(state);
+    expect(payload).toHaveLength(2);
+    expect(payload[0]!.exercise_id).toBe("ex-1");
+    expect(payload[0]!.new_exercise).toBeNull();
+    expect(payload[0]!.sets.map((s) => s.reps)).toEqual([5, 3]);
+    expect(payload[0]!.sets[0]).not.toHaveProperty("key");
+    expect(payload[0]!.sets[0]).toHaveProperty("logged_at");
+    expect(payload[1]!.exercise_id).toBeNull();
+    expect(payload[1]!.new_exercise).toEqual(pending);
+  });
+});
+
+describe("workoutDisplayName", () => {
+  const sets = (main: CountedSet["main_muscle"], n: number): CountedSet[] =>
+    Array.from({ length: n }, () => ({ is_warmup: false, main_muscle: main, secondary_muscles: [] }));
+
+  it("names the workout by its top two groups", () => {
+    const counts = countMuscles([...sets("chest", 6), ...sets("triceps", 3), ...sets("biceps", 1)]);
+    expect(workoutDisplayName(null, counts)).toBe("Chest & triceps");
+  });
+
+  it("uses one group when only one is trained, and multi-word groups read naturally", () => {
+    expect(workoutDisplayName(null, countMuscles(sets("upper_back", 2)))).toBe("Upper back");
+    expect(workoutDisplayName(null, countMuscles([...sets("chest", 3), ...sets("upper_back", 2)]))).toBe("Chest & upper back");
+  });
+
+  it("prefers a stored name", () => {
+    expect(workoutDisplayName("Leg day", countMuscles(sets("chest", 3)))).toBe("Leg day");
+  });
+
+  it("falls back to Workout", () => {
+    expect(workoutDisplayName(null, countMuscles([]))).toBe("Workout");
+    expect(workoutDisplayName("  ", countMuscles([]))).toBe("Workout");
+  });
+});

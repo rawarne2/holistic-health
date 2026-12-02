@@ -10,3 +10,4 @@ export * from "./match";
 export * from "./modify";
 export * from "./muscles";
 export * from "./tray";
+export * from "./workout";
