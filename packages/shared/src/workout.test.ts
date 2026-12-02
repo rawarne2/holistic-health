@@ -206,12 +206,19 @@ describe("nextSetPrefill", () => {
   });
 
   it("uses last time by position, keeping its unit", () => {
-    const lastTime = [logged({ reps: 10, weight: 135, weight_unit: "kg" }), logged({ reps: 8, weight: 155, weight_unit: "kg" })];
-    const ex = sessionExercise({ lastTime });
-    expect(nextSetPrefill(ex)).toMatchObject({ reps: 10, weight: 135, weight_unit: "kg", is_warmup: false });
-    const second = sessionExercise({ lastTime, sets: [logged()] });
-    // one set logged this session: the last logged set wins over last time
-    expect(nextSetPrefill(second)).toMatchObject({ reps: 8, weight: 155, weight_unit: "lb" });
+    const lastTime = [
+      logged({ reps: 10, weight: 135, weight_unit: "kg" }),
+      logged({ reps: 8, weight: 155, weight_unit: "kg" }),
+      logged({ reps: 6, weight: 165, weight_unit: "kg" }),
+    ];
+    expect(nextSetPrefill(sessionExercise({ lastTime }))).toMatchObject({ reps: 10, weight: 135, weight_unit: "kg", is_warmup: false });
+    const one = sessionExercise({ lastTime, sets: [logged({ reps: 10, weight: 140, weight_unit: "lb" })] });
+    expect(nextSetPrefill(one)).toMatchObject({ reps: 8, weight: 155, weight_unit: "kg", is_warmup: false });
+    const three = sessionExercise({
+      lastTime,
+      sets: [logged({ reps: 10, weight: 140 }), logged({ reps: 9, weight: 145 }), logged({ reps: 7, weight: 150, is_warmup: true })],
+    });
+    expect(nextSetPrefill(three)).toMatchObject({ reps: 7, weight: 150, weight_unit: "lb", is_warmup: false });
   });
 
   it("is empty with lb and mi when there is nothing to copy", () => {

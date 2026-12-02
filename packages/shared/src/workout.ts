@@ -140,9 +140,9 @@ const EMPTY_VALUES: SetValues = {
   is_warmup: false,
 };
 
-/** The next set's starting values: the last set logged this session, else the first set from last time, else empty. */
+/** The next set's starting values: last time's set at the same position, else the last set logged this session, else empty. */
 export function nextSetPrefill(ex: SessionExercise): SetValues {
-  const source = ex.sets[ex.sets.length - 1] ?? ex.lastTime?.[ex.sets.length];
+  const source = ex.lastTime?.[ex.sets.length] ?? ex.sets[ex.sets.length - 1];
   if (!source) return { ...EMPTY_VALUES };
   return {
     reps: source.reps,
