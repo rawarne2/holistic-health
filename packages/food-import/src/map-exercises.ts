@@ -12,7 +12,7 @@ export type DatasetExercise = {
 };
 
 /** A name containing any of these as a whole word or phrase is timed, not counted in reps. */
-export const HOLD_WORDS = ["plank", "hold", "wall sit", "hang", "l-sit", "hollow"];
+export const HOLD_WORDS = ["plank", "hold", "wall sit", "dead hang", "l-sit", "hollow"];
 
 const HOLD_PATTERNS = HOLD_WORDS.map((word) => new RegExp(`(?<![a-z0-9])${word}(?![a-z0-9])`));
 
@@ -112,15 +112,17 @@ export type ExerciseRow = {
   instruction_steps: string[];
 };
 
-/** `assigned` replaces the group-level muscles when the AI refined them. */
+/** `assigned` replaces the group-level muscles when the AI refined them. Cardio rows never carry muscles. */
 export function exerciseRow(ex: DatasetExercise, assigned: AssignedMuscles | null): ExerciseRow {
-  const muscles = assigned ? normalizeMuscles(assigned.main, assigned.secondary) : groupLevelMuscles(ex);
+  const kind = kindFor(ex);
+  const found = assigned ? normalizeMuscles(assigned.main, assigned.secondary) : groupLevelMuscles(ex);
+  const muscles = kind === "cardio" ? { main: null, secondary: [] } : found;
   return {
     source: "exercisedb",
     source_ref: ex.id,
     owner_id: null,
     name: ex.name.trim(),
-    kind: kindFor(ex),
+    kind,
     body_part: ex.body_part,
     equipment: ex.equipment,
     main_muscle: muscles.main,

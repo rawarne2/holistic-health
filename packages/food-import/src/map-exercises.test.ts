@@ -33,6 +33,10 @@ describe("kindFor", () => {
     expect(kindFor(exercise({ name: "hanging leg raise", equipment: "body weight" }))).toBe("bodyweight");
   });
 
+  it.each(["hang clean", "hang snatch"])("keeps %s as weight_reps", (name) => {
+    expect(kindFor(exercise({ name, equipment: "barbell" }))).toBe("weight_reps");
+  });
+
   it("is weight_reps otherwise", () => {
     expect(kindFor(exercise({ name: "barbell curl", equipment: "barbell", target: "biceps" }))).toBe("weight_reps");
   });
@@ -86,5 +90,22 @@ describe("exerciseRow", () => {
     const row = exerciseRow(exercise({ body_part: "cardio", target: "cardiovascular system", secondary_muscles: [] }), null);
     expect(row.kind).toBe("cardio");
     expect(row.main_muscle).toBeNull();
+  });
+
+  it("drops the dataset muscles of a cardio exercise", () => {
+    const row = exerciseRow(
+      exercise({ body_part: "cardio", target: "quads", secondary_muscles: ["calves", "hamstrings"] }),
+      null,
+    );
+    expect(row.kind).toBe("cardio");
+    expect(row.main_muscle).toBeNull();
+    expect(row.secondary_muscles).toEqual([]);
+  });
+
+  it("drops the AI-assigned muscles of a cardio exercise but still flags muscles_from_ai", () => {
+    const row = exerciseRow(exercise({ body_part: "cardio" }), { id: "0001", main: "quads", secondary: ["calves"] });
+    expect(row.main_muscle).toBeNull();
+    expect(row.secondary_muscles).toEqual([]);
+    expect(row.muscles_from_ai).toBe(true);
   });
 });
