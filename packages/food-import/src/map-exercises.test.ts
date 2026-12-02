@@ -25,6 +25,14 @@ describe("kindFor", () => {
     expect(kindFor(exercise({ name: "front plank", equipment: "body weight" }))).toBe("hold");
   });
 
+  it.each(["dead hang", "front plank", "wall sit", "l-sit hold"])("is hold for %s", (name) => {
+    expect(kindFor(exercise({ name, equipment: "body weight" }))).toBe("hold");
+  });
+
+  it("matches hold words as whole words, so hanging leg raise stays bodyweight", () => {
+    expect(kindFor(exercise({ name: "hanging leg raise", equipment: "body weight" }))).toBe("bodyweight");
+  });
+
   it("is weight_reps otherwise", () => {
     expect(kindFor(exercise({ name: "barbell curl", equipment: "barbell", target: "biceps" }))).toBe("weight_reps");
   });

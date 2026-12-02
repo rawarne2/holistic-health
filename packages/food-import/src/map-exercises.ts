@@ -11,14 +11,16 @@ export type DatasetExercise = {
   instruction_steps: { en: string[] };
 };
 
-/** A name containing any of these is timed, not counted in reps. */
+/** A name containing any of these as a whole word or phrase is timed, not counted in reps. */
 export const HOLD_WORDS = ["plank", "hold", "wall sit", "hang", "l-sit", "hollow"];
+
+const HOLD_PATTERNS = HOLD_WORDS.map((word) => new RegExp(`(?<![a-z0-9])${word}(?![a-z0-9])`));
 
 /** Hold wins over bodyweight; cardio is decided by the body part. */
 export function kindFor(ex: DatasetExercise): ExerciseKind {
   if (ex.body_part.toLowerCase() === "cardio") return "cardio";
   const name = ex.name.toLowerCase();
-  if (HOLD_WORDS.some((word) => name.includes(word))) return "hold";
+  if (HOLD_PATTERNS.some((pattern) => pattern.test(name))) return "hold";
   if (ex.equipment.toLowerCase() === "body weight") return "bodyweight";
   return "weight_reps";
 }
