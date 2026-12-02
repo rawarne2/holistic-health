@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@hh/shared": "*",
     "@supabase/supabase-js": "^2.119.0"
   },
   "devDependencies": {
