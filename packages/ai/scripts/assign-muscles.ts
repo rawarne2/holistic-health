@@ -51,8 +51,8 @@ if (!UUID.test(USAGE_USER_ID)) {
 const gemini = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
 const supabase = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
-/** An ai_usage row without its user id, which comes from the env when the row is inserted. */
-type UsageRow = { route: "exercise-muscles"; model: string; input_tokens: number; output_tokens: number; cache_read_tokens: number; cost_usd: number };
+/** An ai_usage row without its user id and route, which are added when the row is inserted. */
+type UsageRow = { model: string; input_tokens: number; output_tokens: number; cache_read_tokens: number; cost_usd: number };
 
 type PendingUsage = { batch: string; row: UsageRow };
 
@@ -78,10 +78,21 @@ function saveProgress(progress: Progress) {
   renameSync(temp, progressPath);
 }
 
-/** Tries the insert twice. The error code is printed, never the message, which can echo the user id. */
-async function recordUsage(batch: string, row: UsageRow): Promise<boolean> {
+/**
+ * Inserts the batch's ai_usage row once: the route names the batch, so a row already stored for it
+ * (an insert that committed before the pending entry was cleared) counts as done. Tries twice.
+ * The error code is printed, never the message, which can echo the user id.
+ */
+async function recordUsage({ batch, row }: PendingUsage): Promise<boolean> {
+  const route = `exercise-muscles:${batch}`;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { error } = await supabase.from("ai_usage").insert({ ...row, user_id: USAGE_USER_ID });
+    const existing = await supabase.from("ai_usage").select("id").eq("user_id", USAGE_USER_ID).eq("route", route).limit(1);
+    if (existing.error) {
+      console.log(`batch ${batch}: ai_usage lookup failed (code ${existing.error.code})`);
+      continue;
+    }
+    if (existing.data.length > 0) return true;
+    const { error } = await supabase.from("ai_usage").insert({ ...row, route, user_id: USAGE_USER_ID });
     if (!error) return true;
     console.log(`batch ${batch}: ai_usage insert failed (code ${error.code})`);
   }
@@ -148,7 +159,7 @@ const inputs: MuscleInput[] = exercises.map((ex) => {
 mkdirSync(outDir, { recursive: true });
 const progress = loadProgress();
 for (const entry of [...progress.pending_usage]) {
-  if (!(await recordUsage(entry.batch, entry.row))) continue;
+  if (!(await recordUsage(entry))) continue;
   progress.pending_usage = progress.pending_usage.filter((queued) => queued !== entry);
   saveProgress(progress);
 }
@@ -170,7 +181,6 @@ async function waitForRateLimit() {
 /** Adds a call's tokens and cost to the totals and queues its ai_usage row; the caller saves, then inserts. */
 function addUsage(batch: string, model: string, usage: TokenUsage): PendingUsage {
   const row: UsageRow = {
-    route: "exercise-muscles",
     model,
     input_tokens: usage.input_tokens,
     output_tokens: usage.output_tokens,
@@ -225,7 +235,7 @@ for (let start = 0; start < pending.length; start += BATCH) {
   for (const result of checked) progress.results[result.id] = result;
   const usageEntry = spent ? addUsage(label, spent.model, spent.usage) : null;
   saveProgress(progress);
-  if (usageEntry && (await recordUsage(label, usageEntry.row))) {
+  if (usageEntry && (await recordUsage(usageEntry))) {
     progress.pending_usage = progress.pending_usage.filter((entry) => entry !== usageEntry);
     saveProgress(progress);
   }
