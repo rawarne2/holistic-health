@@ -1,4 +1,4 @@
-import { trayItemsFromCapture } from '@hh/shared';
+import { sessionFromCapture, trayItemsFromCapture } from '@hh/shared';
 import { useMutation } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -12,6 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
+import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { useTheme } from '@/hooks/use-theme';
 import { postCapture } from '@/lib/api';
 import { prepareImage } from '@/lib/image';
@@ -25,6 +26,7 @@ export default function CaptureScreen() {
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [nothingFound, setNothingFound] = useState(false);
   const { dispatch } = useTray();
+  const { workout, dispatch: workoutDispatch } = useWorkout();
   // Set when the screen closes (Close, swipe down, Search instead): a capture that finishes
   // after you left, even during the closing animation, must not fill the tray or open it over
   // another screen.
@@ -32,6 +34,8 @@ export default function CaptureScreen() {
   // Set from the tap that starts a capture until it settles, so a quick second tap (before the
   // buttons re-render as disabled) cannot send a second request.
   const sending = useRef(false);
+  // Guards the Add-to-workout button from a double tap before the screen leaves.
+  const addingToWorkout = useRef(false);
   useEffect(() => {
     // Reset on mount too, for development's Strict Mode, which unmounts and remounts once.
     abandoned.current = false;
@@ -66,6 +70,22 @@ export default function CaptureScreen() {
     // Put the keyboard away so the progress message and any error are in view.
     Keyboard.dismiss();
     capture.mutate({ text: note });
+  }
+
+  // The capture turned out to be a workout: start one if none is running, add these exercises, and open it.
+  function addToWorkout() {
+    const response = capture.data;
+    if (!response || response.draft.kind !== 'workout' || !response.draft.workout) return;
+    if (addingToWorkout.current) return;
+    const items = sessionFromCapture(response.draft.workout, response.exercise_matches, response.capture_id, newWorkoutKey, new Date());
+    if (items.length === 0) return;
+    addingToWorkout.current = true;
+    abandoned.current = true;
+    if (!(workout.mode === 'live' && workout.startedAt !== null)) {
+      workoutDispatch({ type: 'start', now: new Date().toISOString() });
+    }
+    workoutDispatch({ type: 'addFromCapture', items });
+    router.replace('/workout');
   }
 
   function close() {
@@ -157,7 +177,27 @@ export default function CaptureScreen() {
           {nothingFound ? (
             <ThemedText>None of the food found can be logged. Try another photo or type what you ate.</ThemedText>
           ) : null}
-          {capture.data && capture.data.draft.kind !== 'meal' ? <DraftView draft={capture.data.draft} /> : null}
+          {capture.data &&
+          capture.data.draft.kind === 'workout' &&
+          capture.data.draft.workout &&
+          capture.data.draft.workout.exercises.length > 0 ? (
+            <ThemedView type="backgroundElement" style={styles.workoutCard}>
+              <ThemedText type="smallBold">This is a workout</ThemedText>
+              {capture.data.draft.workout.exercises.map((exercise, index) => (
+                <ThemedText key={`${exercise.name}-${index}`}>
+                  {exercise.name}
+                  {exercise.sets.length > 0
+                    ? `: ${exercise.sets
+                        .map((set) => `${set.reps ?? '?'} reps${set.weight === null ? '' : ` at ${set.weight} ${set.weight_unit}`}`)
+                        .join(', ')}`
+                    : ' (no sets yet)'}
+                </ThemedText>
+              ))}
+              <Button label="Add to workout" onPress={addToWorkout} />
+            </ThemedView>
+          ) : capture.data && capture.data.draft.kind !== 'meal' ? (
+            <DraftView draft={capture.data.draft} />
+          ) : null}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
@@ -169,5 +209,6 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.three },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16, minHeight: 80, textAlignVertical: 'top' },
+  workoutCard: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
   error: { color: '#D92D20' },
 });

@@ -10,28 +10,44 @@ import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
+import { WorkoutRow } from '@/components/workout/workout-row';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
+import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { useTheme } from '@/hooks/use-theme';
-import { dayKey } from '@/lib/day';
+import { dayKey, dayRange } from '@/lib/day';
 import { deleteMeal, mealsForDay, type Meal } from '@/lib/meals';
+import { deleteWorkout, workoutsBetween, type LoggedWorkout } from '@/lib/workouts';
 
 const UNDO_MS = 5000;
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+// What a pending delete is removing. Both kinds share the one 5-second undo window.
+type DeleteTarget = { kind: 'meal'; meal: Meal } | { kind: 'workout'; workout: LoggedWorkout };
+const targetId = (target: DeleteTarget) => (target.kind === 'meal' ? target.meal.id : target.workout.id);
+
 export default function TodayScreen() {
   const queryClient = useQueryClient();
   const { tray, dispatch } = useTray();
+  const { workout, dispatch: workoutDispatch } = useWorkout();
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const workoutBarSpace = useWorkoutBarSpace();
   const today = dayKey(new Date());
+  const running = workout.mode === 'live' && workout.startedAt !== null;
   const meals = useQuery({ queryKey: ['meals', today], queryFn: () => mealsForDay(new Date()) });
+  const workouts = useQuery({
+    queryKey: ['workouts', 'day', today],
+    queryFn: () => {
+      const { start, end } = dayRange(new Date());
+      return workoutsBetween(new Date(start), new Date(end));
+    },
+  });
 
-  // A deleted meal disappears at once but is only removed for real after the undo window.
-  const [pendingDelete, setPendingDelete] = useState<Meal | null>(null);
+  // A deleted entry disappears at once but is only removed for real after the undo window.
+  const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -39,26 +55,31 @@ export default function TodayScreen() {
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
-  async function removeForReal(meal: Meal) {
+  async function removeForReal(target: DeleteTarget) {
     try {
-      await deleteMeal(meal.id);
+      if (target.kind === 'meal') await deleteMeal(target.meal.id);
+      else await deleteWorkout(target.workout.id);
     } catch (error) {
       setDeleteError(error instanceof Error ? error.message : 'Could not delete that entry.');
     }
-    setPendingDelete((current) => (current?.id === meal.id ? null : current));
-    await queryClient.invalidateQueries({ queryKey: ['meals'] });
-    await queryClient.invalidateQueries({ queryKey: ['foods'] });
+    setPendingDelete((current) => (current && targetId(current) === targetId(target) ? null : current));
+    if (target.kind === 'meal') {
+      await queryClient.invalidateQueries({ queryKey: ['meals'] });
+      await queryClient.invalidateQueries({ queryKey: ['foods'] });
+    } else {
+      await queryClient.invalidateQueries({ queryKey: ['workouts'] });
+    }
   }
 
-  function startDelete(meal: Meal) {
+  function startDelete(target: DeleteTarget) {
     setDeleteError(null);
     if (timer.current) clearTimeout(timer.current);
     if (pendingDelete) void removeForReal(pendingDelete); // only one undo at a time
     // Don't leave the tray editing a meal that is going away. Undo brings the meal back but leaves the tray
     // cleared; tap the meal again to edit it.
-    if (tray.editingMealId === meal.id) dispatch({ type: 'clear' });
-    setPendingDelete(meal);
-    timer.current = setTimeout(() => void removeForReal(meal), UNDO_MS);
+    if (target.kind === 'meal' && tray.editingMealId === target.meal.id) dispatch({ type: 'clear' });
+    setPendingDelete(target);
+    timer.current = setTimeout(() => void removeForReal(target), UNDO_MS);
   }
 
   function undoDelete() {
@@ -66,8 +87,19 @@ export default function TodayScreen() {
     setPendingDelete(null);
   }
 
+  function repeat(logged: LoggedWorkout) {
+    if (running) return;
+    workoutDispatch({
+      type: 'startFrom',
+      now: new Date().toISOString(),
+      exercises: logged.exercises.map(({ exercise, sets }) => ({ exercise, lastTime: sets })),
+      newKey: newWorkoutKey,
+    });
+    router.push('/workout');
+  }
+
   function openForEdit(meal: Meal) {
-    if (pendingDelete?.id === meal.id) return; // already deleted, just waiting out the undo window
+    if (pendingDelete?.kind === 'meal' && pendingDelete.meal.id === meal.id) return; // already deleted, waiting out the undo
     if (tray.editingMealId === meal.id) {
       router.push('/tray'); // the tray already holds this meal
       return;
@@ -89,8 +121,19 @@ export default function TodayScreen() {
     ]);
   }
 
-  const visible = (meals.data ?? []).filter((meal) => meal.id !== pendingDelete?.id);
-  const totals = sumNutrients(visible.flatMap((meal) => meal.meal_items));
+  const deletedId = pendingDelete ? targetId(pendingDelete) : null;
+  const visibleMeals = (meals.data ?? []).filter((meal) => meal.id !== deletedId);
+  const visibleWorkouts = (workouts.data ?? []).filter((logged) => logged.id !== deletedId);
+  const totals = sumNutrients(visibleMeals.flatMap((meal) => meal.meal_items));
+
+  // One timeline, earliest first, by when the meal was eaten or the workout started.
+  type Entry = ({ kind: 'meal'; meal: Meal } | { kind: 'workout'; workout: LoggedWorkout }) & { at: number };
+  const entries: Entry[] = [
+    ...visibleMeals.map((meal): Entry => ({ kind: 'meal', meal, at: new Date(meal.eaten_at).getTime() })),
+    ...visibleWorkouts.map((logged): Entry => ({ kind: 'workout', workout: logged, at: new Date(logged.started_at).getTime() })),
+  ].sort((a, b) => a.at - b.at);
+
+  const nothing = meals.isSuccess && workouts.isSuccess && entries.length === 0 && !running;
 
   return (
     <ThemedView style={styles.container}>
@@ -132,51 +175,78 @@ export default function TodayScreen() {
           ) : null}
           {deleteError ? <ThemedText style={styles.error}>{deleteError}</ThemedText> : null}
           {meals.isError ? <ThemedText style={styles.error}>{meals.error.message}</ThemedText> : null}
+          {workouts.isError ? <ThemedText style={styles.error}>{workouts.error.message}</ThemedText> : null}
 
-          {meals.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
-          {meals.isSuccess && visible.length === 0 ? (
+          {running ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Workout in progress"
+              accessibilityHint="Opens the workout you are logging"
+              onPress={() => router.push('/workout')}>
+              <ThemedView type="backgroundElement" style={styles.inProgress}>
+                <ThemedText type="smallBold">Workout in progress</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Tap to keep logging.
+                </ThemedText>
+              </ThemedView>
+            </Pressable>
+          ) : null}
+
+          {meals.isPending || workouts.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
+          {nothing ? (
             <View style={styles.empty}>
               <ThemedText themeColor="textSecondary">Nothing logged yet.</ThemedText>
               <Button label="Log food" onPress={() => router.navigate('/food')} />
             </View>
           ) : null}
 
-          {visible.map((meal) => (
-            <ThemedView key={meal.id} type="backgroundElement" style={styles.mealCard}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Edit ${meal.meal_type}, ${timeOf(meal.eaten_at)}`}
-                onPress={() => openForEdit(meal)}
-                style={styles.mealBody}>
-                <View style={styles.mealHeader}>
-                  <ThemedText type="smallBold">
-                    {capitalize(meal.meal_type)} · {timeOf(meal.eaten_at)}
-                  </ThemedText>
-                </View>
-                {meal.meal_items.map((item) => (
-                  <View key={item.id} style={styles.item}>
-                    <View style={styles.itemText}>
-                      <ThemedText>{item.name}</ThemedText>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {[item.detail, item.portion_label].filter(Boolean).join(' · ')}
-                        {item.numbers_from === 'estimate' ? ' · estimated' : ''}
-                      </ThemedText>
-                    </View>
-                    <ThemedText type="smallBold">{Math.round(item.kcal)} kcal</ThemedText>
+          {entries.map((entry) =>
+            entry.kind === 'workout' ? (
+              <WorkoutRow
+                key={`w-${entry.workout.id}`}
+                workout={entry.workout}
+                onPress={() => router.push({ pathname: '/workout-edit', params: { id: entry.workout.id } })}
+                onSameAsLastTime={() => repeat(entry.workout)}
+                sameDisabled={running}
+                onDelete={() => startDelete({ kind: 'workout', workout: entry.workout })}
+              />
+            ) : (
+              <ThemedView key={`m-${entry.meal.id}`} type="backgroundElement" style={styles.mealCard}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit ${entry.meal.meal_type}, ${timeOf(entry.meal.eaten_at)}`}
+                  onPress={() => openForEdit(entry.meal)}
+                  style={styles.mealBody}>
+                  <View style={styles.mealHeader}>
+                    <ThemedText type="smallBold">
+                      {capitalize(entry.meal.meal_type)} · {timeOf(entry.meal.eaten_at)}
+                    </ThemedText>
                   </View>
-                ))}
-              </Pressable>
-              {/* A sibling of the tappable body, so tapping Delete never opens the editor. */}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Delete ${meal.meal_type}`}
-                hitSlop={Spacing.two}
-                onPress={() => startDelete(meal)}
-                style={styles.deleteLink}>
-                <ThemedText type="linkPrimary">Delete</ThemedText>
-              </Pressable>
-            </ThemedView>
-          ))}
+                  {entry.meal.meal_items.map((item) => (
+                    <View key={item.id} style={styles.item}>
+                      <View style={styles.itemText}>
+                        <ThemedText>{item.name}</ThemedText>
+                        <ThemedText type="small" themeColor="textSecondary">
+                          {[item.detail, item.portion_label].filter(Boolean).join(' · ')}
+                          {item.numbers_from === 'estimate' ? ' · estimated' : ''}
+                        </ThemedText>
+                      </View>
+                      <ThemedText type="smallBold">{Math.round(item.kcal)} kcal</ThemedText>
+                    </View>
+                  ))}
+                </Pressable>
+                {/* A sibling of the tappable body, so tapping Delete never opens the editor. */}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${entry.meal.meal_type}`}
+                  hitSlop={Spacing.two}
+                  onPress={() => startDelete({ kind: 'meal', meal: entry.meal })}
+                  style={styles.deleteLink}>
+                  <ThemedText type="linkPrimary">Delete</ThemedText>
+                </Pressable>
+              </ThemedView>
+            ),
+          )}
         </ScrollView>
       </SafeAreaView>
       <WorkoutBar />
@@ -194,6 +264,7 @@ const styles = StyleSheet.create({
   mealBody: { padding: Spacing.three, gap: Spacing.two },
   deleteLink: { position: 'absolute', top: Spacing.three, right: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
+  inProgress: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
   undo: {
     flexDirection: 'row',
     justifyContent: 'space-between',

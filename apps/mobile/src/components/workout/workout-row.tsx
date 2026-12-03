@@ -28,10 +28,12 @@ type Props = {
   /** Starts a live workout prefilled from this one. Disabled while a workout is already running. */
   onSameAsLastTime: () => void;
   sameDisabled?: boolean;
+  /** When given, a Delete link is shown in the action row. Today uses it; the Train list does not. */
+  onDelete?: () => void;
 };
 
 /** One past workout: its name, when, how long, how many sets, and its top muscle groups. */
-export function WorkoutRow({ workout, onPress, onSameAsLastTime, sameDisabled = false }: Props) {
+export function WorkoutRow({ workout, onPress, onSameAsLastTime, sameDisabled = false, onDelete }: Props) {
   const counted: CountedSet[] = workout.exercises.flatMap(({ exercise, sets }) =>
     sets.map((set) => ({
       is_warmup: set.is_warmup,
@@ -61,6 +63,7 @@ export function WorkoutRow({ workout, onPress, onSameAsLastTime, sameDisabled = 
       </Pressable>
       <View style={styles.action}>
         <TextLink label="Same as last time" disabled={sameDisabled} onPress={onSameAsLastTime} />
+        {onDelete ? <TextLink label="Delete" onPress={onDelete} /> : null}
       </View>
     </ThemedView>
   );
@@ -69,5 +72,5 @@ export function WorkoutRow({ workout, onPress, onSameAsLastTime, sameDisabled = 
 const styles = StyleSheet.create({
   card: { borderRadius: Spacing.three },
   body: { padding: Spacing.three, gap: Spacing.one },
-  action: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
+  action: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
 });

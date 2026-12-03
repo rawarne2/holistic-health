@@ -10,29 +10,11 @@ type Props = {
 };
 
 /**
- * A workout or "unclear" draft from the capture API, shown read-only until workout logging
- * arrives in slice 6. Meals go straight into the tray instead.
+ * An "unclear" draft from the capture API, shown read-only: the AI could not tell what it was.
+ * Meals go straight into the tray; a workout draft is handled by the capture screen's "Add to workout".
  */
 export function DraftView({ draft }: Props) {
   if (draft.kind === 'meal') return null;
-
-  if (draft.kind === 'workout' && draft.workout) {
-    return (
-      <ThemedView type="backgroundElement" style={styles.card}>
-        <ThemedText type="smallBold">Workout</ThemedText>
-        {draft.workout.exercises.map((exercise, index) => (
-          <ThemedText key={`${exercise.name}-${index}`}>
-            {exercise.name}
-            {exercise.sets.length > 0
-              ? `: ${exercise.sets
-                  .map((set) => `${set.reps ?? '?'} reps${set.weight === null ? '' : ` at ${set.weight} ${set.weight_unit}`}`)
-                  .join(', ')}`
-              : ' (no sets yet)'}
-          </ThemedText>
-        ))}
-      </ThemedView>
-    );
-  }
 
   return (
     <ThemedView type="backgroundElement" style={styles.card}>
