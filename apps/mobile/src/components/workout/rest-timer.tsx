@@ -23,7 +23,7 @@ export const restClock = (seconds: number) => `${Math.floor(seconds / 60)}:${Str
  * Module-wide, so they outlive the workout screen and the bar, which swap as you move between them, and reset
  * only when the app process starts.
  * - countedDown: the rest end some timer has seen with time still left.
- * - alerted: the rest end that has already vibrated.
+ * - alerted: the rest end that has already vibrated, or that the person ended with −15 or Skip.
  * - adjustedAt: when −15 or +15 was last tapped, in ms. A deadline it left after that moment was counting
  *   down at the tap, even if it runs out before any timer's effect sees it.
  */
@@ -64,10 +64,21 @@ export function RestTimer({ state, dispatch }: Props) {
   const left = useRestSecondsLeft(state, now);
   if (left === null) return null;
 
+  const endsAt = state.rest?.endsAt ?? null;
+
   const adjust = (deltaSeconds: number) => {
     const tap = new Date();
     adjustedAt = tap.getTime();
+    const current = endsAt ? new Date(endsAt).getTime() : tap.getTime();
+    // No time left: the reducer clamps the deadline to the tap, which can equal the current deadline, so mark
+    // that deadline handled instead of relying on it changing.
+    if (Math.max(tap.getTime(), current) + deltaSeconds * 1000 <= tap.getTime()) alerted = tap.toISOString();
     dispatch({ type: 'restAdjust', deltaSeconds, now: tap.toISOString() });
+  };
+
+  const skip = () => {
+    alerted = endsAt;
+    dispatch({ type: 'restSkip' });
   };
 
   return (
@@ -78,7 +89,7 @@ export function RestTimer({ state, dispatch }: Props) {
       <View style={styles.actions}>
         <Action label={`−${REST_STEP_SECONDS}`} spoken={`${REST_STEP_SECONDS} seconds less`} onPress={() => adjust(-REST_STEP_SECONDS)} />
         <Action label={`+${REST_STEP_SECONDS}`} spoken={`${REST_STEP_SECONDS} seconds more`} onPress={() => adjust(REST_STEP_SECONDS)} />
-        <Action label="Skip" spoken="Skip rest" onPress={() => dispatch({ type: 'restSkip' })} />
+        <Action label="Skip" spoken="Skip rest" onPress={skip} />
       </View>
     </ThemedView>
   );
