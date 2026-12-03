@@ -149,7 +149,18 @@ export function normalizeMealItem(item: MealItemDraft): MealItemDraft {
   };
 }
 
-/** A workout exercise tidied for use: trimmed name and equipment, search terms (the name, with equipment first, if none), and known muscle ids only. */
+/** The number, or null when it is negative (the database rejects negatives; a bad guess should not cost the whole capture). */
+const nonNegative = (n: number | null): number | null => (n !== null && n < 0 ? null : n);
+
+const normalizeWorkoutSet = (set: WorkoutSetDraft): WorkoutSetDraft => ({
+  ...set,
+  reps: nonNegative(set.reps),
+  weight: nonNegative(set.weight),
+  duration_seconds: nonNegative(set.duration_seconds),
+  distance: nonNegative(set.distance),
+});
+
+/** A workout exercise tidied for use: trimmed name and equipment, no negative set numbers, search terms (the name, with equipment first, if none), and known muscle ids only. */
 export function normalizeWorkoutExercise(exercise: WorkoutExerciseDraft): WorkoutExerciseDraft {
   const name = exercise.name.trim() || "Exercise";
   const equipment = blankToNull(exercise.equipment);
@@ -162,6 +173,7 @@ export function normalizeWorkoutExercise(exercise: WorkoutExerciseDraft): Workou
     search_terms: terms.length > 0 ? terms : [equipment ? `${equipment} ${name}` : name],
     main_muscle: muscles.main,
     secondary_muscles: muscles.secondary,
+    sets: exercise.sets.map(normalizeWorkoutSet),
   };
 }
 

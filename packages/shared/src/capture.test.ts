@@ -207,6 +207,30 @@ describe("normalizeDraft", () => {
   });
 });
 
+describe("normalizeDraft workout set numbers", () => {
+  const normalizedSets = (sets: WorkoutExerciseDraft["sets"]) =>
+    normalizeDraft({ kind: "workout", meal: null, question: null, workout: { exercises: [{ ...bench, sets }] } }).workout!.exercises[0].sets;
+
+  it("turns a negative reps, weight, duration, or distance into null and keeps the rest of the set", () => {
+    const [set] = normalizedSets([{ ...benchSet, reps: -3, weight: -155, duration_seconds: -60, distance: -1, is_warmup: true }]);
+    expect(set).toEqual({ ...benchSet, reps: null, weight: null, duration_seconds: null, distance: null, is_warmup: true });
+  });
+
+  it("keeps zero, positive, and null numbers as they are", () => {
+    const sets = [
+      { ...benchSet, reps: 0, weight: 0, duration_seconds: 0, distance: 0 },
+      { ...benchSet, reps: 10, weight: 22.5, duration_seconds: 45, distance: 1.5 },
+      { ...benchSet, reps: null, weight: null, duration_seconds: null, distance: null },
+    ];
+    expect(normalizedSets(sets)).toEqual(sets);
+  });
+
+  it("only blanks the bad number, so the other sets of the workout survive", () => {
+    const out = normalizedSets([{ ...benchSet, weight: -5 }, benchSet]);
+    expect(out.map((set) => set.weight)).toEqual([null, 155]);
+  });
+});
+
 describe("WorkoutExerciseDraftSchema", () => {
   it("accepts an exercise with cardio sets and a warmup", () => {
     const set = { reps: null, weight: null, weight_unit: "lb", duration_seconds: 1800, distance: 3, distance_unit: "mi", is_warmup: false };
