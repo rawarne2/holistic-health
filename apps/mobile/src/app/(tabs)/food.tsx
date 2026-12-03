@@ -13,6 +13,7 @@ import { keepOrigin, PortionSheet, trayItemAsFood } from '@/components/portion-s
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TRAY_BAR_HEIGHT, TrayBar, useTrayBarBottom } from '@/components/tray-bar';
+import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
 import { Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
 import { useTheme } from '@/hooks/use-theme';
@@ -58,6 +59,7 @@ export default function FoodScreen() {
   const theme = useTheme();
   const { tray, dispatch } = useTray();
   const trayBarBottom = useTrayBarBottom();
+  const workoutBarSpace = useWorkoutBarSpace();
   const [text, setText] = useState('');
   const [selected, setSelected] = useState<Selected | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
@@ -292,8 +294,8 @@ export default function FoodScreen() {
             row.kind === 'meal' ? `meal:${row.meal.id}` : row.kind === 'estimate' ? row.asTray.key : `${row.kind}:${row.food.id}`
           }
           keyboardShouldPersistTaps="handled"
-          // Clear the floating tray bar: its offset from the bottom, its height, and a gap above it.
-          contentContainerStyle={[styles.content, { paddingBottom: trayBarBottom + TRAY_BAR_HEIGHT + Spacing.four }]}
+          // Clear the floating bars: the tray bar's offset from the bottom, the workout bar under it, the tray bar's height, and a gap above it.
+          contentContainerStyle={[styles.content, { paddingBottom: trayBarBottom + workoutBarSpace + TRAY_BAR_HEIGHT + Spacing.four }]}
           ListHeaderComponent={header}
           renderItem={({ item: row }) => {
             if (row.kind === 'meal') return <MealRow meal={row.meal} onPress={() => relog(row.meal)} />;
@@ -332,7 +334,8 @@ export default function FoodScreen() {
           ItemSeparatorComponent={() => <View style={styles.separator} />}
         />
       </SafeAreaView>
-      <TrayBar />
+      <TrayBar lift={workoutBarSpace} />
+      <WorkoutBar />
       <PortionSheet
         food={selected?.food ?? null}
         initial={selected?.initial ?? null}

@@ -9,6 +9,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
 import { useTheme } from '@/hooks/use-theme';
@@ -25,6 +26,7 @@ export default function TodayScreen() {
   const { tray, dispatch } = useTray();
   const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const workoutBarSpace = useWorkoutBarSpace();
   const today = dayKey(new Date());
   const meals = useQuery({ queryKey: ['meals', today], queryFn: () => mealsForDay(new Date()) });
 
@@ -94,8 +96,8 @@ export default function TodayScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <ScrollView
-          // The tab bar sits on top of the home-indicator area, so clear both.
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + BottomTabInset + Spacing.four }]}>
+          // The tab bar sits on top of the home-indicator area, so clear both, and the workout bar when it shows.
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + BottomTabInset + workoutBarSpace + Spacing.four }]}>
           <View style={styles.header}>
             <ThemedText type="subtitle">Today</ThemedText>
             <Pressable
@@ -177,6 +179,7 @@ export default function TodayScreen() {
           ))}
         </ScrollView>
       </SafeAreaView>
+      <WorkoutBar />
     </ThemedView>
   );
 }

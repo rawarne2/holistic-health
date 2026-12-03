@@ -21,10 +21,11 @@ export function useTrayBarBottom(): number {
 /**
  * The collapsed tray: how many items and calories are waiting. Tap to open it.
  * Hidden when empty, unless a logged entry is being edited (its items may all have been removed).
+ * `lift` raises it above another bar in the same spot.
  */
-export function TrayBar() {
+export function TrayBar({ lift = 0 }: { lift?: number }) {
   const { tray } = useTray();
-  const bottom = useTrayBarBottom();
+  const bottom = useTrayBarBottom() + lift;
   const count = tray.items.length;
   const editing = tray.editingMealId !== null;
   if (count === 0 && !editing) return null;
