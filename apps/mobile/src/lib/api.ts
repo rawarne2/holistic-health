@@ -79,7 +79,10 @@ async function postAi<T>(path: string, body: unknown, schema: z.ZodType<T>): Pro
   return schema.parse(payload);
 }
 
-/** Sends a photo and/or text to the capture API: the draft, each meal item's database candidates, and the capture's id. */
+/**
+ * Sends a photo and/or text to the capture API: the draft, each item's database candidates, and the capture's id.
+ * `body.mode` is "workout" when the capture is known to be a workout; otherwise the AI decides.
+ */
 export function postCapture(body: CaptureRequest): Promise<CaptureResponse> {
   return postAi('/api/capture', body, CaptureResponseSchema);
 }

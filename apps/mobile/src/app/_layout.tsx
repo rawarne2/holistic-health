@@ -6,6 +6,7 @@ import { useColorScheme } from 'react-native';
 
 import { SessionProvider, useSession } from '@/ctx/session';
 import { TrayProvider, useTray } from '@/ctx/tray';
+import { WorkoutProvider, useWorkout } from '@/ctx/workout';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -18,7 +19,9 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
           <TrayProvider>
-            <RootNavigator />
+            <WorkoutProvider>
+              <RootNavigator />
+            </WorkoutProvider>
           </TrayProvider>
         </SessionProvider>
       </QueryClientProvider>
@@ -29,14 +32,16 @@ export default function RootLayout() {
 function RootNavigator() {
   const { session, isLoading } = useSession();
   const { dispatch } = useTray();
+  const { dispatch: dispatchWorkout } = useWorkout();
 
-  // Clear the tray and cached data on sign-out, so the next person to sign in doesn't see them.
+  // Clear the tray, the live workout and cached data on sign-out, so the next person to sign in doesn't see them.
   useEffect(() => {
     if (!isLoading && session === null) {
       dispatch({ type: 'clear' });
+      dispatchWorkout({ type: 'clear' });
       queryClient.clear();
     }
-  }, [isLoading, session, dispatch]);
+  }, [isLoading, session, dispatch, dispatchWorkout]);
 
   useEffect(() => {
     if (!isLoading) {
