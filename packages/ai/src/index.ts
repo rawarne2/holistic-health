@@ -9,3 +9,5 @@ export * from "./providers/gemini-json";
 export * from "./providers/gemini-label";
 export * from "./providers/gemini-modify";
 export * from "./providers/gemini-rerank";
+export * from "./muscles";
+export * from "./providers/gemini-muscles";
