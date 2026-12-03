@@ -81,7 +81,13 @@ export default function TrainScreen() {
           <ThemedText type="smallBold">This week</ThemedText>
           {muscles.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
           {muscles.isError ? <ThemedText style={styles.error}>{muscles.error.message}</ThemedText> : null}
-          {muscles.isSuccess ? <MuscleSummary counts={countMuscles(muscles.data)} /> : null}
+          {muscles.isSuccess ? (
+            muscles.data.length === 0 ? (
+              <ThemedText themeColor="textSecondary">No muscle groups worked this week.</ThemedText>
+            ) : (
+              <MuscleSummary counts={countMuscles(muscles.data)} />
+            )
+          ) : null}
 
           <ThemedText type="smallBold">Recent workouts</ThemedText>
           {recent.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
