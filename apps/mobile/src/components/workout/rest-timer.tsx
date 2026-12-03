@@ -38,11 +38,13 @@ export function useRestSecondsLeft(workout: WorkoutState, now: Date): number | n
   const endsAt = workout.rest?.endsAt ?? null;
   useEffect(() => {
     if (endsAt === null) return;
-    if (left !== null) {
+    // The real clock, not the cached `now`: −15 can move the deadline to a moment after the last tick, and that
+    // deadline, already over, must not count as seen counting down.
+    if (new Date(endsAt).getTime() > Date.now()) {
       countedDown = endsAt;
       return;
     }
-    if (countedDown !== endsAt || alerted === endsAt) return;
+    if (left !== null || countedDown !== endsAt || alerted === endsAt) return;
     alerted = endsAt;
     Vibration.vibrate(400);
   }, [left, endsAt]);
