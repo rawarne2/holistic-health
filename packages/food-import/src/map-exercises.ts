@@ -48,7 +48,10 @@ export const TARGET_MAP: Record<string, MuscleId | null> = {
   triceps: "triceps",
 };
 
-/** The dataset's secondary muscle names, lower case. Names not listed here are reported as unknown. */
+/**
+ * The dataset's secondary muscle names, lower case. Names not listed here are reported as unknown;
+ * the ones with no muscle (ankles, feet, hands) are left out on purpose.
+ */
 export const SECONDARY_MAP: Record<string, MuscleId> = {
   "hip flexors": "hip_flexors",
   "lower back": "lower_back",
@@ -67,6 +70,27 @@ export const SECONDARY_MAP: Record<string, MuscleId> = {
   trapezius: "traps",
   lats: "lats",
   chest: "chest",
+  "upper back": "upper_back",
+  traps: "traps",
+  deltoids: "shoulders",
+  brachialis: "brachialis",
+  // The dataset uses "back" for both rows and pullovers.
+  back: "upper_back",
+  "rotator cuff": "rotator_cuff",
+  "latissimus dorsi": "latissimus_dorsi",
+  "ankle stabilizers": "calves",
+  soleus: "soleus",
+  wrists: "forearms",
+  "upper chest": "upper_chest",
+  "wrist flexors": "wrist_flexors",
+  "wrist extensors": "wrist_extensors",
+  abdominals: "abs",
+  sternocleidomastoid: "neck_flexors",
+  groin: "adductors",
+  "grip muscles": "forearms",
+  "lower abs": "lower_abs",
+  "inner thighs": "adductors",
+  shins: "tibialis_anterior",
 };
 
 export class UnknownTargetError extends Error {

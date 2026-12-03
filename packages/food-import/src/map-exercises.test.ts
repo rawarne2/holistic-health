@@ -48,6 +48,17 @@ describe("groupLevelMuscles", () => {
     expect(groupLevelMuscles(ex)).toEqual({ main: "chest", secondary: ["triceps"], unknownSecondary: ["mystery"] });
   });
 
+  it("maps the dataset's finer and synonym secondary names, and leaves body parts with no muscle unknown", () => {
+    const ex = exercise({ target: "calves", secondary_muscles: ["soleus", "shins", "ankle stabilizers", "ankles", "feet"] });
+    expect(groupLevelMuscles(ex)).toEqual({ main: "soleus", secondary: ["tibialis_anterior"], unknownSecondary: ["ankles", "feet"] });
+    expect(groupLevelMuscles(exercise({ target: "delts", secondary_muscles: ["deltoids", "rotator cuff"] })).main).toBe("rotator_cuff");
+    expect(groupLevelMuscles(exercise({ target: "pectorals", secondary_muscles: ["deltoids", "upper chest", "sternocleidomastoid"] }))).toEqual({
+      main: "upper_chest",
+      secondary: ["shoulders", "neck_flexors"],
+      unknownSecondary: [],
+    });
+  });
+
   it("gives a null main for cardiovascular system", () => {
     expect(groupLevelMuscles(exercise({ target: "cardiovascular system", secondary_muscles: [] })).main).toBeNull();
   });
