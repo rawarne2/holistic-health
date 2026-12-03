@@ -78,7 +78,15 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
       mode === 'live' ? 'Its sets will not be saved.' : 'The workout stays as it was.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Discard', style: 'destructive', onPress: onDiscard },
+        {
+          text: 'Discard',
+          style: 'destructive',
+          onPress: () => {
+            // End the session now, before the clear, so a pick resolving in this same turn is dropped.
+            currentSession.current = null;
+            onDiscard();
+          },
+        },
       ],
     );
   }

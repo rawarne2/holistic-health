@@ -172,13 +172,18 @@ type Props = { exercise: SessionExercise; onLog: (values: SetValues) => void; di
 export function NextSetRow({ exercise, onLog, disabled }: Props) {
   const kind = kindOf(exercise);
   const prefill = draftFromValues(nextSetPrefill(exercise), kind);
-  // The prefill the row last showed. When it changes (the last set was edited, or last time arrived), the row
-  // follows it, unless the person has already typed something else.
+  // The prefill the row last showed. When it changes (the last set was edited, or last time arrived), an
+  // untouched row follows it; once the person has changed anything, their draft stays.
   const [shownPrefill, setShownPrefill] = useState(prefill);
   const [draft, setDraft] = useState(prefill);
+  const [touched, setTouched] = useState(false);
   if (!sameDraft(prefill, shownPrefill)) {
     setShownPrefill(prefill);
-    if (sameDraft(draft, shownPrefill)) setDraft(prefill);
+    if (!touched) setDraft(prefill);
+  }
+  function change(next: SetDraft) {
+    setDraft(next);
+    setTouched(true);
   }
   const values = valuesFromDraft(draft, kind);
   return (
@@ -186,7 +191,7 @@ export function NextSetRow({ exercise, onLog, disabled }: Props) {
       <ThemedText type="small" themeColor="textSecondary">
         Set {exercise.sets.length + 1}
       </ThemedText>
-      <SetFields kind={kind} draft={draft} onChange={setDraft} disabled={disabled} />
+      <SetFields kind={kind} draft={draft} onChange={change} disabled={disabled} />
       <Button label="Log set" disabled={disabled || !canLogSet(exercise, values)} onPress={() => onLog(values)} />
     </View>
   );

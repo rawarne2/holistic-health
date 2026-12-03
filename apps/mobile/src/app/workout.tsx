@@ -1,6 +1,6 @@
-import { finishEndTime, saveWorkoutPayload, type WorkoutState } from '@hh/shared';
+import { finishEndTime, saveWorkoutPayload, type WorkoutAction, type WorkoutState } from '@hh/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useNavigation } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,10 +18,15 @@ import { recordWorkoutCaptures, saveWorkout } from '@/lib/workouts';
 export default function WorkoutScreen() {
   const queryClient = useQueryClient();
   const { workout, dispatch } = useWorkout();
+  const navigation = useNavigation();
   const now = useNow();
 
-  // Set synchronously on tap, so a quick double tap can't save the workout twice.
+  // Set synchronously on the Finish tap and held until the save fails: a second save, and any change to the
+  // workout being saved, is refused, even before the locked editor is painted.
   const saving = useRef(false);
+  const guardedDispatch = (action: WorkoutAction) => {
+    if (!saving.current) dispatch(action);
+  };
 
   const save = useMutation({
     // The workout is passed in, so what was saved is what gets recorded on its captures after the clear.
@@ -40,7 +45,7 @@ export default function WorkoutScreen() {
       void recordWorkoutCaptures(workoutId, snapshot.exercises);
       void queryClient.invalidateQueries({ queryKey: ['workouts'] });
     },
-    onSettled: () => {
+    onError: () => {
       saving.current = false;
     },
   });
@@ -62,7 +67,11 @@ export default function WorkoutScreen() {
     save.mutate(workout, {
       onSuccess: () => {
         dispatch({ type: 'clear' });
-        router.back();
+        // Only if this screen is still in front; never pop a screen opened on top of it. Left in place, it
+        // unlocks and shows that no workout is running.
+        if (navigation.isFocused()) return router.back();
+        saving.current = false;
+        setLocked(false);
       },
       onError: () => setLocked(false),
     });
@@ -70,6 +79,7 @@ export default function WorkoutScreen() {
 
   // Close first, then clear, so the screen never shows the empty state on its way out.
   function discard() {
+    if (saving.current) return;
     router.back();
     dispatch({ type: 'clear' });
   }
@@ -82,7 +92,13 @@ export default function WorkoutScreen() {
       <Stack.Screen options={{ gestureEnabled: !locked }} />
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" disabled={locked} onPress={() => router.back()} style={locked ? styles.disabled : null}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={locked}
+            onPress={() => {
+              if (!saving.current) router.back();
+            }}
+            style={locked ? styles.disabled : null}>
             <ThemedText type="linkPrimary">Close</ThemedText>
           </Pressable>
           {running ? (
@@ -95,7 +111,7 @@ export default function WorkoutScreen() {
         {running ? (
           <WorkoutEditor
             state={workout}
-            dispatch={dispatch}
+            dispatch={guardedDispatch}
             mode="live"
             onSave={finish}
             onDiscard={discard}

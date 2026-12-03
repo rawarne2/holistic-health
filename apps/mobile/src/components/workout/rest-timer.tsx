@@ -19,27 +19,33 @@ export function useNow(): Date {
 /** "1:45". */
 export const restClock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-/** A rest that ran out this recently still gets its alert, covering the moment one timer unmounts and the next mounts. */
-const LATE_ALERT_MS = 3000;
-
-/**
- * The rest end that has already been handled. Module-wide, so the workout screen and the bar, which swap as you
- * move between them, never both vibrate for one rest, and a rest ending between them is not missed.
+/*
+ * Module-wide, so they outlive the workout screen and the bar, which swap as you move between them, and reset
+ * only when the app process starts.
+ * - countedDown: the rest end some timer has seen with time still left.
+ * - alerted: the rest end that has already vibrated.
  */
-let handledRestEnd: string | null = null;
+let countedDown: string | null = null;
+let alerted: string | null = null;
 
 /**
- * Seconds of rest left at `now`, or null. Vibrates once when the rest runs out, whichever timer is on screen.
- * A rest that ended long ago, such as while the app was closed, is not announced. Skip clears the rest, so it is not either.
+ * Seconds of rest left at `now`, or null. Vibrates once when a rest that was seen counting down in this app
+ * session has run out, whichever timer is on screen then, even one mounted after the deadline passed. A deadline
+ * restored already past (a fresh launch), a skipped rest, or one shortened to nothing is not announced.
  */
 export function useRestSecondsLeft(workout: WorkoutState, now: Date): number | null {
   const left = restSecondsLeft(workout, now);
   const endsAt = workout.rest?.endsAt ?? null;
   useEffect(() => {
-    if (left !== null || endsAt === null || handledRestEnd === endsAt) return;
-    handledRestEnd = endsAt;
-    if (now.getTime() - new Date(endsAt).getTime() <= LATE_ALERT_MS) Vibration.vibrate(400);
-  }, [left, endsAt, now]);
+    if (endsAt === null) return;
+    if (left !== null) {
+      countedDown = endsAt;
+      return;
+    }
+    if (countedDown !== endsAt || alerted === endsAt) return;
+    alerted = endsAt;
+    Vibration.vibrate(400);
+  }, [left, endsAt]);
   return left;
 }
 
