@@ -12,6 +12,7 @@ import {
   nextSetPrefill,
   restSecondsLeft,
   saveWorkoutPayload,
+  savedWorkoutByCapture,
   sessionFromCapture,
   workoutDisplayName,
   workoutReducer,
@@ -332,6 +333,40 @@ describe("saveWorkoutPayload", () => {
     expect(payload[0]!.sets[0]).toHaveProperty("logged_at");
     expect(payload[1]!.exercise_id).toBeNull();
     expect(payload[1]!.new_exercise).toEqual(pending);
+  });
+});
+
+describe("saveWorkoutPayload muscles", () => {
+  it("cleans a pending exercise's muscles so a group and its detailed muscle are never stored together", () => {
+    const pending = { name: "Cable fly", kind: "weight_reps" as const, main_muscle: "chest" as const, secondary_muscles: ["upper_chest" as const, "shoulders" as const, "front_delts" as const] };
+    const state: WorkoutState = { ...liveWithBench(), exercises: [sessionExercise({ ref: { type: "pending", pending }, sets: [logged()] })] };
+    const sent = saveWorkoutPayload(state)[0]!.new_exercise!;
+    expect(sent.main_muscle).toBe("upper_chest");
+    expect(sent.secondary_muscles).toEqual(["front_delts"]);
+  });
+});
+
+describe("savedWorkoutByCapture", () => {
+  const savedOf = (id: string, name: string) => ({ exercise_id: id, name, sets: [{ ...values(), logged_at: "2026-12-02T10:00:00.000Z" }] });
+
+  it("gives each capture only its own exercises, skipping empty ones and ones from no capture", () => {
+    const exercises = [
+      sessionExercise({ key: "a", captureId: "c1", sets: [logged()] }),
+      sessionExercise({ key: "empty", captureId: "c1" }),
+      sessionExercise({ key: "b", captureId: "c2", sets: [logged()] }),
+      sessionExercise({ key: "c", captureId: null, sets: [logged()] }),
+      sessionExercise({ key: "d", captureId: "c1", sets: [logged()] }),
+    ];
+    const saved = [savedOf("e-a", "A"), savedOf("e-b", "B"), savedOf("e-c", "C"), savedOf("e-d", "D")];
+    expect(savedWorkoutByCapture(exercises, saved)).toEqual([
+      { captureId: "c1", exercises: [saved[0], saved[3]] },
+      { captureId: "c2", exercises: [saved[1]] },
+    ]);
+  });
+
+  it("returns nothing when the saved exercises do not line up with the session's", () => {
+    const exercises = [sessionExercise({ captureId: "c1", sets: [logged()] })];
+    expect(savedWorkoutByCapture(exercises, [])).toEqual([]);
   });
 });
 

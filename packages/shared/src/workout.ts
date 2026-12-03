@@ -249,15 +249,47 @@ export type SaveWorkoutExercise = {
   sets: (SetValues & { logged_at: string })[];
 };
 
-/** The exercises to save: those with sets, in order. A library exercise by id; a pending one is created on save. */
+const hasSavedSets = (ex: SessionExercise): boolean => ex.sets.length > 0 && ex.ref.type !== "choosing";
+
+/** A pending exercise with its muscles cleaned, so a group and a detailed muscle of that group are never stored together. */
+const cleanPending = (pending: PendingExercise): PendingExercise => {
+  const { main, secondary } = normalizeMuscles(pending.main_muscle, pending.secondary_muscles);
+  return { ...pending, main_muscle: main, secondary_muscles: secondary };
+};
+
+/** The exercises to save: those with sets, in order. A library exercise by id; a pending one is created on save, with cleaned muscles. */
 export function saveWorkoutPayload(state: WorkoutState): SaveWorkoutExercise[] {
-  return state.exercises
-    .filter((ex) => ex.sets.length > 0 && ex.ref.type !== "choosing")
-    .map((ex) => ({
-      exercise_id: ex.ref.type === "library" ? ex.ref.exercise.id : null,
-      new_exercise: ex.ref.type === "pending" ? ex.ref.pending : null,
-      sets: ex.sets.map(({ key: _key, ...rest }) => rest),
-    }));
+  return state.exercises.filter(hasSavedSets).map((ex) => ({
+    exercise_id: ex.ref.type === "library" ? ex.ref.exercise.id : null,
+    new_exercise: ex.ref.type === "pending" ? cleanPending(ex.ref.pending) : null,
+    sets: ex.sets.map(({ key: _key, ...rest }) => rest),
+  }));
+}
+
+/** One exercise of a saved workout, as recorded on the capture it came from. */
+export type SavedWorkoutExercise = {
+  exercise_id: string;
+  name: string;
+  sets: (SetValues & { logged_at: string })[];
+};
+
+/**
+ * Each capture's own exercises in a saved workout, for `captures.saved`. `saved` is the workout's exercises in
+ * order, which line up with the session exercises that `saveWorkoutPayload` sends; if the counts differ they
+ * cannot be told apart, so nothing is returned. Exercises from no capture are left out.
+ */
+export function savedWorkoutByCapture(
+  exercises: SessionExercise[],
+  saved: SavedWorkoutExercise[],
+): { captureId: string; exercises: SavedWorkoutExercise[] }[] {
+  const sent = exercises.filter(hasSavedSets);
+  if (sent.length !== saved.length) return [];
+  const groups = new Map<string, SavedWorkoutExercise[]>();
+  sent.forEach((ex, index) => {
+    if (ex.captureId === null) return;
+    groups.set(ex.captureId, [...(groups.get(ex.captureId) ?? []), saved[index]!]);
+  });
+  return [...groups].map(([captureId, list]) => ({ captureId, exercises: list }));
 }
 
 /** The workout's name, else its two most-trained groups ("Chest & triceps"), else "Workout". */

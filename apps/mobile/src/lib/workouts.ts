@@ -1,9 +1,12 @@
 import {
   ExerciseSchema,
+  savedWorkoutByCapture,
   type CountedSet,
   type Exercise,
   type LoggedSet,
   type SaveWorkoutExercise,
+  type SavedWorkoutExercise,
+  type SessionExercise,
 } from '@hh/shared';
 import { z } from 'zod';
 
@@ -163,11 +166,13 @@ export async function muscleSets(from: Date, to: Date): Promise<CountedSet[]> {
 }
 
 /**
- * After a workout is saved, records on each capture it came from which workout it led to and what was
- * saved, to measure accuracy later. Failures are only logged: the workout is already saved.
+ * After a workout is saved, records on each capture it came from which workout it led to and which of
+ * the workout's exercises came from that capture, to measure accuracy later. `exercises` are the session's
+ * exercises as they were saved. Each capture is updated on its own, and failures are only logged:
+ * the workout is already saved.
  */
-export async function recordWorkoutCaptures(workoutId: string, captureIds: string[]): Promise<void> {
-  if (captureIds.length === 0) return;
+export async function recordWorkoutCaptures(workoutId: string, exercises: SessionExercise[]): Promise<void> {
+  if (!exercises.some((exercise) => exercise.captureId !== null)) return;
   try {
     const { data, error: readError } = await supabase
       .from('workouts')
@@ -175,24 +180,24 @@ export async function recordWorkoutCaptures(workoutId: string, captureIds: strin
       .eq('id', workoutId)
       .single();
     if (readError) throw new Error(readError.message);
-    const saved = toLoggedWorkout(WorkoutRowSchema.parse(data));
+    const saved: SavedWorkoutExercise[] = toLoggedWorkout(WorkoutRowSchema.parse(data)).exercises.map(
+      ({ exercise, sets }) => ({
+        exercise_id: exercise.id,
+        name: exercise.name,
+        sets: sets.map(({ key: _key, ...rest }) => rest),
+      }),
+    );
 
-    const { error } = await supabase
-      .from('captures')
-      .update({
-        workout_id: workoutId,
-        saved: {
-          name: saved.name,
-          exercises: saved.exercises.map(({ exercise, sets }) => ({
-            exercise_id: exercise.id,
-            name: exercise.name,
-            sets: sets.map(({ key: _key, ...rest }) => rest),
-          })),
-        },
-        saved_at: new Date().toISOString(),
-      })
-      .in('id', captureIds);
-    if (error) throw new Error(error.message);
+    const savedAt = new Date().toISOString();
+    await Promise.all(
+      savedWorkoutByCapture(exercises, saved).map(async ({ captureId, exercises: own }) => {
+        const { error } = await supabase
+          .from('captures')
+          .update({ workout_id: workoutId, saved: own, saved_at: savedAt })
+          .eq('id', captureId);
+        if (error) console.warn('Could not record what was saved for a workout capture', error.message);
+      }),
+    );
   } catch (error) {
     console.warn('Could not record what was saved for a workout capture', error instanceof Error ? error.message : error);
   }

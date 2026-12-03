@@ -1,4 +1,4 @@
-import { ExerciseSchema, type Exercise, type PendingExercise } from '@hh/shared';
+import { ExerciseSchema, normalizeMuscles, type Exercise, type PendingExercise } from '@hh/shared';
 import { z } from 'zod';
 
 import { DbError } from '@/lib/meals';
@@ -33,6 +33,9 @@ export async function createExercise(input: PendingExercise): Promise<Exercise> 
   const userId = session.session?.user.id;
   if (!userId) throw new Error('Please sign in again.');
 
+  // A group and a detailed muscle of that group must not be stored together.
+  const { main, secondary } = normalizeMuscles(input.main_muscle, input.secondary_muscles);
+
   const { data, error } = await supabase
     .from('exercises')
     .insert({
@@ -40,8 +43,8 @@ export async function createExercise(input: PendingExercise): Promise<Exercise> 
       source: 'user',
       name: input.name.trim(),
       kind: input.kind,
-      main_muscle: input.main_muscle,
-      secondary_muscles: input.secondary_muscles,
+      main_muscle: main,
+      secondary_muscles: secondary,
     })
     .select('id')
     .single();
@@ -53,8 +56,8 @@ export async function createExercise(input: PendingExercise): Promise<Exercise> 
     kind: input.kind,
     equipment: null,
     body_part: null,
-    main_muscle: input.main_muscle,
-    secondary_muscles: input.secondary_muscles,
+    main_muscle: main,
+    secondary_muscles: secondary,
     is_mine: true,
   };
 }
