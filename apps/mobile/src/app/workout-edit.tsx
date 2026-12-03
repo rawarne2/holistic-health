@@ -74,8 +74,9 @@ export default function WorkoutEditScreen() {
   const [ready, setReady] = useState(id === null);
   const [timeError, setTimeError] = useState<string | null>(null);
   const saving = useRef(false);
-  // Ignores a countdown picker that reports a value on its own as it mounts.
-  const openedAt = useRef(Date.now());
+  // The countdown picker can report a value on its own when it mounts, which is after a saved
+  // workout has loaded. Drop that first event so opening the workout keeps its duration.
+  const skipPickerMount = useRef(true);
 
   useEffect(() => {
     if (!id || !existing.data || ready) return;
@@ -224,7 +225,11 @@ export default function WorkoutEditScreen() {
                     // Offset 0 makes the countdown's hours and minutes line up with UTC on the date we pass.
                     timeZoneOffsetInMinutes={0}
                     onChange={(_, date) => {
-                      if (!date || Date.now() - openedAt.current < 500) return;
+                      if (skipPickerMount.current) {
+                        skipPickerMount.current = false;
+                        return;
+                      }
+                      if (!date) return;
                       const next = (date.getUTCHours() * 60 + date.getUTCMinutes()) * 60_000;
                       if (Math.abs(next - duration) < 30_000) return;
                       updateTimes(started, new Date(started.getTime() + next));

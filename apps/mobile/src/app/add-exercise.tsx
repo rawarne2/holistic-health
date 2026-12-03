@@ -367,6 +367,38 @@ export default function AddExerciseScreen() {
             <ThemedText themeColor="textSecondary">No recent exercises yet.</ThemedText>
           ) : null}
 
+          <ThemedText type="smallBold">Type what you did</ThemedText>
+          <TextInput
+            style={[styles.input, styles.note, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+            value={text}
+            onChangeText={setText}
+            placeholder="e.g. bench 3x8 at 155, then pull-ups"
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel="What you did"
+            multiline
+          />
+          <ThemedText type="small" themeColor="textSecondary">
+            Tip: tap the mic on your keyboard to say it instead of typing.
+          </ThemedText>
+          <Button label="Add" disabled={text.trim() === '' || busy} onPress={addText} />
+
+          <ThemedText type="smallBold">Photo of machine</ThemedText>
+          <Button label="Take a photo" kind="secondary" disabled={busy} onPress={() => void captureFrom('camera')} />
+          <Button label="Choose a photo" kind="secondary" disabled={busy} onPress={() => void captureFrom('library')} />
+
+          {waiting ? (
+            <>
+              <ThemedText themeColor="textSecondary">Reading your workout… this can take up to half a minute.</ThemedText>
+              <Button label="Cancel" kind="secondary" onPress={cancelCapture} />
+            </>
+          ) : null}
+          {photoError ? <ThemedText style={styles.error}>{photoError}</ThemedText> : null}
+          {captureMessage ? (
+            <ThemedText style={captureIsError ? styles.error : undefined} themeColor={captureIsError ? undefined : 'textSecondary'}>
+              {captureMessage}
+            </ThemedText>
+          ) : null}
+
           <ThemedView type="backgroundElement" style={styles.create}>
             <ThemedText type="smallBold">Create exercise</ThemedText>
             <TextInput
@@ -401,38 +433,6 @@ export default function AddExerciseScreen() {
             {createError ? <ThemedText style={styles.error}>{createError}</ThemedText> : null}
             <Button label={creating ? 'Saving…' : 'Save exercise'} disabled={!canCreate} onPress={() => void create()} />
           </ThemedView>
-
-          <ThemedText type="smallBold">Type what you did</ThemedText>
-          <TextInput
-            style={[styles.input, styles.note, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-            value={text}
-            onChangeText={setText}
-            placeholder="e.g. bench 3x8 at 155, then pull-ups"
-            placeholderTextColor={theme.textSecondary}
-            accessibilityLabel="What you did"
-            multiline
-          />
-          <ThemedText type="small" themeColor="textSecondary">
-            Tip: tap the mic on your keyboard to say it instead of typing.
-          </ThemedText>
-          <Button label="Add" disabled={text.trim() === '' || busy} onPress={addText} />
-
-          <ThemedText type="smallBold">Photo of machine</ThemedText>
-          <Button label="Take a photo" kind="secondary" disabled={busy} onPress={() => void captureFrom('camera')} />
-          <Button label="Choose a photo" kind="secondary" disabled={busy} onPress={() => void captureFrom('library')} />
-
-          {waiting ? (
-            <>
-              <ThemedText themeColor="textSecondary">Reading your workout… this can take up to half a minute.</ThemedText>
-              <Button label="Cancel" kind="secondary" onPress={cancelCapture} />
-            </>
-          ) : null}
-          {photoError ? <ThemedText style={styles.error}>{photoError}</ThemedText> : null}
-          {captureMessage ? (
-            <ThemedText style={captureIsError ? styles.error : undefined} themeColor={captureIsError ? undefined : 'textSecondary'}>
-              {captureMessage}
-            </ThemedText>
-          ) : null}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
