@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { AiProviderError, CaptureFailedError, RerankFailedError, type CaptureResult, type RerankResult } from "@hh/ai";
+import type { CaptureDraft, ExerciseCandidate } from "@hh/shared";
 import { candidate } from "@hh/shared/src/test-fixtures";
 import type { AuthedUser } from "@/lib/auth";
 import { handleCapture, type CaptureDeps } from "./capture-handler";
@@ -24,6 +25,7 @@ function deps(overrides: Partial<CaptureDeps> = {}): CaptureDeps {
     parse: vi.fn().mockResolvedValue(result),
     recordUsage: vi.fn().mockResolvedValue(undefined),
     match: vi.fn().mockResolvedValue([[]]),
+    matchExercises: vi.fn().mockResolvedValue([[]]),
     rerank: vi.fn().mockResolvedValue(reranked),
     storeCapture: vi.fn().mockResolvedValue("cap-1"),
     ...overrides,
@@ -62,7 +64,7 @@ describe("handleCapture", () => {
     const d = deps();
     const response = await handleCapture(post({ text: "an apple" }), d);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ draft: result.draft, matches: [[]], capture_id: "cap-1", picks: [null] });
+    expect(await response.json()).toEqual({ draft: result.draft, matches: [[]], capture_id: "cap-1", picks: [null], exercise_matches: [] });
     expect(d.parse).toHaveBeenCalledWith({ text: "an apple" });
     expect(d.recordUsage).toHaveBeenCalledWith(user, {
       route: "capture",
@@ -143,7 +145,7 @@ describe("matching and storing", () => {
     const d = deps({ match: vi.fn().mockResolvedValue([[apple]]), rerank: vi.fn().mockRejectedValue(new RerankFailedError("unparseable")) });
     const response = await handleCapture(post({ text: "an apple" }), d);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ draft: result.draft, matches: [[apple]], capture_id: "cap-1", picks: null });
+    expect(await response.json()).toEqual({ draft: result.draft, matches: [[apple]], capture_id: "cap-1", picks: null, exercise_matches: [] });
     expect(spy).toHaveBeenCalled();
     expect(d.recordUsage).toHaveBeenCalledTimes(1);
     spy.mockRestore();
@@ -200,13 +202,73 @@ describe("matching and storing", () => {
     expect(await response.json()).toMatchObject({ capture_id: null });
     spy.mockRestore();
   });
+});
 
-  it("does not match a workout draft", async () => {
-    const workout = { ...result, draft: { kind: "workout" as const, meal: null, workout: { exercises: [{ name: "Squat", equipment: null, sets: [] }] }, question: null } };
-    const d = deps({ parse: vi.fn().mockResolvedValue(workout) });
-    const response = await handleCapture(post({ text: "squats" }), d);
+describe("matching a workout capture", () => {
+  const squat: ExerciseCandidate = { id: "squat", name: "Barbell squat", kind: "weight_reps", equipment: "barbell", body_part: "legs", main_muscle: "quads", secondary_muscles: ["glutes"], is_mine: false, score: 0.9 };
+  const bench: ExerciseCandidate = { ...squat, id: "bench", name: "Bench press", body_part: "chest", main_muscle: "chest", secondary_muscles: [], score: 0.8 };
+  const exercise = (name: string, equipment: string | null, search_terms: string[]) => ({
+    name,
+    search_terms,
+    equipment,
+    kind: "weight_reps" as const,
+    main_muscle: null,
+    secondary_muscles: [],
+    sets: [],
+  });
+  const draft: CaptureDraft = {
+    kind: "workout",
+    meal: null,
+    workout: { exercises: [exercise("Squat", "barbell", ["barbell squat", "squat"]), exercise("Bench", null, ["bench press"])] },
+    question: null,
+  };
+  const workout = { ...result, draft };
+
+  it("matches every exercise's terms and equipment once, 10 candidates each, and returns them", async () => {
+    const d = deps({ parse: vi.fn().mockResolvedValue(workout), matchExercises: vi.fn().mockResolvedValue([[squat], [bench]]) });
+    const response = await handleCapture(post({ text: "squats and bench" }), d);
+    expect(response.status).toBe(200);
+    expect(d.matchExercises).toHaveBeenCalledTimes(1);
+    expect(d.matchExercises).toHaveBeenCalledWith(
+      user,
+      [
+        { search_terms: ["barbell squat", "squat"], equipment: "barbell" },
+        { search_terms: ["bench press"], equipment: null },
+      ],
+      10,
+    );
+    expect(await response.json()).toEqual({ draft, matches: [], capture_id: "cap-1", picks: [], exercise_matches: [[squat], [bench]] });
+  });
+
+  it("does not match foods or re-rank", async () => {
+    const d = deps({ parse: vi.fn().mockResolvedValue(workout), matchExercises: vi.fn().mockResolvedValue([[squat], [bench]]) });
+    await handleCapture(post({ text: "squats and bench" }), d);
     expect(d.match).not.toHaveBeenCalled();
     expect(d.rerank).not.toHaveBeenCalled();
-    expect(await response.json()).toMatchObject({ matches: [], picks: [] });
+    expect(d.recordUsage).toHaveBeenCalledTimes(1);
+  });
+
+  it("stores the exercise candidates as the capture's matches", async () => {
+    const d = deps({ parse: vi.fn().mockResolvedValue(workout), matchExercises: vi.fn().mockResolvedValue([[squat], [bench]]) });
+    await handleCapture(post({ text: "squats and bench" }), d);
+    expect(d.storeCapture).toHaveBeenCalledWith(user, expect.objectContaining({ draft, matches: [[squat], [bench]] }));
+  });
+
+  it("still returns the draft, with an empty list per exercise, when matching fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const d = deps({ parse: vi.fn().mockResolvedValue(workout), matchExercises: vi.fn().mockRejectedValue(new Error("db down")) });
+    const response = await handleCapture(post({ text: "squats and bench" }), d);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ draft, exercise_matches: [[], []], capture_id: "cap-1" });
+    expect(d.storeCapture).toHaveBeenCalledWith(user, expect.objectContaining({ matches: [[], []] }));
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("returns no exercise matches for a meal", async () => {
+    const d = deps();
+    const response = await handleCapture(post({ text: "an apple" }), d);
+    expect(d.matchExercises).not.toHaveBeenCalled();
+    expect(await response.json()).toMatchObject({ exercise_matches: [] });
   });
 });

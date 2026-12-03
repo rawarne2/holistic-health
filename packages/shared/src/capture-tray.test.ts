@@ -124,6 +124,7 @@ describe("trayItemsFromCapture", () => {
       matches: [[candidate()], []],
       capture_id: "cap-1",
       picks: null,
+      exercise_matches: [],
     };
     const items = trayItemsFromCapture(response, keys(), rule);
     expect(items.map((item) => [item.key, item.foodId, item.capture?.captureId])).toEqual([
@@ -133,7 +134,7 @@ describe("trayItemsFromCapture", () => {
   });
 
   it("makes nothing from a workout or unclear draft", () => {
-    const response: CaptureResponse = { draft: { kind: "unclear", meal: null, workout: null, question: "What was it?" }, matches: [], capture_id: null, picks: null };
+    const response: CaptureResponse = { draft: { kind: "unclear", meal: null, workout: null, question: "What was it?" }, matches: [], capture_id: null, picks: null, exercise_matches: [] };
     expect(trayItemsFromCapture(response, keys(), rule)).toEqual([]);
   });
 
@@ -144,6 +145,7 @@ describe("trayItemsFromCapture", () => {
     matches: [[fried, scrambled], [milk2, wholeMilk]],
     capture_id: "cap-1",
     picks: picks as (string | null)[] | null,
+    exercise_matches: [],
   });
 
   it("preselects each item's picked candidate, keeping the candidates in score order", () => {

@@ -3,7 +3,7 @@ import { authenticate } from "@/lib/auth";
 import { handleCapture } from "@/lib/capture-handler";
 import { createCaptureProvider, createRerankProvider } from "@/lib/capture-provider";
 import { storeCapture } from "@/lib/captures";
-import { matchFoods } from "@/lib/match";
+import { matchExercises, matchFoods } from "@/lib/match";
 import { recordUsage } from "@/lib/usage";
 
 // High-effort reading of a photo can take a while; allow up to a minute.
@@ -32,6 +32,7 @@ export async function POST(request: Request) {
     authenticate,
     recordUsage,
     match: matchFoods,
+    matchExercises,
     storeCapture,
     parse: (input) => captureProvider()(input),
     rerank: (items) => rerankProvider()(items),

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { CaptureDraftSchema, MAX_SEARCH_TERMS, type MealItemDraft } from "./capture";
 import { cookedEntryLabel, COOKED_KIND_INFO, dryFromCooked, resolveCookedKind, type EnteredAs } from "./cooked";
+import { ExerciseCandidateSchema } from "./exercise";
 import { defaultPortion, FoodSchema, PortionSchema, type Portion } from "./food";
 
 /** A database food offered for an AI item: the food, its match score, and its named portions. */
@@ -28,6 +29,8 @@ export const CaptureResponseSchema = z.object({
   matches: z.array(z.array(MatchCandidateSchema)),
   capture_id: z.string().nullable(),
   picks: z.array(z.string().nullable()).nullable().default(null),
+  /** For a workout: `exercise_matches[i]` are exercise i's library candidates, best first. `[]` for a meal. */
+  exercise_matches: z.array(z.array(ExerciseCandidateSchema)).default([]),
 });
 export type CaptureResponse = z.infer<typeof CaptureResponseSchema>;
 
