@@ -139,6 +139,48 @@ describe("workoutReducer", () => {
     expect(state.exercises.map((e) => e.key)).toEqual(["k1", "c1"]);
   });
 
+  describe("replaceExercise", () => {
+    const fly = exercise({ id: "ex-2", name: "Cable fly" });
+    const flyLast = [logged({ key: "f1", reps: 12, weight: 30 })];
+
+    it("swaps a library exercise in place, with the new last time, keeping its key and logged sets", () => {
+      const base = run(
+        liveWithBench(),
+        { type: "addExercise", exercise: exercise({ id: "ex-3", name: "Squat" }), lastTime: [], key: "k2" },
+        { type: "logSet", exerciseKey: "k1", values: values(), key: "s1", now: NOW },
+      );
+      const state = run(base, { type: "replaceExercise", exerciseKey: "k1", exercise: fly, lastTime: flyLast });
+      expect(state.exercises.map((e) => e.key)).toEqual(["k1", "k2"]);
+      const ex = state.exercises[0]!;
+      expect(ex.ref).toEqual({ type: "library", exercise: fly });
+      expect(ex.lastTime).toEqual(flyLast);
+      expect(ex.sets).toEqual(base.exercises[0]!.sets);
+      expect(state.exercises[1]).toBe(base.exercises[1]);
+    });
+
+    it("turns a pending exercise into the library exercise, keeping its sets and capture", () => {
+      const pending = { name: "Zzq flips", kind: "weight_reps" as const, main_muscle: null, secondary_muscles: [] };
+      const base = run(emptyWorkout, { type: "start", now: NOW }, {
+        type: "addFromCapture",
+        items: [sessionExercise({ key: "p1", ref: { type: "pending", pending }, sets: [logged({ key: "s1" })], captureId: "cap" })],
+      });
+      const ex = run(base, { type: "replaceExercise", exerciseKey: "p1", exercise: fly, lastTime: flyLast }).exercises[0]!;
+      expect(ex.ref).toEqual({ type: "library", exercise: fly });
+      expect(ex.sets.map((s) => s.key)).toEqual(["s1"]);
+      expect(ex.captureId).toBe("cap");
+    });
+
+    it("leaves a choosing exercise and an unknown key alone", () => {
+      const pending = { name: "Cable fly", kind: "weight_reps" as const, main_muscle: "chest" as const, secondary_muscles: [] };
+      const base = run(emptyWorkout, { type: "start", now: NOW }, {
+        type: "addFromCapture",
+        items: [sessionExercise({ key: "c1", ref: { type: "choosing", pending, candidates: [] }, queued: [values()] })],
+      });
+      expect(run(base, { type: "replaceExercise", exerciseKey: "c1", exercise: fly, lastTime: [] })).toBe(base);
+      expect(run(base, { type: "replaceExercise", exerciseKey: "nope", exercise: fly, lastTime: [] })).toBe(base);
+    });
+  });
+
   describe("choosing", () => {
     const pending = { name: "Cable fly", kind: "weight_reps" as const, main_muscle: "chest" as const, secondary_muscles: [] };
     const choosing = (): WorkoutState =>

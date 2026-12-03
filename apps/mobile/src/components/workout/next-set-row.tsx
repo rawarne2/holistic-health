@@ -34,6 +34,15 @@ export function draftFromValues(values: SetValues, kind: ExerciseKind): SetDraft
   };
 }
 
+const sameDraft = (a: SetDraft, b: SetDraft) =>
+  a.weight === b.weight &&
+  a.reps === b.reps &&
+  a.seconds === b.seconds &&
+  a.distance === b.distance &&
+  a.weight_unit === b.weight_unit &&
+  a.distance_unit === b.distance_unit &&
+  a.is_warmup === b.is_warmup;
+
 /** A typed number, or null when it is blank, negative, or not a number (or not whole, when `whole`). */
 function parse(text: string, whole: boolean): number | null {
   const trimmed = text.trim().replace(',', '.');
@@ -64,11 +73,12 @@ type FieldProps = {
   onChangeText: (text: string) => void;
   whole?: boolean;
   placeholder?: string;
+  disabled: boolean;
   /** The unit shown after the field; tapping it switches to the other unit. */
   unit?: { label: string; onToggle: () => void };
 };
 
-function Field({ label, value, onChangeText, whole = false, placeholder, unit }: FieldProps) {
+function Field({ label, value, onChangeText, whole = false, placeholder, disabled, unit }: FieldProps) {
   const theme = useTheme();
   return (
     <View style={styles.field}>
@@ -80,6 +90,7 @@ function Field({ label, value, onChangeText, whole = false, placeholder, unit }:
           style={[styles.input, { color: theme.text, backgroundColor: theme.background }]}
           value={value}
           onChangeText={onChangeText}
+          editable={!disabled}
           keyboardType={whole ? 'number-pad' : 'decimal-pad'}
           placeholder={placeholder}
           placeholderTextColor={theme.textSecondary}
@@ -87,7 +98,7 @@ function Field({ label, value, onChangeText, whole = false, placeholder, unit }:
           selectTextOnFocus
         />
         {unit ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Unit: ${unit.label}. Tap to switch.`} hitSlop={Spacing.two} onPress={unit.onToggle}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Unit: ${unit.label}. Tap to switch.`} hitSlop={Spacing.two} disabled={disabled} onPress={unit.onToggle}>
             <ThemedText type="linkPrimary">{unit.label}</ThemedText>
           </Pressable>
         ) : null}
@@ -96,11 +107,13 @@ function Field({ label, value, onChangeText, whole = false, placeholder, unit }:
   );
 }
 
-type SetFieldsProps = { kind: ExerciseKind; draft: SetDraft; onChange: (draft: SetDraft) => void };
+type SetFieldsProps = { kind: ExerciseKind; draft: SetDraft; onChange: (draft: SetDraft) => void; disabled?: boolean };
 
 /** Only the fields the exercise's kind uses, plus the warm-up toggle. */
-export function SetFields({ kind, draft, onChange }: SetFieldsProps) {
-  const set = (patch: Partial<SetDraft>) => onChange({ ...draft, ...patch });
+export function SetFields({ kind, draft, onChange, disabled = false }: SetFieldsProps) {
+  const set = (patch: Partial<SetDraft>) => {
+    if (!disabled) onChange({ ...draft, ...patch });
+  };
   const weightUnit = {
     label: draft.weight_unit,
     onToggle: () => set({ weight_unit: draft.weight_unit === 'lb' ? 'kg' : 'lb' }),
@@ -109,14 +122,15 @@ export function SetFields({ kind, draft, onChange }: SetFieldsProps) {
     <View style={styles.fields}>
       {kind === 'weight_reps' ? (
         <>
-          <Field label="Weight" value={draft.weight} onChangeText={(weight) => set({ weight })} unit={weightUnit} />
-          <Field label="Reps" value={draft.reps} onChangeText={(reps) => set({ reps })} whole />
+          <Field disabled={disabled} label="Weight" value={draft.weight} onChangeText={(weight) => set({ weight })} unit={weightUnit} />
+          <Field disabled={disabled} label="Reps" value={draft.reps} onChangeText={(reps) => set({ reps })} whole />
         </>
       ) : null}
       {kind === 'bodyweight' ? (
         <>
-          <Field label="Reps" value={draft.reps} onChangeText={(reps) => set({ reps })} whole />
+          <Field disabled={disabled} label="Reps" value={draft.reps} onChangeText={(reps) => set({ reps })} whole />
           <Field
+            disabled={disabled}
             label="Added weight"
             value={draft.weight}
             onChangeText={(weight) => set({ weight })}
@@ -125,11 +139,12 @@ export function SetFields({ kind, draft, onChange }: SetFieldsProps) {
           />
         </>
       ) : null}
-      {kind === 'hold' ? <Field label="Seconds" value={draft.seconds} onChangeText={(seconds) => set({ seconds })} whole /> : null}
+      {kind === 'hold' ? <Field disabled={disabled} label="Seconds" value={draft.seconds} onChangeText={(seconds) => set({ seconds })} whole /> : null}
       {kind === 'cardio' ? (
         <>
-          <Field label="Minutes" value={draft.seconds} onChangeText={(seconds) => set({ seconds })} />
+          <Field disabled={disabled} label="Minutes" value={draft.seconds} onChangeText={(seconds) => set({ seconds })} />
           <Field
+            disabled={disabled}
             label="Distance"
             value={draft.distance}
             onChangeText={(distance) => set({ distance })}
@@ -148,23 +163,31 @@ export function SetFields({ kind, draft, onChange }: SetFieldsProps) {
   );
 }
 
-type Props = { exercise: SessionExercise; onLog: (values: SetValues) => void };
+type Props = { exercise: SessionExercise; onLog: (values: SetValues) => void; disabled: boolean };
 
 /**
  * The next set to log, prefilled from last time or the last set logged. Give it a key that changes after each
  * logged set, so the next one starts from a fresh prefill.
  */
-export function NextSetRow({ exercise, onLog }: Props) {
+export function NextSetRow({ exercise, onLog, disabled }: Props) {
   const kind = kindOf(exercise);
-  const [draft, setDraft] = useState(() => draftFromValues(nextSetPrefill(exercise), kind));
+  const prefill = draftFromValues(nextSetPrefill(exercise), kind);
+  // The prefill the row last showed. When it changes (the last set was edited, or last time arrived), the row
+  // follows it, unless the person has already typed something else.
+  const [shownPrefill, setShownPrefill] = useState(prefill);
+  const [draft, setDraft] = useState(prefill);
+  if (!sameDraft(prefill, shownPrefill)) {
+    setShownPrefill(prefill);
+    if (sameDraft(draft, shownPrefill)) setDraft(prefill);
+  }
   const values = valuesFromDraft(draft, kind);
   return (
     <View style={styles.next}>
       <ThemedText type="small" themeColor="textSecondary">
         Set {exercise.sets.length + 1}
       </ThemedText>
-      <SetFields kind={kind} draft={draft} onChange={setDraft} />
-      <Button label="Log set" disabled={!canLogSet(exercise, values)} onPress={() => onLog(values)} />
+      <SetFields kind={kind} draft={draft} onChange={setDraft} disabled={disabled} />
+      <Button label="Log set" disabled={disabled || !canLogSet(exercise, values)} onPress={() => onLog(values)} />
     </View>
   );
 }

@@ -24,26 +24,28 @@ type Props = {
   exercise: SessionExercise;
   /** An exercise is being picked: picking again waits. */
   busy: boolean;
+  /** The workout is being saved: nothing on the card can change. */
+  locked: boolean;
   onLogSet: (values: SetValues) => void;
   onEditSet: (setKey: string, values: SetValues) => void;
   onRemoveSet: (setKey: string) => void;
   onRemove: () => void;
   onChoose: (exercise: Exercise) => void;
   onNotInLibrary: () => void;
-  /** Change exercise: adds the picked exercise to the workout. */
-  onAdd: (exercise: Exercise) => void;
+  /** Change exercise: the picked exercise takes this one's place, keeping its sets. */
+  onReplace: (exercise: Exercise) => void;
 };
 
 /** One exercise of the workout: last time, its logged sets, and the next set to log. */
-export function ExerciseCard({ exercise, busy, onLogSet, onEditSet, onRemoveSet, onRemove, onChoose, onNotInLibrary, onAdd }: Props) {
+export function ExerciseCard({ exercise, busy, locked, onLogSet, onEditSet, onRemoveSet, onRemove, onChoose, onNotInLibrary, onReplace }: Props) {
   const [changing, setChanging] = useState(false);
   const name = exerciseName(exercise);
   const current = exercise.ref.type === 'library' ? exercise.ref.exercise.id : undefined;
   const others = exercise.candidates.filter((candidate) => candidate.id !== current);
 
-  function add(picked: Exercise) {
+  function replace(picked: Exercise) {
     setChanging(false);
-    onAdd(picked);
+    onReplace(picked);
   }
 
   function confirmRemove() {
@@ -60,7 +62,7 @@ export function ExerciseCard({ exercise, busy, onLogSet, onEditSet, onRemoveSet,
         <ThemedText type="smallBold" style={styles.name}>
           {name}
         </ThemedText>
-        <TextLink label="Remove" onPress={confirmRemove} />
+        <TextLink label="Remove" disabled={locked} onPress={confirmRemove} />
       </View>
 
       {exercise.ref.type === 'choosing' ? (
@@ -83,29 +85,31 @@ export function ExerciseCard({ exercise, busy, onLogSet, onEditSet, onRemoveSet,
               exercise={exercise}
               set={set}
               index={index}
+              disabled={locked}
               onSave={(values) => onEditSet(set.key, values)}
               onRemove={() => onRemoveSet(set.key)}
             />
           ))}
           <NextSetRow
-            // A fresh prefill after each set logged or removed, and once last time is known.
-            key={`${exercise.sets.length}:${exercise.ref.type}:${exercise.lastTime?.length ?? 'none'}`}
+            // A fresh row after each set logged or removed, and for a different exercise.
+            key={`${exercise.sets.length}:${exercise.ref.type === 'library' ? exercise.ref.exercise.id : exercise.ref.type}`}
             exercise={exercise}
+            disabled={locked}
             onLog={onLogSet}
           />
           {changing ? (
             <View style={styles.change}>
               <ThemedText type="small" themeColor="textSecondary">
-                Picking an exercise adds it to the workout.
+                Pick the exercise you did. Its sets stay.
               </ThemedText>
               {others.map((candidate) => (
-                <ExerciseOption key={candidate.id} exercise={candidate} disabled={busy} onPress={() => add(candidate)} />
+                <ExerciseOption key={candidate.id} exercise={candidate} disabled={busy} onPress={() => replace(candidate)} />
               ))}
-              <ExerciseSearch busy={busy} onPick={add} excludeId={current} />
-              <TextLink label="Cancel" onPress={() => setChanging(false)} />
+              <ExerciseSearch busy={busy} onPick={replace} excludeId={current} />
+              <TextLink label="Cancel" disabled={locked} onPress={() => setChanging(false)} />
             </View>
           ) : (
-            <TextLink label="Change exercise" onPress={() => setChanging(true)} />
+            <TextLink label="Change exercise" disabled={locked} onPress={() => setChanging(true)} />
           )}
         </>
       )}

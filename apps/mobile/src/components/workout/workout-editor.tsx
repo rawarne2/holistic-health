@@ -1,5 +1,5 @@
 import { canFinish, ExerciseSchema, type Exercise, type LoggedSet, type WorkoutAction, type WorkoutState } from '@hh/shared';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -22,6 +22,7 @@ type Props = {
   onSave: () => void;
   /** Called after the person confirms. */
   onDiscard: () => void;
+  /** The workout is being saved: nothing can change until the save ends. */
   saving?: boolean;
   /** Why the last save failed. */
   error?: string | null;
@@ -34,12 +35,25 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
   // Set synchronously on tap, so a quick double tap can't add the same exercise twice while last time loads.
   const pickingRef = useRef(false);
   const [picking, setPicking] = useState(false);
+  const locked = saving;
+  const busy = picking || locked;
 
-  /** Loads the exercise's last time, then hands both to `apply`. */
+  // Which workout this editor is showing. A pick that finishes after the workout was discarded or replaced is dropped.
+  const session = state.mode === 'live' ? `live:${state.startedAt}` : `edit:${state.workoutId}`;
+  const currentSession = useRef<string | null>(session);
+  useEffect(() => {
+    currentSession.current = session;
+    return () => {
+      currentSession.current = null;
+    };
+  }, [session]);
+
+  /** Loads the exercise's last time, then hands both to `apply`, unless the workout changed meanwhile. */
   async function pick(exercise: Exercise, apply: (exercise: Exercise, lastTime: LoggedSet[]) => void) {
-    if (pickingRef.current) return;
+    if (pickingRef.current || locked) return;
     pickingRef.current = true;
     setPicking(true);
+    const startedIn = session;
     // Only the exercise's own fields, without a candidate's score or search's history.
     const picked = ExerciseSchema.parse(exercise);
     let lastTime: LoggedSet[] = [];
@@ -48,9 +62,9 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
     } catch {
       // Last time is only a prefill: add the exercise without it rather than not at all.
     }
-    apply(picked, lastTime);
     pickingRef.current = false;
     setPicking(false);
+    if (currentSession.current === startedIn) apply(picked, lastTime);
   }
 
   const add = (exercise: Exercise) => {
@@ -76,6 +90,7 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <TextInput
+          editable={!locked}
           style={[styles.name, { color: theme.text, backgroundColor: theme.backgroundElement }]}
           value={state.name ?? ''}
           onChangeText={(name) => dispatch({ type: 'setName', name: name === '' ? null : name })}
@@ -91,7 +106,8 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
           <ExerciseCard
             key={exercise.key}
             exercise={exercise}
-            busy={picking}
+            busy={busy}
+            locked={locked}
             onLogSet={(values) =>
               dispatch({ type: 'logSet', exerciseKey: exercise.key, values, key: newWorkoutKey(), now: new Date().toISOString() })
             }
@@ -104,18 +120,22 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
               )
             }
             onNotInLibrary={() => dispatch({ type: 'notInLibrary', exerciseKey: exercise.key, now: new Date().toISOString() })}
-            onAdd={add}
+            onReplace={(replacement) =>
+              void pick(replacement, (picked, lastTime) =>
+                dispatch({ type: 'replaceExercise', exerciseKey: exercise.key, exercise: picked, lastTime }),
+              )
+            }
           />
         ))}
 
         {adding ? (
           <ThemedView type="backgroundElement" style={styles.adding}>
             <ThemedText type="smallBold">Add exercise</ThemedText>
-            <ExerciseSearch busy={picking} onPick={add} />
-            <TextLink label="Cancel" onPress={() => setAdding(false)} />
+            <ExerciseSearch busy={busy} onPick={add} />
+            <TextLink label="Cancel" disabled={locked} onPress={() => setAdding(false)} />
           </ThemedView>
         ) : (
-          <Button label="Add exercise" kind="secondary" disabled={picking} onPress={() => setAdding(true)} />
+          <Button label="Add exercise" kind="secondary" disabled={busy} onPress={() => setAdding(true)} />
         )}
 
         {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
@@ -126,10 +146,10 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
         ) : null}
         <Button
           label={saving ? 'Saving…' : mode === 'live' ? 'Finish' : 'Save'}
-          disabled={!finishable || saving || picking}
+          disabled={!finishable || busy}
           onPress={onSave}
         />
-        <Button label={mode === 'live' ? 'Discard workout' : 'Discard changes'} kind="secondary" disabled={saving} onPress={confirmDiscard} />
+        <Button label={mode === 'live' ? 'Discard workout' : 'Discard changes'} kind="secondary" disabled={locked} onPress={confirmDiscard} />
       </ScrollView>
       {mode === 'live' ? <RestTimer state={state} dispatch={dispatch} /> : null}
     </View>

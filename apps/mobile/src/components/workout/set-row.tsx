@@ -36,12 +36,14 @@ type Props = {
   exercise: SessionExercise;
   set: LoggedSet;
   index: number;
+  /** The workout is being saved: the set can't be changed. */
+  disabled: boolean;
   onSave: (values: SetValues) => void;
   onRemove: () => void;
 };
 
 /** A logged set. Tap it to change its numbers in place; an edit is kept only when it is a complete set. */
-export function SetRow({ exercise, set, index, onSave, onRemove }: Props) {
+export function SetRow({ exercise, set, index, disabled, onSave, onRemove }: Props) {
   const kind = kindOf(exercise);
   const [draft, setDraft] = useState<SetDraft | null>(null);
 
@@ -52,16 +54,16 @@ export function SetRow({ exercise, set, index, onSave, onRemove }: Props) {
         <ThemedText type="small" themeColor="textSecondary">
           Set {index + 1}
         </ThemedText>
-        <SetFields kind={kind} draft={draft} onChange={setDraft} />
+        <SetFields kind={kind} draft={draft} onChange={setDraft} disabled={disabled} />
         <Button
           label="Save set"
-          disabled={!canLogSet(exercise, values)}
+          disabled={disabled || !canLogSet(exercise, values)}
           onPress={() => {
             onSave(values);
             setDraft(null);
           }}
         />
-        <TextLink label="Cancel" onPress={() => setDraft(null)} />
+        <TextLink label="Cancel" disabled={disabled} onPress={() => setDraft(null)} />
       </View>
     );
   }
@@ -72,6 +74,7 @@ export function SetRow({ exercise, set, index, onSave, onRemove }: Props) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Set ${index + 1}, ${label}. Tap to edit.`}
+        disabled={disabled}
         onPress={() => setDraft(draftFromValues(set, kind))}
         style={styles.body}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.number}>
@@ -79,7 +82,13 @@ export function SetRow({ exercise, set, index, onSave, onRemove }: Props) {
         </ThemedText>
         <ThemedText>{label}</ThemedText>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Remove set ${index + 1}`} hitSlop={Spacing.two} onPress={onRemove}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Remove set ${index + 1}`}
+        hitSlop={Spacing.two}
+        disabled={disabled}
+        onPress={onRemove}
+        style={disabled ? styles.disabled : null}>
         <ThemedText type="linkPrimary">Remove</ThemedText>
       </Pressable>
     </View>
@@ -91,4 +100,5 @@ const styles = StyleSheet.create({
   body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   number: { minWidth: Spacing.three },
   editing: { gap: Spacing.two },
+  disabled: { opacity: 0.5 },
 });

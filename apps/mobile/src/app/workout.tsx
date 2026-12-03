@@ -1,8 +1,8 @@
 import { finishEndTime, saveWorkoutPayload, type WorkoutState } from '@hh/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -35,21 +35,37 @@ export default function WorkoutScreen() {
         exercises: saveWorkoutPayload(snapshot),
       });
     },
+    // Runs even if the screen is gone: the workout is saved, so its captures are recorded either way.
     onSuccess: (workoutId, snapshot) => {
       void recordWorkoutCaptures(workoutId, snapshot.exercises);
-      dispatch({ type: 'clear' });
       void queryClient.invalidateQueries({ queryKey: ['workouts'] });
-      router.back();
     },
     onSettled: () => {
       saving.current = false;
     },
   });
 
+  // From the Finish tap until the save fails, the editor is locked and the screen can't be left, so the workout
+  // on screen is still the one being saved when the save succeeds.
+  const [locked, setLocked] = useState(false);
+  useEffect(() => {
+    if (!locked) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => subscription.remove();
+  }, [locked]);
+
   function finish() {
     if (saving.current) return;
     saving.current = true;
-    save.mutate(workout);
+    setLocked(true);
+    // Called only while this screen is mounted, after the screen-wide onSuccess has recorded the captures.
+    save.mutate(workout, {
+      onSuccess: () => {
+        dispatch({ type: 'clear' });
+        router.back();
+      },
+      onError: () => setLocked(false),
+    });
   }
 
   // Close first, then clear, so the screen never shows the empty state on its way out.
@@ -63,9 +79,10 @@ export default function WorkoutScreen() {
 
   return (
     <ThemedView style={styles.container}>
+      <Stack.Screen options={{ gestureEnabled: !locked }} />
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" onPress={() => router.back()}>
+          <Pressable accessibilityRole="button" disabled={locked} onPress={() => router.back()} style={locked ? styles.disabled : null}>
             <ThemedText type="linkPrimary">Close</ThemedText>
           </Pressable>
           {running ? (
@@ -82,10 +99,10 @@ export default function WorkoutScreen() {
             mode="live"
             onSave={finish}
             onDiscard={discard}
-            saving={save.isPending}
+            saving={locked}
             error={save.isError ? save.error.message : null}
           />
-        ) : save.isSuccess ? null : (
+        ) : locked ? null : (
           // Opened with no workout running.
           <View style={styles.empty}>
             <ThemedText type="subtitle">No workout running</ThemedText>
@@ -108,4 +125,5 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.three,
   },
   empty: { padding: Spacing.four, gap: Spacing.three },
+  disabled: { opacity: 0.5 },
 });

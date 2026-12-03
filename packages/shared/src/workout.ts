@@ -77,6 +77,7 @@ export type WorkoutAction =
   | { type: "addFromCapture"; items: SessionExercise[] }
   | { type: "choose"; exerciseKey: string; exercise: Exercise; lastTime: LoggedSet[]; now: string }
   | { type: "notInLibrary"; exerciseKey: string; now: string }
+  | { type: "replaceExercise"; exerciseKey: string; exercise: Exercise; lastTime: LoggedSet[] }
   | { type: "logSet"; exerciseKey: string; values: SetValues; key: string; now: string }
   | { type: "editSet"; exerciseKey: string; setKey: string; values: SetValues }
   | { type: "removeSet"; exerciseKey: string; setKey: string }
@@ -183,6 +184,17 @@ export function workoutReducer(state: WorkoutState, action: WorkoutAction): Work
       return mapExercise(state, action.exerciseKey, (ex) =>
         ex.ref.type !== "choosing" ? ex : { ...ex, ref: { type: "pending", pending: ex.ref.pending }, sets: logQueued(ex, action.now), queued: [] },
       );
+    case "replaceExercise": {
+      // Change exercise: a library or pending exercise becomes the picked one, in place, keeping its sets.
+      // A choosing exercise is resolved with `choose`, which also logs its queued sets.
+      const target = state.exercises.find((ex) => ex.key === action.exerciseKey);
+      if (!target || target.ref.type === "choosing") return state;
+      return mapExercise(state, action.exerciseKey, (ex) => ({
+        ...ex,
+        ref: { type: "library", exercise: action.exercise },
+        lastTime: action.lastTime,
+      }));
+    }
     case "logSet": {
       const target = state.exercises.find((ex) => ex.key === action.exerciseKey);
       if (!target || !canLogSet(target, action.values)) return state;
