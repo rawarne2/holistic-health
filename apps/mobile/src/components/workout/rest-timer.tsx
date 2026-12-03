@@ -24,9 +24,12 @@ export const restClock = (seconds: number) => `${Math.floor(seconds / 60)}:${Str
  * only when the app process starts.
  * - countedDown: the rest end some timer has seen with time still left.
  * - alerted: the rest end that has already vibrated.
+ * - adjustedAt: when −15 or +15 was last tapped, in ms. A deadline it left after that moment was counting
+ *   down at the tap, even if it runs out before any timer's effect sees it.
  */
 let countedDown: string | null = null;
 let alerted: string | null = null;
+let adjustedAt: number | null = null;
 
 /**
  * Seconds of rest left at `now`, or null. Vibrates once when a rest that was seen counting down in this app
@@ -38,12 +41,14 @@ export function useRestSecondsLeft(workout: WorkoutState, now: Date): number | n
   const endsAt = workout.rest?.endsAt ?? null;
   useEffect(() => {
     if (endsAt === null) return;
-    // The real clock, not the cached `now`: −15 can move the deadline to a moment after the last tick, and that
-    // deadline, already over, must not count as seen counting down.
-    if (new Date(endsAt).getTime() > Date.now()) {
+    const end = new Date(endsAt).getTime();
+    // The real clock, not the cached `now`: −15 can move the deadline to a moment after the last tick. −15 that
+    // ends the rest sets the deadline to the tap itself, so it is never counted and stays silent.
+    if (end > Date.now()) {
       countedDown = endsAt;
       return;
     }
+    if (adjustedAt !== null && end > adjustedAt) countedDown = endsAt;
     if (left !== null || countedDown !== endsAt || alerted === endsAt) return;
     alerted = endsAt;
     Vibration.vibrate(400);
@@ -59,7 +64,11 @@ export function RestTimer({ state, dispatch }: Props) {
   const left = useRestSecondsLeft(state, now);
   if (left === null) return null;
 
-  const adjust = (deltaSeconds: number) => dispatch({ type: 'restAdjust', deltaSeconds, now: new Date().toISOString() });
+  const adjust = (deltaSeconds: number) => {
+    const tap = new Date();
+    adjustedAt = tap.getTime();
+    dispatch({ type: 'restAdjust', deltaSeconds, now: tap.toISOString() });
+  };
 
   return (
     <ThemedView type="accent" style={styles.bar}>
