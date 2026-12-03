@@ -1,12 +1,11 @@
 import { canFinish, ExerciseSchema, type Exercise, type LoggedSet, type WorkoutAction, type WorkoutState } from '@hh/shared';
-import { useEffect, useRef, useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { ExerciseCard } from '@/components/workout/exercise-card';
-import { ExerciseSearch, TextLink } from '@/components/workout/exercise-choices';
 import { RestTimer } from '@/components/workout/rest-timer';
 import { workoutTitle } from '@/components/workout/workout-bar';
 import { Spacing } from '@/constants/theme';
@@ -26,12 +25,13 @@ type Props = {
   saving?: boolean;
   /** Why the last save failed. */
   error?: string | null;
+  /** Shown above the name, such as the date and time of a past workout. */
+  leading?: ReactNode;
 };
 
 /** A workout's name and exercises, with Add exercise, Finish and Discard. Used live and when editing a past workout. */
-export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving = false, error = null }: Props) {
+export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving = false, error = null, leading = null }: Props) {
   const theme = useTheme();
-  const [adding, setAdding] = useState(false);
   // Set synchronously on tap, so a quick double tap can't add the same exercise twice while last time loads.
   const pickingRef = useRef(false);
   const [picking, setPicking] = useState(false);
@@ -67,10 +67,12 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
     if (currentSession.current === startedIn) apply(picked, lastTime);
   }
 
-  const add = (exercise: Exercise) => {
-    setAdding(false);
-    void pick(exercise, (picked, lastTime) => dispatch({ type: 'addExercise', exercise: picked, lastTime, key: newWorkoutKey() }));
-  };
+  function openPicker(exerciseKey?: string) {
+    router.push({
+      pathname: '/add-exercise',
+      params: exerciseKey ? { target: mode, exerciseKey } : { target: mode },
+    });
+  }
 
   function confirmDiscard() {
     Alert.alert(
@@ -97,6 +99,7 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        {leading}
         <TextInput
           editable={!locked}
           style={[styles.name, { color: theme.text, backgroundColor: theme.backgroundElement }]}
@@ -133,18 +136,11 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
                 dispatch({ type: 'replaceExercise', exerciseKey: exercise.key, exercise: picked, lastTime }),
               )
             }
+            onOpenPicker={() => openPicker(exercise.key)}
           />
         ))}
 
-        {adding ? (
-          <ThemedView type="backgroundElement" style={styles.adding}>
-            <ThemedText type="smallBold">Add exercise</ThemedText>
-            <ExerciseSearch busy={busy} onPick={add} />
-            <TextLink label="Cancel" disabled={locked} onPress={() => setAdding(false)} />
-          </ThemedView>
-        ) : (
-          <Button label="Add exercise" kind="secondary" disabled={busy} onPress={() => setAdding(true)} />
-        )}
+        <Button label="Add exercise" kind="secondary" disabled={busy} onPress={() => openPicker()} />
 
         {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
         {stillChoosing ? (
@@ -168,6 +164,5 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.three },
   name: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16, fontWeight: '600' },
-  adding: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
   error: { color: '#D92D20' },
 });

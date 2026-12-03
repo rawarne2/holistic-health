@@ -137,6 +137,14 @@ export async function workoutsBetween(from: Date, to: Date): Promise<LoggedWorko
   return WorkoutRowSchema.array().parse(data).map(toLoggedWorkout);
 }
 
+/** One workout, or null when it is gone. */
+export async function workoutById(id: string): Promise<LoggedWorkout | null> {
+  const { data, error } = await supabase.from('workouts').select(WORKOUT_COLUMNS).eq('id', id).maybeSingle();
+  if (error) throw new DbError(error.message, error.code);
+  if (!data) return null;
+  return toLoggedWorkout(WorkoutRowSchema.parse(data));
+}
+
 /** Your most recent workouts, newest first. */
 export async function recentWorkouts(limit = 20): Promise<LoggedWorkout[]> {
   const { data, error } = await supabase

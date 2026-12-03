@@ -4,7 +4,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { ExerciseChoices, ExerciseOption, ExerciseSearch, TextLink } from '@/components/workout/exercise-choices';
+import { ExerciseChoices, ExerciseOption, TextLink } from '@/components/workout/exercise-choices';
 import { NextSetRow } from '@/components/workout/next-set-row';
 import { SetRow, setLabel } from '@/components/workout/set-row';
 import { Spacing } from '@/constants/theme';
@@ -34,10 +34,24 @@ type Props = {
   onNotInLibrary: () => void;
   /** Change exercise: the picked exercise takes this one's place, keeping its sets. */
   onReplace: (exercise: Exercise) => void;
+  /** Opens the exercise picker for this exercise (search, recents, or create). */
+  onOpenPicker: () => void;
 };
 
 /** One exercise of the workout: last time, its logged sets, and the next set to log. */
-export function ExerciseCard({ exercise, busy, locked, onLogSet, onEditSet, onRemoveSet, onRemove, onChoose, onNotInLibrary, onReplace }: Props) {
+export function ExerciseCard({
+  exercise,
+  busy,
+  locked,
+  onLogSet,
+  onEditSet,
+  onRemoveSet,
+  onRemove,
+  onChoose,
+  onNotInLibrary,
+  onReplace,
+  onOpenPicker,
+}: Props) {
   const [changing, setChanging] = useState(false);
   const name = exerciseName(exercise);
   const current = exercise.ref.type === 'library' ? exercise.ref.exercise.id : undefined;
@@ -73,6 +87,7 @@ export function ExerciseCard({ exercise, busy, locked, onLogSet, onEditSet, onRe
           busy={busy}
           onChoose={onChoose}
           onNotInLibrary={onNotInLibrary}
+          onSearch={onOpenPicker}
         />
       ) : (
         <>
@@ -105,11 +120,18 @@ export function ExerciseCard({ exercise, busy, locked, onLogSet, onEditSet, onRe
               {others.map((candidate) => (
                 <ExerciseOption key={candidate.id} exercise={candidate} disabled={busy} onPress={() => replace(candidate)} />
               ))}
-              <ExerciseSearch busy={busy} onPick={replace} excludeId={current} />
+              <TextLink label="Search or create" disabled={locked || busy} onPress={onOpenPicker} />
               <TextLink label="Cancel" disabled={locked} onPress={() => setChanging(false)} />
             </View>
           ) : (
-            <TextLink label="Change exercise" disabled={locked} onPress={() => setChanging(true)} />
+            <TextLink
+              label="Change exercise"
+              disabled={locked}
+              onPress={() => {
+                if (others.length === 0) onOpenPicker();
+                else setChanging(true);
+              }}
+            />
           )}
         </>
       )}

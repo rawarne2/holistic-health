@@ -1,0 +1,73 @@
+import { countMuscles, muscleLabel, topGroups, workoutDisplayName, type CountedSet } from '@hh/shared';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { TextLink } from '@/components/workout/exercise-choices';
+import { Spacing } from '@/constants/theme';
+import type { LoggedWorkout } from '@/lib/workouts';
+
+function whenLabel(iso: string): string {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return `Today ${time}`;
+  if (date.toDateString() === yesterday.toDateString()) return `Yesterday ${time}`;
+  return `${date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} ${time}`;
+}
+
+function durationText(startedAt: string, endedAt: string): string {
+  const minutes = Math.max(0, Math.floor((new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 60_000));
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+type Props = {
+  workout: LoggedWorkout;
+  onPress: () => void;
+  /** Starts a live workout prefilled from this one. Disabled while a workout is already running. */
+  onSameAsLastTime: () => void;
+  sameDisabled?: boolean;
+};
+
+/** One past workout: its name, when, how long, how many sets, and its top muscle groups. */
+export function WorkoutRow({ workout, onPress, onSameAsLastTime, sameDisabled = false }: Props) {
+  const counted: CountedSet[] = workout.exercises.flatMap(({ exercise, sets }) =>
+    sets.map((set) => ({
+      is_warmup: set.is_warmup,
+      main_muscle: exercise.main_muscle,
+      secondary_muscles: exercise.secondary_muscles,
+    })),
+  );
+  const counts = countMuscles(counted);
+  const name = workoutDisplayName(workout.name, counts);
+  const groups = topGroups(counts, 3).map((group) => muscleLabel(group));
+  const meta = `${whenLabel(workout.started_at)} · ${durationText(workout.started_at, workout.ended_at)} · ${counted.length} set${counted.length === 1 ? '' : 's'}`;
+
+  return (
+    <ThemedView type="backgroundElement" style={styles.card}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${meta}`} accessibilityHint="Opens this workout" onPress={onPress}>
+        <View style={styles.body}>
+          <ThemedText type="smallBold">{name}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {meta}
+          </ThemedText>
+          {groups.length > 0 ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {groups.join(' · ')}
+            </ThemedText>
+          ) : null}
+        </View>
+      </Pressable>
+      <View style={styles.action}>
+        <TextLink label="Same as last time" disabled={sameDisabled} onPress={onSameAsLastTime} />
+      </View>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderRadius: Spacing.three },
+  body: { padding: Spacing.three, gap: Spacing.one },
+  action: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
+});

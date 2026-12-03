@@ -85,11 +85,12 @@ type Props = {
   busy: boolean;
   onChoose: (exercise: Exercise) => void;
   onNotInLibrary: () => void;
+  /** Search, recents, or create, for an exercise that is still being chosen. */
+  onSearch: () => void;
 };
 
 /** An AI exercise with no clear match: its best candidates, a search, or keep it as a new exercise. */
-export function ExerciseChoices({ name, candidates, waiting, busy, onChoose, onNotInLibrary }: Props) {
-  const [searching, setSearching] = useState(false);
+export function ExerciseChoices({ name, candidates, waiting, busy, onChoose, onNotInLibrary, onSearch }: Props) {
   return (
     <View style={styles.list}>
       <ThemedText type="small" themeColor="textSecondary">
@@ -98,11 +99,7 @@ export function ExerciseChoices({ name, candidates, waiting, busy, onChoose, onN
       {candidates.map((exercise) => (
         <ExerciseOption key={exercise.id} exercise={exercise} disabled={busy} onPress={() => onChoose(exercise)} />
       ))}
-      {searching ? (
-        <ExerciseSearch busy={busy} onPick={onChoose} />
-      ) : (
-        <TextLink label="Search for another" disabled={busy} onPress={() => setSearching(true)} />
-      )}
+      <TextLink label="Search for another" disabled={busy} onPress={onSearch} />
       <TextLink label="Not in library" disabled={busy} onPress={onNotInLibrary} />
     </View>
   );
