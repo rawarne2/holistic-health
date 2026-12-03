@@ -1,6 +1,7 @@
 import { sumNutrients, trayItemFromLogged } from '@hh/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
+import { useTheme } from '@/hooks/use-theme';
 import { dayKey } from '@/lib/day';
 import { deleteMeal, mealsForDay, type Meal } from '@/lib/meals';
 
@@ -22,6 +24,7 @@ export default function TodayScreen() {
   const queryClient = useQueryClient();
   const { tray, dispatch } = useTray();
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
   const today = dayKey(new Date());
   const meals = useQuery({ queryKey: ['meals', today], queryFn: () => mealsForDay(new Date()) });
 
@@ -93,7 +96,21 @@ export default function TodayScreen() {
         <ScrollView
           // The tab bar sits on top of the home-indicator area, so clear both.
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + BottomTabInset + Spacing.four }]}>
-          <ThemedText type="subtitle">Today</ThemedText>
+          <View style={styles.header}>
+            <ThemedText type="subtitle">Today</ThemedText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Profile"
+              onPress={() => router.push('/profile')}>
+              <ThemedView type="backgroundElement" style={styles.avatar}>
+                <SymbolView
+                  name={{ ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' }}
+                  tintColor={theme.text}
+                  size={24}
+                />
+              </ThemedView>
+            </Pressable>
+          </View>
 
           <ThemedView type="backgroundElement" style={styles.card}>
             <ThemedText type="title">{Math.round(totals.kcal)}</ThemedText>
@@ -118,7 +135,7 @@ export default function TodayScreen() {
           {meals.isSuccess && visible.length === 0 ? (
             <View style={styles.empty}>
               <ThemedText themeColor="textSecondary">Nothing logged yet.</ThemedText>
-              <Button label="Log food" onPress={() => router.navigate('/log')} />
+              <Button label="Log food" onPress={() => router.navigate('/food')} />
             </View>
           ) : null}
 
@@ -167,6 +184,8 @@ export default function TodayScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   content: { padding: Spacing.four, gap: Spacing.three },
   mealCard: { borderRadius: Spacing.three },
   mealBody: { padding: Spacing.three, gap: Spacing.two },

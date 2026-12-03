@@ -54,7 +54,7 @@ function fromSheet(item: TrayItem, selected: Selected | null): TrayItem {
   return selected?.origin ? keepOrigin(item, selected.origin) : item;
 }
 
-export default function LogScreen() {
+export default function FoodScreen() {
   const theme = useTheme();
   const { tray, dispatch } = useTray();
   const trayBarBottom = useTrayBarBottom();

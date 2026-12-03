@@ -167,7 +167,7 @@ export default function TrayScreen() {
           <ThemedText type="subtitle">{title}</ThemedText>
 
           {tray.items.length === 0 ? (
-            <ThemedText themeColor="textSecondary">Nothing here yet. Add foods from the Log tab.</ThemedText>
+            <ThemedText themeColor="textSecondary">Nothing here yet. Add foods from the Food tab.</ThemedText>
           ) : null}
 
           {tray.items.map((item) => (
