@@ -24,8 +24,8 @@ export async function assignMusclesWithGemini(
     schema: MUSCLES_JSON_SCHEMA,
     thinking: ThinkingLevel.LOW,
   });
-  if (result.outcome !== "ok") throw new MusclesFailedError(result.outcome);
+  if (result.outcome !== "ok") throw new MusclesFailedError(result.outcome, result.usage);
   const parsed = MuscleAnswerSchema.safeParse(result.value);
-  if (!parsed.success) throw new MusclesFailedError("unparseable");
+  if (!parsed.success) throw new MusclesFailedError("unparseable", result.usage);
   return { answers: parsed.data, model, usage: result.usage };
 }

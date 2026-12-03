@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GoogleGenAI } from "@google/genai";
@@ -14,6 +14,7 @@ import {
   MusclesFailedError,
   type CheckedMuscles,
   type MuscleInput,
+  type TokenUsage,
 } from "../src/index";
 
 // One-time pass: the AI assigns detailed muscles to every exercise in the dataset. Safe to run
@@ -53,12 +54,14 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, { auth: { persi
 /** An ai_usage row without its user id, which comes from the env when the row is inserted. */
 type UsageRow = { route: "exercise-muscles"; model: string; input_tokens: number; output_tokens: number; cache_read_tokens: number; cost_usd: number };
 
+type PendingUsage = { batch: string; row: UsageRow };
+
 type Progress = {
   results: Record<string, CheckedMuscles>;
   tokens: { input: number; output: number; cache_read: number };
   cost_usd: number;
-  /** Usage rows whose insert failed, keyed by batch; inserted again at the start of the next run. */
-  pending_usage: { batch: string; row: UsageRow }[];
+  /** Usage rows saved but not yet inserted; any left over are inserted at the start of the next run. */
+  pending_usage: PendingUsage[];
 };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -68,7 +71,12 @@ function loadProgress(): Progress {
   return JSON.parse(readFileSync(progressPath, "utf8")) as Progress;
 }
 
-const saveProgress = (progress: Progress) => writeFileSync(progressPath, `${JSON.stringify(progress, null, 2)}\n`);
+/** Writes a temp file beside the progress file and renames it over, so a crash never leaves half a file. */
+function saveProgress(progress: Progress) {
+  const temp = `${progressPath}.tmp`;
+  writeFileSync(temp, `${JSON.stringify(progress, null, 2)}\n`);
+  renameSync(temp, progressPath);
+}
 
 /** Tries the insert twice. The error code is printed, never the message, which can echo the user id. */
 async function recordUsage(batch: string, row: UsageRow): Promise<boolean> {
@@ -139,10 +147,11 @@ const inputs: MuscleInput[] = exercises.map((ex) => {
 
 mkdirSync(outDir, { recursive: true });
 const progress = loadProgress();
-const stillPending: Progress["pending_usage"] = [];
-for (const entry of progress.pending_usage) if (!(await recordUsage(entry.batch, entry.row))) stillPending.push(entry);
-progress.pending_usage = stillPending;
-saveProgress(progress);
+for (const entry of [...progress.pending_usage]) {
+  if (!(await recordUsage(entry.batch, entry.row))) continue;
+  progress.pending_usage = progress.pending_usage.filter((queued) => queued !== entry);
+  saveProgress(progress);
+}
 
 const pending = inputs.filter((input) => !progress.results[input.id]);
 console.log(`${inputs.length} exercises, ${inputs.length - pending.length} already done, ${pending.length} to go`);
@@ -158,12 +167,32 @@ async function waitForRateLimit() {
   callTimes.push(Date.now());
 }
 
+/** Adds a call's tokens and cost to the totals and queues its ai_usage row; the caller saves, then inserts. */
+function addUsage(batch: string, model: string, usage: TokenUsage): PendingUsage {
+  const row: UsageRow = {
+    route: "exercise-muscles",
+    model,
+    input_tokens: usage.input_tokens,
+    output_tokens: usage.output_tokens,
+    cache_read_tokens: usage.cache_read_input_tokens ?? 0,
+    cost_usd: estimateCostUsd(model, usage) ?? 0,
+  };
+  progress.tokens.input += row.input_tokens;
+  progress.tokens.output += row.output_tokens;
+  progress.tokens.cache_read += row.cache_read_tokens;
+  progress.cost_usd += row.cost_usd;
+  const entry = { batch, row };
+  progress.pending_usage.push(entry);
+  return entry;
+}
+
 let calls = 0;
 for (let start = 0; start < pending.length; start += BATCH) {
   const batch = pending.slice(start, start + BATCH);
   const label = `${batch[0]!.id}-${batch.at(-1)!.id}`;
   let checked: CheckedMuscles[] | null = null;
   let failure: string | null = null;
+  let spent: { model: string; usage: TokenUsage } | null = null;
 
   for (let attempt = 0; checked === null && failure === null; attempt++) {
     await sleep(attempt > 0 ? BUSY_PAUSE_MS : calls > 0 ? PAUSE_MS : 0);
@@ -173,34 +202,17 @@ for (let start = 0; start < pending.length; start += BATCH) {
       const { answers, model, usage } = await assignMusclesWithGemini(gemini, batch, GEMINI_MUSCLES_MODEL);
       const answerById = new Map(answers.exercises.map((answer) => [answer.id, answer]));
       checked = batch.map((input) => checkAssignment(input, answerById.get(input.id), groupSecondary.get(input.id)!));
-
-      const row: UsageRow = {
-        route: "exercise-muscles",
-        model,
-        input_tokens: usage.input_tokens,
-        output_tokens: usage.output_tokens,
-        cache_read_tokens: usage.cache_read_input_tokens ?? 0,
-        cost_usd: estimateCostUsd(model, usage) ?? 0,
-      };
-      progress.tokens.input += row.input_tokens;
-      progress.tokens.output += row.output_tokens;
-      progress.tokens.cache_read += row.cache_read_tokens;
-      progress.cost_usd += row.cost_usd;
-      if (!(await recordUsage(label, row))) progress.pending_usage.push({ batch: label, row });
+      spent = { model, usage };
     } catch (error) {
       if (error instanceof AiProviderError) {
         if (attempt < BUSY_RETRIES) {
           console.log(`batch ${label}: AI ${error.kind}, retrying in 30 s`);
           continue;
         }
-        // Nothing is saved for this batch, so a later run asks again for these exercises.
-        const saved = Object.keys(progress.results).length;
-        console.error(`STOPPED: batch ${label} failed after ${BUSY_RETRIES} retries: ${error.message}`);
-        console.error(`${saved}/${inputs.length} exercises saved in ${progressPath}. Run again later to continue.`);
-        printSummary(Object.values(progress.results), progress);
-        process.exit(2);
+        failure = `AI ${error.kind} after ${BUSY_RETRIES} retries`;
       } else if (error instanceof MusclesFailedError) {
         failure = `answer ${error.reason}`;
+        if (error.usage) spent = { model: GEMINI_MUSCLES_MODEL, usage: error.usage };
       } else {
         throw error;
       }
@@ -211,7 +223,12 @@ for (let start = 0; start < pending.length; start += BATCH) {
     checked = batch.map((input) => ({ ...checkAssignment(input, undefined, groupSecondary.get(input.id)!), reason: failure }));
   }
   for (const result of checked) progress.results[result.id] = result;
+  const usageEntry = spent ? addUsage(label, spent.model, spent.usage) : null;
   saveProgress(progress);
+  if (usageEntry && (await recordUsage(label, usageEntry.row))) {
+    progress.pending_usage = progress.pending_usage.filter((entry) => entry !== usageEntry);
+    saveProgress(progress);
+  }
   const done = inputs.length - pending.length + start + batch.length;
   console.log(`batch ${label}: ${failure ?? "ok"} | ${done}/${inputs.length} | list-price cost so far $${progress.cost_usd.toFixed(6)}`);
 }

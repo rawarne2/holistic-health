@@ -1,5 +1,6 @@
 import { ALL_MUSCLE_IDS, ConfidenceSchema, groupOf, isMuscleId, normalizeMuscles, type MuscleId } from "@hh/shared";
 import { z } from "zod";
+import type { TokenUsage } from "./pricing";
 
 /** One exercise from the seeded library, with the dataset's coarse muscle fields. */
 export type MuscleInput = {
@@ -37,9 +38,12 @@ export type CheckedMuscles = {
 
 export type MusclesFailureReason = "refusal" | "truncated" | "unparseable";
 
-/** The model answered, but not with muscles we can use. */
+/** The model answered, but not with muscles we can use. `usage` is the tokens that answer still cost, when known. */
 export class MusclesFailedError extends Error {
-  constructor(readonly reason: MusclesFailureReason) {
+  constructor(
+    readonly reason: MusclesFailureReason,
+    readonly usage?: TokenUsage,
+  ) {
     super(`Muscle assignment failed: ${reason}`);
     this.name = "MusclesFailedError";
   }
