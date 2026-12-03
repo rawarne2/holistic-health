@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { EXERCISE_KINDS } from "./exercise";
+import { normalizeMuscles } from "./muscles";
+
 export const ConfidenceSchema = z.enum(["low", "medium", "high"]);
 
 /** One tap answer to an item's question: the detail it adds and how to find that food in the database. */
@@ -49,11 +52,20 @@ export const WorkoutSetDraftSchema = z.object({
   weight: z.number().nullable(),
   weight_unit: z.enum(["lb", "kg"]),
   duration_seconds: z.number().nullable(),
+  distance: z.number().nullable(),
+  distance_unit: z.enum(["mi", "km"]),
+  is_warmup: z.boolean(),
 });
 
 export const WorkoutExerciseDraftSchema = z.object({
   name: z.string(),
+  /** In the exercise library's words, most specific first, equipment first when known. */
+  search_terms: z.array(z.string()),
   equipment: z.string().nullable(),
+  kind: z.enum(EXERCISE_KINDS),
+  /** A muscle id from the app's list; normalization drops ids it does not know. */
+  main_muscle: z.string().nullable(),
+  secondary_muscles: z.array(z.string()),
   sets: z.array(WorkoutSetDraftSchema),
 });
 
@@ -70,6 +82,8 @@ export const CaptureDraftSchema = z.object({
 
 export type MealItemDraft = z.infer<typeof MealItemDraftSchema>;
 export type MealDraft = z.infer<typeof MealDraftSchema>;
+export type WorkoutSetDraft = z.infer<typeof WorkoutSetDraftSchema>;
+export type WorkoutExerciseDraft = z.infer<typeof WorkoutExerciseDraftSchema>;
 export type WorkoutDraft = z.infer<typeof WorkoutDraftSchema>;
 export type CaptureDraft = z.infer<typeof CaptureDraftSchema>;
 
@@ -135,8 +149,28 @@ export function normalizeMealItem(item: MealItemDraft): MealItemDraft {
   };
 }
 
-/** The draft with every meal item normalized; any other draft is returned as is. */
+/** A workout exercise tidied for use: trimmed name and equipment, search terms (the name, with equipment first, if none), and known muscle ids only. */
+export function normalizeWorkoutExercise(exercise: WorkoutExerciseDraft): WorkoutExerciseDraft {
+  const name = exercise.name.trim() || "Exercise";
+  const equipment = blankToNull(exercise.equipment);
+  const terms = cleanTerms(exercise.search_terms);
+  const muscles = normalizeMuscles(exercise.main_muscle, exercise.secondary_muscles);
+  return {
+    ...exercise,
+    name,
+    equipment,
+    search_terms: terms.length > 0 ? terms : [equipment ? `${equipment} ${name}` : name],
+    main_muscle: muscles.main,
+    secondary_muscles: muscles.secondary,
+  };
+}
+
+/** The draft with every meal item and workout exercise normalized; an unclear draft is returned as is. */
 export function normalizeDraft(draft: CaptureDraft): CaptureDraft {
-  if (!draft.meal) return draft;
-  return { ...draft, meal: { ...draft.meal, items: draft.meal.items.map(normalizeMealItem) } };
+  if (!draft.meal && !draft.workout) return draft;
+  return {
+    ...draft,
+    meal: draft.meal && { ...draft.meal, items: draft.meal.items.map(normalizeMealItem) },
+    workout: draft.workout && { ...draft.workout, exercises: draft.workout.exercises.map(normalizeWorkoutExercise) },
+  };
 }

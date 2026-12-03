@@ -1,7 +1,7 @@
 import { ThinkingLevel, type Part } from "@google/genai";
 import { CaptureDraftSchema, type CaptureRequest } from "@hh/shared";
 import { z } from "zod";
-import { CaptureFailedError, DEFAULT_PHOTO_INSTRUCTION, validateDraft, type CaptureResult } from "../capture";
+import { CaptureFailedError, captureText, validateDraft, type CaptureResult } from "../capture";
 import { CAPTURE_SYSTEM_PROMPT } from "../prompts/capture-system";
 import { generateGeminiJson, type GeminiClient } from "./gemini-json";
 
@@ -27,7 +27,7 @@ export async function parseCaptureWithGemini(
   if (input.image) {
     parts.push({ inlineData: { mimeType: input.image.media_type, data: input.image.data } });
   }
-  parts.push({ text: input.text ?? DEFAULT_PHOTO_INSTRUCTION });
+  parts.push({ text: captureText(input) });
 
   const result = await generateGeminiJson(client, {
     model,

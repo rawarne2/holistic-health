@@ -1,5 +1,6 @@
-import type { Exercise, ExerciseCandidate, ExerciseKind } from "./exercise";
-import { muscleLabel, topGroups, type MuscleCounts, type MuscleId } from "./muscles";
+import type { WorkoutDraft, WorkoutSetDraft } from "./capture";
+import { chooseExercise, EXERCISE_CHOICES, type Exercise, type ExerciseCandidate, type ExerciseKind } from "./exercise";
+import { muscleLabel, normalizeMuscles, topGroups, type MuscleCounts, type MuscleId } from "./muscles";
 
 export type WeightUnit = "lb" | "kg";
 export type DistanceUnit = "mi" | "km";
@@ -266,4 +267,50 @@ export function workoutDisplayName(name: string | null, counts: MuscleCounts): s
   const [first, second] = topGroups(counts, 2).map(muscleLabel);
   if (!first) return "Workout";
   return second ? `${first} & ${second.toLowerCase()}` : first;
+}
+
+const setValuesFromDraft = (set: WorkoutSetDraft): SetValues => ({
+  reps: set.reps,
+  weight: set.weight,
+  weight_unit: set.weight_unit,
+  seconds: set.duration_seconds,
+  distance: set.distance,
+  distance_unit: set.distance_unit,
+  is_warmup: set.is_warmup,
+});
+
+/**
+ * The exercises of an AI workout capture, ready for the `addFromCapture` action. `matches[i]` are the library
+ * candidates for `draft.exercises[i]`. A clear winner becomes a library exercise and a non-match a pending one,
+ * both with the draft's sets logged at `now`; candidates with no winner leave the choice to the user, with the
+ * sets queued until they pick. Every exercise keeps all its candidates for Change exercise.
+ */
+export function sessionFromCapture(
+  draft: WorkoutDraft,
+  matches: ExerciseCandidate[][],
+  captureId: string | null,
+  newKey: () => string,
+  now: Date,
+): SessionExercise[] {
+  const loggedAt = now.toISOString();
+  return draft.exercises.map((exercise, index) => {
+    const candidates = matches[index] ?? [];
+    const key = newKey();
+    const values = exercise.sets.map(setValuesFromDraft);
+    const logged = values.map((set, i): LoggedSet => ({ ...set, key: `${key}-s${i}`, logged_at: loggedAt }));
+    const muscles = normalizeMuscles(exercise.main_muscle, exercise.secondary_muscles);
+    const pending: PendingExercise = {
+      name: exercise.name,
+      kind: exercise.kind,
+      main_muscle: muscles.main,
+      secondary_muscles: muscles.secondary,
+    };
+    const base = { key, lastTime: null, candidates, captureId };
+    const winner = chooseExercise(candidates);
+    if (winner) return { ...base, ref: { type: "library", exercise: winner }, sets: logged, queued: [] };
+    if (candidates.length > 0) {
+      return { ...base, ref: { type: "choosing", pending, candidates: candidates.slice(0, EXERCISE_CHOICES) }, sets: [], queued: values };
+    }
+    return { ...base, ref: { type: "pending", pending }, sets: logged, queued: [] };
+  });
 }

@@ -1,6 +1,7 @@
 import { ApiError } from "@google/genai";
 import { describe, expect, it, vi } from "vitest";
 import type { CaptureDraft } from "@hh/shared";
+import { WORKOUT_MODE_HINT } from "../capture";
 import { GEMINI_CAPTURE_MODEL, parseCaptureWithGemini, type GeminiCaptureClient } from "./gemini";
 
 const mealDraft: CaptureDraft = {
@@ -44,6 +45,12 @@ describe("parseCaptureWithGemini", () => {
     expect(request.config.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
     expect(request.config.systemInstruction).toContain("draft log entry");
     expect(request.config.systemInstruction).toContain("search_terms");
+  });
+
+  it("adds the workout hint before the text in workout mode", async () => {
+    const { client, generateContent } = fakeClient(ok());
+    await parseCaptureWithGemini(client, { text: "3x8 bench", mode: "workout" });
+    expect(generateContent.mock.calls[0][0].contents[0].parts).toEqual([{ text: `${WORKOUT_MODE_HINT}\n\n3x8 bench` }]);
   });
 
   it("uses a default instruction when only an image is sent, and honours a model override", async () => {

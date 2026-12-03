@@ -5,9 +5,31 @@ import {
   isCoherentDraft,
   normalizeDraft,
   normalizeMealItem,
+  WorkoutExerciseDraftSchema,
+  WorkoutSetDraftSchema,
   type CaptureDraft,
   type MealItemDraft,
+  type WorkoutExerciseDraft,
 } from "./index";
+
+const benchSet = {
+  reps: 8,
+  weight: 155,
+  weight_unit: "lb" as const,
+  duration_seconds: null,
+  distance: null,
+  distance_unit: "mi" as const,
+  is_warmup: false,
+};
+const bench: WorkoutExerciseDraft = {
+  name: "Bench press",
+  search_terms: ["barbell bench press", "bench press"],
+  equipment: null,
+  kind: "weight_reps",
+  main_muscle: "mid_chest",
+  secondary_muscles: [],
+  sets: [benchSet],
+};
 
 const egg: MealItemDraft = {
   name: "Egg",
@@ -69,6 +91,11 @@ describe("CaptureRequestSchema", () => {
   it("rejects an empty request", () => {
     expect(CaptureRequestSchema.safeParse({}).success).toBe(false);
   });
+  it("accepts mode workout and any, and rejects mode meal", () => {
+    expect(CaptureRequestSchema.safeParse({ text: "bench", mode: "workout" }).success).toBe(true);
+    expect(CaptureRequestSchema.safeParse({ text: "bench", mode: "any" }).success).toBe(true);
+    expect(CaptureRequestSchema.safeParse({ text: "bench", mode: "meal" }).success).toBe(false);
+  });
   it("rejects an unsupported image type", () => {
     expect(CaptureRequestSchema.safeParse({ image: { media_type: "image/gif", data: "abc" } }).success).toBe(false);
   });
@@ -124,7 +151,69 @@ describe("normalizeDraft", () => {
   it("normalizes every meal item and leaves other drafts alone", () => {
     const messy: CaptureDraft = { ...mealDraft, meal: { meal_type: "breakfast", items: [{ ...egg, name: " Egg " }] } };
     expect(normalizeDraft(messy).meal!.items[0].name).toBe("Egg");
-    const workout: CaptureDraft = { kind: "workout", meal: null, workout: { exercises: [{ name: "Squat", equipment: null, sets: [] }] }, question: null };
-    expect(normalizeDraft(workout)).toBe(workout);
+    const unclear: CaptureDraft = { kind: "unclear", meal: null, workout: null, question: "What was it?" };
+    expect(normalizeDraft(unclear)).toBe(unclear);
+  });
+
+  it("tidies a workout: drops pecs from the muscles and fills search terms from the name and equipment", () => {
+    const messy: CaptureDraft = {
+      kind: "workout",
+      meal: null,
+      question: null,
+      workout: {
+        exercises: [
+          {
+            ...bench,
+            name: "  Bench press ",
+            equipment: "barbell",
+            search_terms: [" "],
+            main_muscle: "mid_chest",
+            secondary_muscles: ["pecs", "front_delts", "triceps"],
+          },
+        ],
+      },
+    };
+    expect(normalizeDraft(messy).workout!.exercises[0]).toMatchObject({
+      name: "Bench press",
+      search_terms: ["barbell Bench press"],
+      main_muscle: "mid_chest",
+      secondary_muscles: ["front_delts", "triceps"],
+    });
+  });
+
+  it("keeps up to four distinct search terms, falls back to the bare name, and names a nameless exercise Exercise", () => {
+    const draftOf = (over: Partial<WorkoutExerciseDraft>): CaptureDraft => ({
+      kind: "workout",
+      meal: null,
+      question: null,
+      workout: { exercises: [{ ...bench, ...over }] },
+    });
+    const terms = normalizeDraft(draftOf({ search_terms: ["bench press", "Bench Press", "barbell bench press"] })).workout!.exercises[0];
+    expect(terms.search_terms).toEqual(["bench press", "barbell bench press"]);
+    expect(normalizeDraft(draftOf({ search_terms: [], equipment: null })).workout!.exercises[0].search_terms).toEqual(["Bench press"]);
+    const blank = normalizeDraft(draftOf({ name: " ", search_terms: [], equipment: null })).workout!.exercises[0];
+    expect(blank.name).toBe("Exercise");
+    expect(blank.search_terms).toEqual(["Exercise"]);
+  });
+
+  it("blanks an unknown main muscle and keeps a machine photo's empty sets", () => {
+    const out = normalizeDraft({
+      kind: "workout",
+      meal: null,
+      question: null,
+      workout: { exercises: [{ ...bench, main_muscle: "pecs", secondary_muscles: [], equipment: "  ", sets: [] }] },
+    }).workout!.exercises[0];
+    expect(out).toMatchObject({ main_muscle: null, equipment: null, sets: [] });
+  });
+});
+
+describe("WorkoutExerciseDraftSchema", () => {
+  it("accepts an exercise with cardio sets and a warmup", () => {
+    const set = { reps: null, weight: null, weight_unit: "lb", duration_seconds: 1800, distance: 3, distance_unit: "mi", is_warmup: false };
+    expect(WorkoutExerciseDraftSchema.parse({ ...bench, kind: "cardio", sets: [set] }).sets[0]).toEqual(set);
+  });
+  it("rejects an unknown kind and a km-less distance unit", () => {
+    expect(WorkoutExerciseDraftSchema.safeParse({ ...bench, kind: "stretch" }).success).toBe(false);
+    expect(WorkoutSetDraftSchema.safeParse({ ...benchSet, distance_unit: "ft" }).success).toBe(false);
   });
 });

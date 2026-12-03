@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CaptureDraft } from "@hh/shared";
 import Anthropic from "@anthropic-ai/sdk";
-import { CaptureFailedError } from "../capture";
+import { CaptureFailedError, WORKOUT_MODE_HINT } from "../capture";
 import type { RerankItem } from "../rerank";
 import {
   CLAUDE_CAPTURE_MODEL as CAPTURE_MODEL,
@@ -42,6 +42,12 @@ describe("parseCaptureWithClaude", () => {
       { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "QUJD" } },
       { type: "text", text: "breakfast" },
     ]);
+  });
+
+  it("adds the workout hint before the text in workout mode", async () => {
+    const { client, parse } = fakeClient({ stop_reason: "end_turn", parsed_output: mealDraft, model: CAPTURE_MODEL, usage });
+    await parseCapture(client, { text: "3x8 bench", mode: "workout" });
+    expect(parse.mock.calls[0][0].messages[0].content).toEqual([{ type: "text", text: `${WORKOUT_MODE_HINT}\n\n3x8 bench` }]);
   });
 
   it("uses a default instruction when only an image is sent", async () => {

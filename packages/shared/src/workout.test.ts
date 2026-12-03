@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { Exercise } from "./exercise";
+import type { WorkoutDraft } from "./capture";
+import { EXERCISE_CHOICES, type Exercise, type ExerciseCandidate } from "./exercise";
 import { countMuscles, type CountedSet } from "./muscles";
 import {
   canFinish,
@@ -11,6 +12,7 @@ import {
   nextSetPrefill,
   restSecondsLeft,
   saveWorkoutPayload,
+  sessionFromCapture,
   workoutDisplayName,
   workoutReducer,
   type LoggedSet,
@@ -354,5 +356,99 @@ describe("workoutDisplayName", () => {
   it("falls back to Workout", () => {
     expect(workoutDisplayName(null, countMuscles([]))).toBe("Workout");
     expect(workoutDisplayName("  ", countMuscles([]))).toBe("Workout");
+  });
+});
+
+describe("sessionFromCapture", () => {
+  const draftSet = { reps: 8, weight: 155, weight_unit: "lb" as const, duration_seconds: null, distance: null, distance_unit: "mi" as const, is_warmup: false };
+  const draftBench = {
+    name: "Bench press",
+    search_terms: ["barbell bench press"],
+    equipment: "barbell",
+    kind: "weight_reps" as const,
+    main_muscle: "mid_chest",
+    secondary_muscles: ["front_delts"],
+    sets: [draftSet, { ...draftSet, reps: 6, weight: 165 }],
+  };
+  const candidate = (id: string, score: number): ExerciseCandidate => ({ ...exercise({ id, name: `Exercise ${id}` }), score });
+  const keys = () => {
+    let n = 0;
+    return () => `k${++n}`;
+  };
+  const NOW_DATE = new Date(NOW);
+
+  it("makes a library exercise from a clear winner and logs its draft sets at now", () => {
+    const candidates = [candidate("a", 0.95), candidate("b", 0.5)];
+    const [item] = sessionFromCapture({ exercises: [draftBench] }, [candidates], "cap-1", keys(), NOW_DATE);
+    expect(item!.ref).toEqual({ type: "library", exercise: candidates[0] });
+    expect(item!.key).toBe("k1");
+    expect(item!.captureId).toBe("cap-1");
+    expect(item!.queued).toEqual([]);
+    expect(item!.candidates).toEqual(candidates);
+    expect(item!.lastTime).toBeNull();
+    expect(item!.sets.map((s) => [s.reps, s.weight, s.logged_at])).toEqual([
+      [8, 155, NOW],
+      [6, 165, NOW],
+    ]);
+    expect(new Set(item!.sets.map((s) => s.key)).size).toBe(2);
+  });
+
+  it("maps a draft set to set values, renaming duration_seconds to seconds", () => {
+    const run30 = { ...draftBench, kind: "cardio" as const, sets: [{ ...draftSet, reps: null, weight: null, duration_seconds: 1800, distance: 3, distance_unit: "km" as const }] };
+    const [item] = sessionFromCapture({ exercises: [run30] }, [[candidate("a", 0.95)]], null, keys(), NOW_DATE);
+    expect(item!.captureId).toBeNull();
+    expect(item!.sets[0]).toMatchObject({ reps: null, weight: null, seconds: 1800, distance: 3, distance_unit: "km", is_warmup: false });
+    expect(item!.sets[0]).not.toHaveProperty("duration_seconds");
+  });
+
+  it("asks the user to choose when candidates have no winner, queues the sets, and offers the top choices", () => {
+    const candidates = [0.7, 0.68, 0.66, 0.64, 0.62].map((score, i) => candidate(`c${i}`, score));
+    const [item] = sessionFromCapture({ exercises: [draftBench] }, [candidates], "cap-1", keys(), NOW_DATE);
+    expect(item!.ref).toEqual({
+      type: "choosing",
+      pending: { name: "Bench press", kind: "weight_reps", main_muscle: "mid_chest", secondary_muscles: ["front_delts"] },
+      candidates: candidates.slice(0, EXERCISE_CHOICES),
+    });
+    expect(item!.sets).toEqual([]);
+    expect(item!.queued).toHaveLength(2);
+    expect(item!.queued[1]).toMatchObject({ reps: 6, weight: 165, seconds: null });
+    expect(item!.candidates).toEqual(candidates);
+  });
+
+  it("makes a pending exercise, with its sets logged, when nothing matched", () => {
+    const [item] = sessionFromCapture({ exercises: [draftBench] }, [[]], "cap-1", keys(), NOW_DATE);
+    expect(item!.ref).toEqual({
+      type: "pending",
+      pending: { name: "Bench press", kind: "weight_reps", main_muscle: "mid_chest", secondary_muscles: ["front_delts"] },
+    });
+    expect(item!.sets).toHaveLength(2);
+    expect(item!.queued).toEqual([]);
+    expect(item!.candidates).toEqual([]);
+  });
+
+  it("treats a low-scoring top candidate as no winner", () => {
+    const [item] = sessionFromCapture({ exercises: [draftBench] }, [[candidate("a", 0.3)]], null, keys(), NOW_DATE);
+    expect(item!.ref.type).toBe("choosing");
+  });
+
+  it("keeps a machine photo with no sets as an exercise with none", () => {
+    const machine: WorkoutDraft = { exercises: [{ ...draftBench, sets: [] }] };
+    const [item] = sessionFromCapture(machine, [[candidate("a", 0.95)]], null, keys(), NOW_DATE);
+    expect(item!.ref.type).toBe("library");
+    expect(item!.sets).toEqual([]);
+    expect(item!.queued).toEqual([]);
+  });
+
+  it("builds one session exercise per draft exercise, each with its own key and candidates", () => {
+    const squat = { ...draftBench, name: "Squat", sets: [] };
+    const out = sessionFromCapture({ exercises: [draftBench, squat] }, [[candidate("a", 0.95)], []], null, keys(), NOW_DATE);
+    expect(out.map((e) => e.key)).toEqual(["k1", "k2"]);
+    expect(out.map((e) => e.ref.type)).toEqual(["library", "pending"]);
+  });
+
+  it("drops muscle ids it does not know from a pending exercise", () => {
+    const odd = { ...draftBench, main_muscle: "pecs", secondary_muscles: ["pecs", "front_delts"] };
+    const [item] = sessionFromCapture({ exercises: [odd] }, [[]], null, keys(), NOW_DATE);
+    expect(item!.ref).toMatchObject({ pending: { main_muscle: null, secondary_muscles: ["front_delts"] } });
   });
 });

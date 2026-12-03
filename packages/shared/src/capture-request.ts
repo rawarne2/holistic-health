@@ -13,6 +13,8 @@ export const CaptureRequestSchema = z
   .object({
     text: z.string().trim().min(1).max(2000).optional(),
     image: CaptureImageSchema.optional(),
+    /** "workout" tells the AI the capture is a workout; otherwise it decides for itself. */
+    mode: z.enum(["any", "workout"]).optional(),
   })
   .refine((value) => value.text !== undefined || value.image !== undefined, {
     message: "Provide text, an image, or both",

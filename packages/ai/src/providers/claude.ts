@@ -4,7 +4,7 @@ import { CaptureDraftSchema, type CaptureRequest, type ModifyItemRequest } from 
 import {
   AiProviderError,
   CaptureFailedError,
-  DEFAULT_PHOTO_INSTRUCTION,
+  captureText,
   validateDraft,
   type CaptureResult,
 } from "../capture";
@@ -41,7 +41,7 @@ export async function parseCaptureWithClaude(
       source: { type: "base64", media_type: input.image.media_type, data: input.image.data },
     });
   }
-  content.push({ type: "text", text: input.text ?? DEFAULT_PHOTO_INSTRUCTION });
+  content.push({ type: "text", text: captureText(input) });
 
   let response;
   try {
