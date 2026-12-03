@@ -59,14 +59,29 @@ export function groupExerciseRows(rows: ExerciseMatchRow[], count: number): Exer
   );
 }
 
-/** Candidates for each exercise's search terms and equipment, in one `match_exercises` call: `perItem` each (the database's default if left out). */
+/** The most items `match_exercises` reads in one call; it ignores any after the 20th. */
+export const MATCH_EXERCISES_MAX_ITEMS = 20;
+
+/**
+ * Candidates for each exercise's search terms and equipment: `perItem` each (the database's default if left out).
+ * `match_exercises` reads at most 20 items, so longer lists go in chunks of 20, in order; each chunk's rows are
+ * numbered from 0 and grouped on their own before the lists are joined.
+ */
 export async function matchExercisesVia(
   client: RpcClient,
   items: { search_terms: string[]; equipment: string | null }[],
   perItem?: number,
 ): Promise<ExerciseCandidate[][]> {
-  if (items.length === 0) return [];
-  const { data, error } = await client.rpc("match_exercises", perItem === undefined ? { items } : { items, per_item: perItem });
-  if (error) throw new Error(error.message);
-  return groupExerciseRows(ExerciseMatchRowSchema.array().parse(data ?? []), items.length);
+  const chunks: (typeof items)[] = [];
+  for (let start = 0; start < items.length; start += MATCH_EXERCISES_MAX_ITEMS) {
+    chunks.push(items.slice(start, start + MATCH_EXERCISES_MAX_ITEMS));
+  }
+  const groups = await Promise.all(
+    chunks.map(async (chunk) => {
+      const { data, error } = await client.rpc("match_exercises", perItem === undefined ? { items: chunk } : { items: chunk, per_item: perItem });
+      if (error) throw new Error(error.message);
+      return groupExerciseRows(ExerciseMatchRowSchema.array().parse(data ?? []), chunk.length);
+    }),
+  );
+  return groups.flat();
 }

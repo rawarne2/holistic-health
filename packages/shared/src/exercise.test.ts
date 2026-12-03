@@ -63,6 +63,20 @@ describe("matchExercisesVia", () => {
     expect(groups.map((g) => g.length)).toEqual([1, 0]);
   });
 
+  it("sends at most 20 items per call and keeps every item's candidates in order", async () => {
+    // Echoes one candidate per received item, named for the item's search term.
+    const rpc = vi.fn().mockImplementation(async (_fn: string, args: Record<string, unknown>) => {
+      const chunk = args.items as { search_terms: string[] }[];
+      return { data: chunk.map((item, i) => ({ ...candidate(item.search_terms[0]!, 0.9), item_index: i, rank: 1 })), error: null };
+    });
+    const items = Array.from({ length: 21 }, (_, i) => ({ search_terms: [`exercise ${i}`], equipment: null }));
+    const groups = await matchExercisesVia({ rpc }, items, 4);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    for (const [, args] of rpc.mock.calls) expect((args.items as unknown[]).length).toBeLessThanOrEqual(20);
+    expect(groups).toHaveLength(21);
+    expect(groups.map((group) => group.map((c) => c.id))).toEqual(items.map((item) => [item.search_terms[0]]));
+  });
+
   it("skips the call for no items and throws on an error", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: "boom" } });
     expect(await matchExercisesVia({ rpc }, [])).toEqual([]);
