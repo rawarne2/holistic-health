@@ -24,6 +24,44 @@ const BATCH = 200;
 // means the AI did not assign muscles, so the exercise keeps its group-level muscles.
 type MuscleEntry = { id: string; main: MuscleId | null; secondary: MuscleId[]; fallback: boolean };
 
+// A few basic exercises the dataset is missing. They are shared-library rows, so the schema requires
+// source "exercisedb"; the synthetic "hh-" refs keep them clear of the dataset's numeric ids and out of
+// its upserts. Grouping variations/progressions together is a later feature (see the roadmap).
+const CURATED: ExerciseRow[] = [
+  {
+    source: "exercisedb",
+    source_ref: "hh-plank",
+    owner_id: null,
+    name: "plank",
+    kind: "hold",
+    body_part: "waist",
+    equipment: "body weight",
+    main_muscle: "abs",
+    secondary_muscles: ["lower_back"],
+    muscles_from_ai: false,
+    instruction_steps: [
+      "Rest on your forearms and toes with your body in a straight line from head to heels.",
+      "Brace your abs and glutes and hold, keeping your hips level and your back flat.",
+    ],
+  },
+  {
+    source: "exercisedb",
+    source_ref: "hh-side-plank",
+    owner_id: null,
+    name: "side plank",
+    kind: "hold",
+    body_part: "waist",
+    equipment: "body weight",
+    main_muscle: "obliques",
+    secondary_muscles: ["abs"],
+    muscles_from_ai: false,
+    instruction_steps: [
+      "Lie on one side resting on that forearm, feet stacked.",
+      "Lift your hips so your body is a straight line, hold, then switch sides.",
+    ],
+  },
+];
+
 const url = process.env.SUPABASE_URL;
 const secretKey = process.env.SUPABASE_SECRET_KEY;
 if (!url || !secretKey) {
@@ -76,6 +114,11 @@ for (const ex of exercises) {
   byKind[row.kind] = (byKind[row.kind] ?? 0) + 1;
 }
 
+for (const row of CURATED) {
+  rows.push(row);
+  byKind[row.kind] = (byKind[row.kind] ?? 0) + 1;
+}
+
 const already = await existingRefs();
 const fresh = rows.filter((row) => !already.has(row.source_ref));
 
@@ -91,7 +134,7 @@ for (let start = 0; start < fresh.length; start += BATCH) {
 
 console.log(`exercise dataset: ${exercises.length} records`);
 console.log(`by kind: ${Object.entries(byKind).map(([k, n]) => `${k} ${n}`).join(", ")}`);
-console.log(`muscles: ${aiAssigned} AI-assigned, ${groupOnly} group-level (${noMuscleEntry} with no muscle entry)`);
+console.log(`muscles: ${aiAssigned} AI-assigned, ${groupOnly} group-level (${noMuscleEntry} with no muscle entry), plus ${CURATED.length} curated`);
 console.log(
   unknownSecondary.size
     ? `unknown secondary names (${unknownSecondary.size}): ${[...unknownSecondary].sort().join(", ")}`
