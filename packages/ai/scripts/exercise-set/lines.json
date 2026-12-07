@@ -1,0 +1,82 @@
+[
+  { "id": "bench-barbell", "text": "barbell bench press 3x8 at 185", "exercises": [
+    { "name": "barbell bench press", "acceptable": ["0025"] }
+  ] },
+  { "id": "pullups", "text": "3 sets of 10 pull-ups", "exercises": [
+    { "name": "pull-up", "acceptable": ["0652"] }
+  ] },
+  { "id": "rdl", "text": "rdl 3x8 at 185", "exercises": [
+    { "name": "romanian deadlift", "acceptable": ["0085", "1459"] }
+  ] },
+  { "id": "ohp", "text": "ohp 5x5 at 95", "exercises": [
+    { "name": "overhead press", "acceptable": ["1456", "1457", "0426"] }
+  ] },
+  { "id": "lat-pulldown", "text": "lat pulldown 3x12 at 120", "exercises": [
+    { "name": "lat pulldown", "acceptable": ["2330", "0818", "0673"] }
+  ] },
+  { "id": "treadmill", "text": "20 min treadmill 1.5 mi", "exercises": [
+    { "name": "treadmill", "acceptable": ["3666"] }
+  ] },
+  { "id": "plank", "text": "plank 3x60s", "exercises": [
+    { "name": "plank", "acceptable": ["hh-plank"] }
+  ] },
+  { "id": "dips", "text": "dips 3x12", "exercises": [
+    { "name": "dips", "acceptable": ["0814", "0251"] }
+  ] },
+  { "id": "db-curl", "text": "dumbbell curls 3x10 at 30", "exercises": [
+    { "name": "dumbbell biceps curl", "acceptable": ["0294", "0416"] }
+  ] },
+  { "id": "incline-db-press", "text": "incline dumbbell press 4x8 at 60", "exercises": [
+    { "name": "dumbbell incline bench press", "acceptable": ["0314"] }
+  ] },
+  { "id": "leg-press", "text": "leg press 3x10 at 300", "exercises": [
+    { "name": "leg press", "acceptable": ["0739", "0760", "2287"] }
+  ] },
+  { "id": "squat", "text": "squat 5x5 at 225", "exercises": [
+    { "name": "barbell back squat", "acceptable": ["0043", "1436", "1435"] }
+  ] },
+  { "id": "deadlift", "text": "deadlift 1x5 at 315", "exercises": [
+    { "name": "barbell deadlift", "acceptable": ["0032"] }
+  ] },
+  { "id": "bench-warmup", "text": "bench warmup 1x10 at 135, then 3x5 at 205", "exercises": [
+    { "name": "barbell bench press", "acceptable": ["0025"] }
+  ] },
+  { "id": "tricep-pushdown", "text": "cable tricep pushdown 3x15 at 50", "exercises": [
+    { "name": "cable triceps pushdown", "acceptable": ["0241", "0201", "0200"] }
+  ] },
+  { "id": "squat-kg", "text": "squat 3x5 at 100 kg", "exercises": [
+    { "name": "barbell back squat", "acceptable": ["0043", "1436", "1435"] }
+  ] },
+  { "id": "bench-kg", "text": "bench 3x8 at 60 kg", "exercises": [
+    { "name": "barbell bench press", "acceptable": ["0025"] }
+  ] },
+  { "id": "pullups-dips", "text": "pull ups 3 sets then dips 3 sets", "exercises": [
+    { "name": "pull-up", "acceptable": ["0652"] },
+    { "name": "dips", "acceptable": ["0814", "0251"] }
+  ] },
+  { "id": "bench-pullups", "text": "bench 3x8 at 155 then 3 sets of 10 pull-ups", "exercises": [
+    { "name": "barbell bench press", "acceptable": ["0025"] },
+    { "name": "pull-up", "acceptable": ["0652"] }
+  ] },
+  { "id": "treadmill-plank", "text": "treadmill 30 min 3 mi then plank 3x45s", "exercises": [
+    { "name": "treadmill", "acceptable": ["3666"] },
+    { "name": "plank", "acceptable": ["hh-plank"] }
+  ] },
+  { "id": "pulldown-row", "text": "lat pulldown 3x12 at 120 and seated cable row 3x12 at 120", "exercises": [
+    { "name": "lat pulldown", "acceptable": ["2330", "0818", "0673"] },
+    { "name": "seated cable row", "acceptable": ["0861"] }
+  ] },
+  { "id": "goblet", "text": "goblet squat 3x12 at 40", "exercises": [
+    { "name": "goblet squat", "acceptable": ["1760", "0534"] }
+  ] },
+  { "id": "hammer-curl", "text": "hammer curls 3x10 at 25", "exercises": [
+    { "name": "dumbbell hammer curl", "acceptable": ["0313", "0312"] }
+  ] },
+  { "id": "missing", "text": "zzq tire flips 3x5", "exercises": [
+    { "name": "tire flip (not in library)", "acceptable": [] }
+  ] },
+  { "id": "ohp-pulldown-kg", "text": "ohp 3x8 at 40 kg then lat pulldown 3x12 at 50 kg", "exercises": [
+    { "name": "overhead press", "acceptable": ["1456", "1457", "0426"] },
+    { "name": "lat pulldown", "acceptable": ["2330", "0818", "0673"] }
+  ] }
+]
