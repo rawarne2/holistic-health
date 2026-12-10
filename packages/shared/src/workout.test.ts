@@ -589,14 +589,50 @@ describe("planned workout", () => {
     expect(state.rest).toEqual({ endsAt: at(LATER, 120) });
   });
 
-  it("canFinish is false while planned, even with sets from a capture", () => {
+  it("canFinish is false while planned", () => {
     expect(canFinish(planned())).toBe(false);
-    const captured = run(planned(), {
+  });
+
+  it("begin does nothing on an empty workout or an edit-mode workout", () => {
+    expect(run(emptyWorkout, { type: "begin", now: NOW })).toBe(emptyWorkout);
+    const edit = workoutReducer(emptyWorkout, { type: "openForEdit", state: { ...liveWithBench(), workoutId: "w1" } });
+    expect(run(edit, { type: "begin", now: LATER })).toBe(edit);
+  });
+
+  it("addFromCapture with logged sets begins a planned workout at the earliest new set", () => {
+    const early = at(NOW, -300);
+    const state = run(planned(), {
       type: "addFromCapture",
-      items: [sessionExercise({ key: "c1", captureId: "cap", sets: [logged({ key: "c1-s0" })] })],
+      items: [
+        sessionExercise({ key: "c1", captureId: "cap", sets: [logged({ key: "c1-s0", logged_at: NOW })] }),
+        sessionExercise({ key: "c2", captureId: "cap", sets: [logged({ key: "c2-s0", logged_at: early })] }),
+      ],
     });
-    expect(captured.planned).toBe(true);
-    expect(canFinish(captured)).toBe(false);
+    expect(state).toMatchObject({ planned: false, startedAt: early });
+    expect(state.exercises.map((e) => e.key)).toEqual(["k1", "c1", "c2"]);
+    expect(canFinish(state)).toBe(true);
+  });
+
+  it("addFromCapture with no logged sets keeps a planned workout planned", () => {
+    const pending = { name: "Cable fly", kind: "weight_reps" as const, main_muscle: "chest" as const, secondary_muscles: [] };
+    const state = run(planned(), {
+      type: "addFromCapture",
+      items: [sessionExercise({ key: "c1", ref: { type: "choosing", pending, candidates: [] }, queued: [values()] })],
+    });
+    expect(state).toMatchObject({ planned: true, startedAt: null });
+    expect(state.exercises.map((e) => e.key)).toEqual(["k1", "c1"]);
+  });
+
+  it("an invalid logSet leaves a planned workout planned", () => {
+    const pending = { name: "Cable fly", kind: "weight_reps" as const, main_muscle: "chest" as const, secondary_muscles: [] };
+    const base = run(planned(), {
+      type: "addFromCapture",
+      items: [sessionExercise({ key: "c1", ref: { type: "choosing", pending, candidates: [] }, queued: [values()] })],
+    });
+    for (const exerciseKey of ["nope", "c1"]) {
+      const state = run(base, { type: "logSet", exerciseKey, values: values(), key: "s1", now: LATER });
+      expect(state).toMatchObject({ planned: true, startedAt: null });
+    }
   });
 
   it("clear returns emptyWorkout", () => {

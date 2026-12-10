@@ -178,9 +178,16 @@ export function isActive(state: WorkoutState): boolean {
   return isRunning(state) || isPlanned(state);
 }
 
-/** Starts a planned workout's clock at `now`. A running workout keeps its start time. */
+/** Starts a planned workout's clock at `now`. Any other workout is returned unchanged. */
 const begin = (state: WorkoutState, now: string): WorkoutState =>
-  isRunning(state) ? state : { ...state, startedAt: now, planned: false };
+  isPlanned(state) ? { ...state, startedAt: now, planned: false } : state;
+
+/** The earliest `logged_at` among these exercises' sets, or null when there are none. */
+const earliestSetTime = (exercises: SessionExercise[]): string | null => {
+  const times = exercises.flatMap((ex) => ex.sets.map((set) => set.logged_at));
+  if (times.length === 0) return null;
+  return times.reduce((a, b) => (new Date(b).getTime() < new Date(a).getTime() ? b : a));
+};
 
 export function workoutReducer(state: WorkoutState, action: WorkoutAction): WorkoutState {
   switch (action.type) {
@@ -208,8 +215,12 @@ export function workoutReducer(state: WorkoutState, action: WorkoutAction): Work
       return { ...action.state, mode: "edit", rest: null };
     case "addExercise":
       return { ...state, exercises: [...state.exercises, libraryExercise(action.exercise, action.lastTime, action.key)] };
-    case "addFromCapture":
-      return { ...state, exercises: [...state.exercises, ...action.items] };
+    case "addFromCapture": {
+      // Captured sets are logged sets, so they start a planned workout's clock no later than the first of them.
+      const first = earliestSetTime(action.items);
+      const started = first === null ? state : begin(state, first);
+      return { ...started, exercises: [...started.exercises, ...action.items] };
+    }
     case "choose":
       return mapExercise(state, action.exerciseKey, (ex) =>
         ex.ref.type !== "choosing"
@@ -234,8 +245,7 @@ export function workoutReducer(state: WorkoutState, action: WorkoutAction): Work
     case "logSet": {
       const target = state.exercises.find((ex) => ex.key === action.exerciseKey);
       if (!target || !canLogSet(target, action.values)) return state;
-      const started = isPlanned(state) ? begin(state, action.now) : state;
-      const next = mapExercise(started, action.exerciseKey, (ex) => ({
+      const next = mapExercise(begin(state, action.now), action.exerciseKey, (ex) => ({
         ...ex,
         sets: [...ex.sets, { ...action.values, key: action.key, logged_at: action.now }],
       }));
