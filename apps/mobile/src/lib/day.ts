@@ -11,3 +11,52 @@ export function dayKey(date: Date): string {
   const day = String(date.getDate()).padStart(2, '0');
   return `${date.getFullYear()}-${month}-${day}`;
 }
+
+/**
+ * Noon on the local calendar day `days` after `date` (negative steps back).
+ * Built from calendar fields, not by adding hours, so a 23- or 25-hour DST day
+ * never skips or repeats a day; noon stays clear of the DST hour itself.
+ */
+export function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
+}
+
+/** Whether two dates fall on the same local calendar day. */
+export function isSameDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+export function isToday(date: Date, now: Date = new Date()): boolean {
+  return isSameDay(date, now);
+}
+
+/** `date`, or noon today if `date` falls on a later day. */
+export function clampToToday(date: Date, now: Date = new Date()): Date {
+  return dayKey(date) > dayKey(now) ? addDays(now, 0) : date;
+}
+
+/**
+ * "Today", "Yesterday", else e.g. "Tue, Dec 8" ("Mon, Dec 8, 2025" outside this year).
+ * Always en-US, like the "Today" and "Yesterday" words around it.
+ */
+export function dayTitle(date: Date, now: Date = new Date()): string {
+  if (isSameDay(date, now)) return 'Today';
+  if (isSameDay(date, addDays(now, -1))) return 'Yesterday';
+  return date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  });
+}
+
+/** Noon on the local day a `dayKey` names, e.g. "2026-12-08". Throws on a malformed or impossible key. */
+export function dayFromKey(key: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (match) {
+    const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    const date = new Date(year, month - 1, day, 12);
+    if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) return date;
+  }
+  throw new Error(`Not a day key: "${key}"`);
+}
