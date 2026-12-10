@@ -2,10 +2,11 @@ import { countMuscles, isActive, isPlanned, isRunning, weekStart } from '@hh/sha
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MuscleSummary } from '@/components/workout/muscle-summary';
@@ -65,7 +66,15 @@ export default function TrainScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <ScrollView
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + BottomTabInset + workoutBarSpace + Spacing.four }]}>
-          <ThemedText type="subtitle">Train</ThemedText>
+          <View style={styles.titleRow}>
+            <ThemedText type="subtitle">Train</ThemedText>
+            <IconButton
+              icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }}
+              label="History"
+              color="accent"
+              onPress={() => router.push('/history')}
+            />
+          </View>
           {isPlanned(workout) ? (
             <Button label="Open workout" icon="play.fill" kind="energy" onPress={() => router.push('/workout')} />
           ) : isRunning(workout) && workout.startedAt ? (
@@ -128,6 +137,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.three },
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   // A little more room above each section than between the items in it.
   section: { marginTop: Spacing.two },
 });

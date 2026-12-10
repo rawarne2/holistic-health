@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionTile } from '@/components/action-tile';
 import { Chip } from '@/components/chip';
 import { FoodRow } from '@/components/food-row';
+import { IconButton } from '@/components/icon-button';
 import { MealRow } from '@/components/meal-row';
 import { keepOrigin, PortionSheet, trayItemAsFood } from '@/components/portion-sheet';
 import { ThemedText } from '@/components/themed-text';
@@ -213,7 +214,15 @@ export default function FoodScreen() {
 
   const header = (
     <View style={styles.header}>
-      <ThemedText type="subtitle">Food</ThemedText>
+      <View style={styles.titleRow}>
+        <ThemedText type="subtitle">Food</ThemedText>
+        <IconButton
+          icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }}
+          label="History"
+          color="accent"
+          onPress={() => go('/history')}
+        />
+      </View>
       <TextInput
         style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
         value={text}
@@ -339,6 +348,7 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   content: { padding: Spacing.four },
   header: { gap: Spacing.three, marginBottom: Spacing.three },
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   input: { paddingHorizontal: Spacing.three, height: 48, borderRadius: Radius.control, fontSize: 17 },
   // Four ways to log, in one row of equal tiles.
   options: { flexDirection: 'row', gap: Spacing.two },
