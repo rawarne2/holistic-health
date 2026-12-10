@@ -3,7 +3,7 @@
 Health app: nutrition and workout logging, an AI coach, and form check.
 Roadmap and architecture: `docs/specs/2026-11-11-roadmap-design.md`. Implementation plans: `docs/plans/`.
 Launch-only work goes in `docs/pre-release-checklist.md`.
-`docs/` is gitignored and stays local, so specs and plans are never committed. It exists only in the main checkout, not in new worktrees.
+`docs/` is a separate local-only git repo (no remote, never pushed) and is gitignored here. Every worktree reaches it through a `docs` link, so read `docs/STATUS.md` first and commit docs changes inside it with `git -C docs`.
 
 ## Layout
 
