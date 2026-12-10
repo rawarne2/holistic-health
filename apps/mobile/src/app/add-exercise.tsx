@@ -23,6 +23,7 @@ import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { EquipmentFilterBar } from '@/components/workout/equipment-filter';
 import { ExerciseOption } from '@/components/workout/exercise-choices';
 import { MusclePicker } from '@/components/workout/muscle-picker';
 import { Spacing } from '@/constants/theme';
@@ -30,6 +31,7 @@ import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { useTheme } from '@/hooks/use-theme';
 import { postCapture } from '@/lib/api';
 import { editWorkout } from '@/lib/edit-workout';
+import { equipmentValues, NO_EQUIPMENT_FILTER, type EquipmentFilter } from '@/lib/equipment';
 import { createExercise, recentExercises, searchExercises } from '@/lib/exercises';
 import { prepareImage } from '@/lib/image';
 import { useDebounced } from '@/lib/use-debounced';
@@ -66,7 +68,10 @@ export default function AddExerciseScreen() {
   const [text, setText] = useState('');
   const [searchText, setSearchText] = useState('');
   const query = useDebounced(searchText.trim(), 250);
-  const searching = query.length >= MIN_QUERY_LENGTH;
+  const [equipment, setEquipment] = useState<EquipmentFilter>(NO_EQUIPMENT_FILTER);
+  const equipmentIn = equipmentValues(equipment);
+  // A filter on its own browses that equipment, so it counts as searching even with nothing typed.
+  const searching = query.length >= MIN_QUERY_LENGTH || equipmentIn !== null;
 
   const [name, setName] = useState('');
   const [kind, setKind] = useState<ExerciseKind>('weight_reps');
@@ -97,8 +102,8 @@ export default function AddExerciseScreen() {
   }, []);
 
   const results = useQuery({
-    queryKey: ['exercises', 'search', query],
-    queryFn: () => searchExercises(query),
+    queryKey: ['exercises', 'search', query.length >= MIN_QUERY_LENGTH ? query : '', equipmentIn],
+    queryFn: () => searchExercises(query.length >= MIN_QUERY_LENGTH ? query : '', equipmentIn),
     enabled: searching,
     placeholderData: keepPreviousData,
   });
@@ -353,6 +358,7 @@ export default function AddExerciseScreen() {
             autoCorrect={false}
             autoFocus
           />
+          <EquipmentFilterBar value={equipment} onChange={setEquipment} />
           {searching && results.isError ? <ThemedText themeColor="danger">{results.error.message}</ThemedText> : null}
           {!searching && recents.isError ? <ThemedText themeColor="danger">{recents.error.message}</ThemedText> : null}
           {searching && results.isPending ? <ThemedText themeColor="textSecondary">Searching…</ThemedText> : null}
@@ -361,7 +367,9 @@ export default function AddExerciseScreen() {
             <ExerciseOption key={exercise.id} exercise={exercise} disabled={busy} onPress={() => pick(exercise)} />
           ))}
           {searching && results.isSuccess && !results.isPlaceholderData && found.length === 0 ? (
-            <ThemedText themeColor="textSecondary">No exercises match “{query}”.</ThemedText>
+            <ThemedText themeColor="textSecondary">
+              {query.length >= MIN_QUERY_LENGTH ? `No exercises match “${query}” with that equipment.` : 'No exercises use that equipment.'}
+            </ThemedText>
           ) : null}
           {!searching && recents.isSuccess && recent.length === 0 ? (
             <ThemedText themeColor="textSecondary">No recent exercises yet.</ThemedText>

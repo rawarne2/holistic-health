@@ -12,10 +12,13 @@ const LibraryExerciseSchema = ExerciseSchema.extend({
 /** An exercise from search or recents, with how often and when you last did it. */
 export type LibraryExercise = z.infer<typeof LibraryExerciseSchema>;
 
-/** Exercises matching what was typed: yours first, then ones you have done, then the library. */
-export async function searchExercises(query: string): Promise<LibraryExercise[]> {
-  if (query.trim() === '') return [];
-  const { data, error } = await supabase.rpc('search_exercises', { query });
+/**
+ * Exercises matching what was typed: yours first, then ones you have done, then the library.
+ * `equipment` narrows them to those library values; with it, an empty query browses that equipment.
+ */
+export async function searchExercises(query: string, equipment: string[] | null = null): Promise<LibraryExercise[]> {
+  if (query.trim() === '' && !equipment) return [];
+  const { data, error } = await supabase.rpc('search_exercises', { query, equipment_in: equipment });
   if (error) throw new DbError(error.message, error.code);
   return LibraryExerciseSchema.array().parse(data);
 }
