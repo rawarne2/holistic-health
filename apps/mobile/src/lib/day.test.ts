@@ -5,6 +5,7 @@ import {
   clampToToday,
   dayFromKey,
   dayKey,
+  dayName,
   dayRange,
   dayTitle,
   isSameDay,
@@ -108,6 +109,19 @@ describe('dayTitle', () => {
 
   it('says Yesterday across a year boundary', () => {
     expect(dayTitle(new Date(2025, 11, 31, 20), new Date(2026, 0, 1, 8))).toBe('Yesterday');
+  });
+});
+
+describe('dayName', () => {
+  const now = new Date(2026, 11, 10, 15);
+
+  it('names a day by its date, even today and yesterday', () => {
+    expect(dayName(new Date(2026, 11, 10, 6), now)).toBe('Thu, Dec 10');
+    expect(dayName(new Date(2026, 11, 9, 23), now)).toBe('Wed, Dec 9');
+  });
+
+  it('adds the year for a day in another year', () => {
+    expect(dayName(new Date(2025, 11, 8, 12), now)).toBe('Mon, Dec 8, 2025');
   });
 });
 

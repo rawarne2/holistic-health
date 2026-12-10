@@ -36,18 +36,26 @@ export function clampToToday(date: Date, now: Date = new Date()): Date {
 }
 
 /**
- * "Today", "Yesterday", else e.g. "Tue, Dec 8" ("Mon, Dec 8, 2025" outside this year).
- * Always en-US, like the "Today" and "Yesterday" words around it.
+ * A day by its date, e.g. "Tue, Dec 8" ("Mon, Dec 8, 2025" outside this year), never "Today" or "Yesterday":
+ * for sentences such as "Nothing logged on Tue, Dec 8." Always en-US, like `dayTitle`.
  */
-export function dayTitle(date: Date, now: Date = new Date()): string {
-  if (isSameDay(date, now)) return 'Today';
-  if (isSameDay(date, addDays(now, -1))) return 'Yesterday';
+export function dayName(date: Date, now: Date = new Date()): string {
   return date.toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
   });
+}
+
+/**
+ * "Today", "Yesterday", else e.g. "Tue, Dec 8" ("Mon, Dec 8, 2025" outside this year).
+ * Always en-US, like the "Today" and "Yesterday" words around it.
+ */
+export function dayTitle(date: Date, now: Date = new Date()): string {
+  if (isSameDay(date, now)) return 'Today';
+  if (isSameDay(date, addDays(now, -1))) return 'Yesterday';
+  return dayName(date, now);
 }
 
 /** Noon on the local day a `dayKey` names, e.g. "2026-12-08". Throws on a malformed or impossible key. */

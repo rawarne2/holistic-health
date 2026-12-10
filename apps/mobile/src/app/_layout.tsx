@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { SessionProvider, useSession } from '@/ctx/session';
 import { TrayProvider, useTray } from '@/ctx/tray';
@@ -15,17 +16,20 @@ const queryClient = new QueryClient();
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <QueryClientProvider client={queryClient}>
-        <SessionProvider>
-          <TrayProvider>
-            <WorkoutProvider>
-              <RootNavigator />
-            </WorkoutProvider>
-          </TrayProvider>
-        </SessionProvider>
-      </QueryClientProvider>
-    </ThemeProvider>
+    // Gesture Handler's gestures (the day swipe) only work inside this root view.
+    <GestureHandlerRootView style={styles.root}>
+      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <QueryClientProvider client={queryClient}>
+          <SessionProvider>
+            <TrayProvider>
+              <WorkoutProvider>
+                <RootNavigator />
+              </WorkoutProvider>
+            </TrayProvider>
+          </SessionProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -74,3 +78,7 @@ function RootNavigator() {
     </Stack>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});

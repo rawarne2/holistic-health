@@ -26,8 +26,11 @@ function durationText(startedAt: string, endedAt: string): string {
 type Props = {
   workout: LoggedWorkout;
   onPress: () => void;
-  /** Starts a live workout prefilled from this one. Disabled while a workout is already running. */
-  onSameAsLastTime: () => void;
+  /**
+   * Sets up a workout prefilled from this one. Disabled while a workout is already running or ready.
+   * Left out on a past day, which hides the link.
+   */
+  onSameAsLastTime?: () => void;
   sameDisabled?: boolean;
   /** When given, a menu (the ellipsis) offers Delete. Today uses it; the Train list does not. */
   onDelete?: () => void;
@@ -62,9 +65,11 @@ export function WorkoutRow({ workout, onPress, onSameAsLastTime, sameDisabled = 
           ) : null}
         </View>
       </Pressable>
-      <View style={styles.action}>
-        <TextLink label="Same as last time" disabled={sameDisabled} onPress={onSameAsLastTime} />
-      </View>
+      {onSameAsLastTime ? (
+        <View style={styles.action}>
+          <TextLink label="Same as last time" disabled={sameDisabled} onPress={onSameAsLastTime} />
+        </View>
+      ) : null}
       {onDelete ? (
         // Like a meal card: deleting sits behind a menu so the card stays quiet.
         <View style={styles.more}>
