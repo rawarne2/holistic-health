@@ -3,7 +3,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -17,7 +17,7 @@ import { deleteWorkout, recordWorkoutCaptures, saveWorkout, workoutById, type Lo
 
 // The database rejects a start more than a minute ahead, so the screen does too, before the save.
 const FUTURE_GRACE_MS = 60_000;
-const MAX_COUNTDOWN_MS = (23 * 60 + 59) * 60_000;
+const MAX_DURATION_MS = (23 * 60 + 59) * 60_000;
 
 function freshEdit(now = new Date()): WorkoutState {
   const started = new Date(now);
@@ -75,12 +75,8 @@ export default function WorkoutEditScreen() {
   const [ready, setReady] = useState(id === null);
   const [timeError, setTimeError] = useState<string | null>(null);
   const saving = useRef(false);
-  // The countdown picker can report a value on its own when it mounts, which is each time its row opens.
-  // Drop that first event so opening it keeps the workout's duration.
-  const skipPickerMount = useRef(true);
   const [openPicker, setOpenPicker] = useState<'date' | 'time' | 'duration' | null>(null);
   function togglePicker(picker: 'date' | 'time' | 'duration') {
-    if (picker === 'duration') skipPickerMount.current = true;
     setOpenPicker((current) => (current === picker ? null : picker));
   }
 
@@ -245,22 +241,10 @@ export default function WorkoutEditScreen() {
                     divided
                   />
                   {openPicker === 'duration' ? (
-                    <DateTimePicker
-                      value={new Date(Math.min(duration, MAX_COUNTDOWN_MS))}
-                      mode="countdown"
-                      display="spinner"
-                      // Offset 0 makes the countdown's hours and minutes line up with UTC on the date we pass.
-                      timeZoneOffsetInMinutes={0}
-                      onChange={(_, date) => {
-                        if (skipPickerMount.current) {
-                          skipPickerMount.current = false;
-                          return;
-                        }
-                        if (!date) return;
-                        const next = (date.getUTCHours() * 60 + date.getUTCMinutes()) * 60_000;
-                        if (Math.abs(next - duration) < 30_000) return;
-                        updateTimes(started, new Date(started.getTime() + next));
-                      }}
+                    // Not iOS's countdown wheel: it ignores the value it is given and always opens at 1 minute.
+                    <DurationFields
+                      ms={duration}
+                      onChange={(next) => updateTimes(started, new Date(started.getTime() + Math.min(next, MAX_DURATION_MS)))}
                     />
                   ) : null}
                 </ThemedView>
@@ -287,6 +271,8 @@ const styles = StyleSheet.create({
   timeCard: { borderRadius: Radius.card, paddingHorizontal: Spacing.three },
   timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
   divided: { borderTopWidth: StyleSheet.hairlineWidth },
+  durationRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingBottom: Spacing.three },
+  durationInput: { width: 64, height: 44, borderRadius: Radius.control, paddingHorizontal: Spacing.three, fontSize: 17, textAlign: 'center', fontVariant: ['tabular-nums'] },
   note: { padding: Spacing.four },
   error: { paddingHorizontal: Spacing.four },
   disabled: { opacity: 0.5 },
@@ -310,5 +296,51 @@ function TimeRow({ label, value, open, onPress, divided = false }: TimeRowProps)
         {value}
       </ThemedText>
     </Pressable>
+  );
+}
+
+/** Hours and minutes typed into two small fields. Each keystroke updates the workout's end time. */
+function DurationFields({ ms, onChange }: { ms: number; onChange: (ms: number) => void }) {
+  const theme = useTheme();
+  const total = Math.round(ms / 60_000);
+  const [hours, setHours] = useState(String(Math.floor(total / 60)));
+  const [minutes, setMinutes] = useState(String(total % 60));
+  function update(nextHours: string, nextMinutes: string) {
+    setHours(nextHours);
+    setMinutes(nextMinutes);
+    const h = Number.parseInt(nextHours, 10) || 0;
+    const m = Number.parseInt(nextMinutes, 10) || 0;
+    onChange((h * 60 + m) * 60_000);
+  }
+  // "0 h 94 min" is fine to type; leaving the field shows it as "1 h 34 min".
+  function tidy() {
+    const minutesTotal = (Number.parseInt(hours, 10) || 0) * 60 + (Number.parseInt(minutes, 10) || 0);
+    setHours(String(Math.floor(minutesTotal / 60)));
+    setMinutes(String(minutesTotal % 60));
+  }
+  const field = [styles.durationInput, { color: theme.text, backgroundColor: theme.backgroundSelected }];
+  return (
+    <View style={styles.durationRow}>
+      <TextInput
+        style={field}
+        value={hours}
+        onChangeText={(text) => update(text.replace(/\D/g, '').slice(0, 2), minutes)}
+        keyboardType="number-pad"
+        selectTextOnFocus
+        onBlur={tidy}
+        accessibilityLabel="Hours"
+      />
+      <ThemedText themeColor="textSecondary">h</ThemedText>
+      <TextInput
+        style={field}
+        value={minutes}
+        onChangeText={(text) => update(hours, text.replace(/\D/g, '').slice(0, 2))}
+        keyboardType="number-pad"
+        selectTextOnFocus
+        onBlur={tidy}
+        accessibilityLabel="Minutes"
+      />
+      <ThemedText themeColor="textSecondary">min</ThemedText>
+    </View>
   );
 }
