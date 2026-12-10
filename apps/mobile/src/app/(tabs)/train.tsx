@@ -1,4 +1,4 @@
-import { countMuscles, weekStart } from '@hh/shared';
+import { countMuscles, isActive, isPlanned, isRunning, weekStart } from '@hh/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef } from 'react';
@@ -22,7 +22,8 @@ export default function TrainScreen() {
   const { workout, dispatch } = useWorkout();
   const insets = useSafeAreaInsets();
   const workoutBarSpace = useWorkoutBarSpace();
-  const running = workout.mode === 'live' && workout.startedAt !== null;
+  // One workout, ready or running, exists at a time.
+  const active = isActive(workout);
   const weekKey = dayKey(weekStart(new Date()));
 
   const muscles = useQuery({
@@ -50,10 +51,9 @@ export default function TrainScreen() {
   );
 
   function repeat(logged: LoggedWorkout) {
-    if (running) return;
+    if (active) return;
     dispatch({
-      type: 'startFrom',
-      now: new Date().toISOString(),
+      type: 'planFrom',
       exercises: logged.exercises.map(({ exercise, sets }) => ({ exercise, lastTime: sets })),
       newKey: newWorkoutKey,
     });
@@ -66,7 +66,9 @@ export default function TrainScreen() {
         <ScrollView
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + BottomTabInset + workoutBarSpace + Spacing.four }]}>
           <ThemedText type="subtitle">Train</ThemedText>
-          {running && workout.startedAt ? (
+          {isPlanned(workout) ? (
+            <Button label="Open workout" icon="play.fill" kind="energy" onPress={() => router.push('/workout')} />
+          ) : isRunning(workout) && workout.startedAt ? (
             <ResumeButton startedAt={workout.startedAt} />
           ) : (
             <Button
@@ -74,7 +76,7 @@ export default function TrainScreen() {
               icon="play.fill"
               kind="energy"
               onPress={() => {
-                dispatch({ type: 'start', now: new Date().toISOString() });
+                dispatch({ type: 'plan' });
                 router.push('/workout');
               }}
             />
@@ -105,7 +107,7 @@ export default function TrainScreen() {
               workout={logged}
               onPress={() => router.push({ pathname: '/workout-edit', params: { id: logged.id } })}
               onSameAsLastTime={() => repeat(logged)}
-              sameDisabled={running}
+              sameDisabled={active}
             />
           ))}
 

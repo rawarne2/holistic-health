@@ -2,6 +2,7 @@ import {
   EXERCISE_KINDS,
   ExerciseSchema,
   groupOf,
+  isActive,
   isGroupId,
   sessionFromCapture,
   type CaptureResponse,
@@ -59,11 +60,14 @@ export default function AddExerciseScreen() {
   const params = useLocalSearchParams<{ target?: string; exerciseKey?: string }>();
   const target = params.target === 'edit' ? 'edit' : 'live';
   const exerciseKey = typeof params.exerciseKey === 'string' && params.exerciseKey.length > 0 ? params.exerciseKey : undefined;
-  const { workout, dispatch } = useWorkout();
+  const { workout, session: workoutSession, dispatch } = useWorkout();
   const liveRef = useRef(workout);
   liveRef.current = workout;
   // The live workout this screen was opened for. A result must not land on a workout that has since been replaced.
-  const liveStarted = useRef(workout.startedAt);
+  // Its session, not its start time: a planned workout has none yet, and beginning one is not replacing it.
+  const liveSession = useRef(workoutSession);
+  const liveSessionNow = useRef(workoutSession);
+  liveSessionNow.current = workoutSession;
 
   const [text, setText] = useState('');
   const [searchText, setSearchText] = useState('');
@@ -127,7 +131,7 @@ export default function AddExerciseScreen() {
       return state.mode === 'edit' ? state : null;
     }
     const live = liveRef.current;
-    if (live.mode !== 'live' || live.startedAt === null || live.startedAt !== liveStarted.current) return null;
+    if (!isActive(live) || liveSessionNow.current !== liveSession.current) return null;
     return live;
   }
 
@@ -139,7 +143,7 @@ export default function AddExerciseScreen() {
       return true;
     }
     const live = liveRef.current;
-    if (live.mode !== 'live' || live.startedAt !== liveStarted.current) return false;
+    if (!isActive(live) || liveSessionNow.current !== liveSession.current) return false;
     dispatch(action);
     return true;
   }

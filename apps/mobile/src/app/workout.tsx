@@ -1,4 +1,4 @@
-import { finishEndTime, saveWorkoutPayload, type WorkoutAction, type WorkoutState } from '@hh/shared';
+import { finishEndTime, isActive, isPlanned, saveWorkoutPayload, type WorkoutAction, type WorkoutState } from '@hh/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useNavigation } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ import { recordWorkoutCaptures, saveWorkout } from '@/lib/workouts';
 
 export default function WorkoutScreen() {
   const queryClient = useQueryClient();
-  const { workout, dispatch } = useWorkout();
+  const { workout, session, dispatch } = useWorkout();
   const navigation = useNavigation();
   const now = useNow();
 
@@ -84,7 +84,8 @@ export default function WorkoutScreen() {
     dispatch({ type: 'clear' });
   }
 
-  const running = workout.mode === 'live' && workout.startedAt !== null;
+  const active = isActive(workout);
+  const planned = isPlanned(workout);
   const sets = setCount(workout);
 
   return (
@@ -101,15 +102,27 @@ export default function WorkoutScreen() {
             style={locked ? styles.disabled : null}>
             <ThemedText type="linkPrimary">Close</ThemedText>
           </Pressable>
-          {running ? (
+          {active ? (
             <ThemedText type="small" themeColor="textSecondary">
-              {elapsedText(workout.startedAt!, now)} · {sets} set{sets === 1 ? '' : 's'}
+              {planned ? 'Not started' : elapsedText(workout.startedAt!, now)} · {sets} set{sets === 1 ? '' : 's'}
             </ThemedText>
           ) : null}
         </View>
 
-        {running ? (
+        {planned && !locked ? (
+          <View style={styles.start}>
+            <Button
+              label="Start"
+              icon="play.fill"
+              kind="energy"
+              onPress={() => guardedDispatch({ type: 'begin', now: new Date().toISOString() })}
+            />
+          </View>
+        ) : null}
+
+        {active ? (
           <WorkoutEditor
+            session={session}
             state={workout}
             dispatch={guardedDispatch}
             mode="live"
@@ -122,7 +135,7 @@ export default function WorkoutScreen() {
           // Opened with no workout running.
           <View style={styles.empty}>
             <ThemedText type="subtitle">No workout running</ThemedText>
-            <Button label="Start workout" icon="play.fill" kind="energy" onPress={() => dispatch({ type: 'start', now: new Date().toISOString() })} />
+            <Button label="Start workout" icon="play.fill" kind="energy" onPress={() => dispatch({ type: 'plan' })} />
           </View>
         )}
       </SafeAreaView>
@@ -140,6 +153,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
   },
+  start: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three },
   empty: { padding: Spacing.four, gap: Spacing.three },
   disabled: { opacity: 0.5 },
 });

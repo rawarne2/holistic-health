@@ -1,4 +1,4 @@
-import { sumNutrients, trayItemFromLogged } from '@hh/shared';
+import { isActive, isPlanned, sumNutrients, trayItemFromLogged } from '@hh/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -36,7 +36,8 @@ export default function TodayScreen() {
   const theme = useTheme();
   const workoutBarSpace = useWorkoutBarSpace();
   const today = dayKey(new Date());
-  const running = workout.mode === 'live' && workout.startedAt !== null;
+  const active = isActive(workout);
+  const planned = isPlanned(workout);
   const meals = useQuery({ queryKey: ['meals', today], queryFn: () => mealsForDay(new Date()) });
   const workouts = useQuery({
     queryKey: ['workouts', 'day', today],
@@ -88,10 +89,9 @@ export default function TodayScreen() {
   }
 
   function repeat(logged: LoggedWorkout) {
-    if (running) return;
+    if (active) return;
     workoutDispatch({
-      type: 'startFrom',
-      now: new Date().toISOString(),
+      type: 'planFrom',
       exercises: logged.exercises.map(({ exercise, sets }) => ({ exercise, lastTime: sets })),
       newKey: newWorkoutKey,
     });
@@ -133,7 +133,7 @@ export default function TodayScreen() {
     ...visibleWorkouts.map((logged): Entry => ({ kind: 'workout', workout: logged, at: new Date(logged.started_at).getTime() })),
   ].sort((a, b) => a.at - b.at);
 
-  const nothing = meals.isSuccess && workouts.isSuccess && entries.length === 0 && !running;
+  const nothing = meals.isSuccess && workouts.isSuccess && entries.length === 0 && !active;
 
   return (
     <ThemedView style={styles.container}>
@@ -190,18 +190,18 @@ export default function TodayScreen() {
           {meals.isError ? <ThemedText themeColor="danger">{meals.error.message}</ThemedText> : null}
           {workouts.isError ? <ThemedText themeColor="danger">{workouts.error.message}</ThemedText> : null}
 
-          {running ? (
+          {active ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Workout in progress"
-              accessibilityHint="Opens the workout you are logging"
+              accessibilityLabel={planned ? 'Workout ready' : 'Workout in progress'}
+              accessibilityHint={planned ? 'Opens the workout you set up' : 'Opens the workout you are logging'}
               onPress={() => router.push('/workout')}>
               <ThemedView type="energySoft" style={styles.inProgress}>
                 <ThemedText type="smallBold" themeColor="energy">
-                  Workout in progress
+                  {planned ? 'Workout ready' : 'Workout in progress'}
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  Tap to keep logging.
+                  {planned ? 'Tap to start when you are.' : 'Tap to keep logging.'}
                 </ThemedText>
               </ThemedView>
             </Pressable>
@@ -224,7 +224,7 @@ export default function TodayScreen() {
                 workout={entry.workout}
                 onPress={() => router.push({ pathname: '/workout-edit', params: { id: entry.workout.id } })}
                 onSameAsLastTime={() => repeat(entry.workout)}
-                sameDisabled={running}
+                sameDisabled={active}
                 onDelete={() => startDelete({ kind: 'workout', workout: entry.workout })}
               />
             ) : (

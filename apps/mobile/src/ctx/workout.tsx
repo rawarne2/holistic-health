@@ -1,10 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { emptyWorkout, workoutReducer, type WorkoutAction, type WorkoutState } from '@hh/shared';
+import { emptyWorkout, type WorkoutAction, type WorkoutState } from '@hh/shared';
 import { createContext, use, useCallback, useEffect, useReducer, useRef, type ReactNode } from 'react';
+
+import { initialWorkoutSession, workoutSessionReducer } from '@/lib/workout-session';
 
 const STORAGE_KEY = 'workout:v1';
 
-type WorkoutContextValue = { workout: WorkoutState; dispatch: (action: WorkoutAction) => void };
+type WorkoutContextValue = {
+  workout: WorkoutState;
+  /** Which workout this is: stays the same when a planned workout begins, changes when another takes its place. */
+  session: number;
+  dispatch: (action: WorkoutAction) => void;
+};
 
 const WorkoutContext = createContext<WorkoutContextValue | null>(null);
 
@@ -24,7 +31,7 @@ function looksLikeLiveWorkout(value: unknown): value is WorkoutState {
  * A workout being edited is not stored: it is already saved in the database.
  */
 export function WorkoutProvider({ children }: { children: ReactNode }) {
-  const [workout, baseDispatch] = useReducer(workoutReducer, emptyWorkout);
+  const [{ workout, session }, baseDispatch] = useReducer(workoutSessionReducer, initialWorkoutSession);
   const restored = useRef(false);
   // A clear that arrives before the saved workout is read (signed out at launch) must win over it.
   const clearedEarly = useRef(false);
@@ -66,7 +73,7 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
     void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(workout)).catch(() => {});
   }, [workout]);
 
-  return <WorkoutContext value={{ workout, dispatch }}>{children}</WorkoutContext>;
+  return <WorkoutContext value={{ workout, session, dispatch }}>{children}</WorkoutContext>;
 }
 
 export function useWorkout(): WorkoutContextValue {

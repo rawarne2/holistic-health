@@ -27,10 +27,12 @@ type Props = {
   error?: string | null;
   /** Shown above the name, such as the date and time of a past workout. */
   leading?: ReactNode;
+  /** Which live workout this is (`useWorkout().session`), so beginning a planned workout does not look like a new one. */
+  session?: number;
 };
 
 /** A workout's name and exercises, with Add exercise, Finish and Discard. Used live and when editing a past workout. */
-export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving = false, error = null, leading = null }: Props) {
+export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving = false, error = null, leading = null, session: liveSession = 0 }: Props) {
   const theme = useTheme();
   // Set synchronously on tap, so a quick double tap can't add the same exercise twice while last time loads.
   const pickingRef = useRef(false);
@@ -39,7 +41,8 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
   const busy = picking || locked;
 
   // Which workout this editor is showing. A pick that finishes after the workout was discarded or replaced is dropped.
-  const session = state.mode === 'live' ? `live:${state.startedAt}` : `edit:${state.workoutId}`;
+  // Not startedAt: it goes from null to a time when a planned workout begins, which is still the same workout.
+  const session = state.mode === 'live' ? `live:${liveSession}` : `edit:${state.workoutId}`;
   const currentSession = useRef<string | null>(session);
   useEffect(() => {
     currentSession.current = session;

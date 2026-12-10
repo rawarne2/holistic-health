@@ -1,4 +1,4 @@
-import { sessionFromCapture, trayItemsFromCapture } from '@hh/shared';
+import { isActive, sessionFromCapture, trayItemsFromCapture } from '@hh/shared';
 import { useMutation } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -81,7 +81,8 @@ export default function CaptureScreen() {
     if (items.length === 0) return;
     addingToWorkout.current = true;
     abandoned.current = true;
-    if (!(workout.mode === 'live' && workout.startedAt !== null)) {
+    // Nothing ready or running: start one. A planned workout takes the exercises, and their logged sets begin it.
+    if (!isActive(workout)) {
       workoutDispatch({ type: 'start', now: new Date().toISOString() });
     }
     workoutDispatch({ type: 'addFromCapture', items });

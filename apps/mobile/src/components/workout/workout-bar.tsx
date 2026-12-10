@@ -1,4 +1,4 @@
-import { countMuscles, workoutDisplayName, type CountedSet, type SessionExercise, type WorkoutState } from '@hh/shared';
+import { countMuscles, isActive, isPlanned, workoutDisplayName, type CountedSet, type SessionExercise, type WorkoutState } from '@hh/shared';
 import { router, useIsFocused } from 'expo-router';
 import { Pressable, StyleSheet } from 'react-native';
 
@@ -32,11 +32,11 @@ export function elapsedText(startedAt: string, now: Date): string {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-/** Whether this tab shows the workout bar: a workout is running and this tab is in front (not the workout screen). */
+/** Whether this tab shows the workout bar: a workout is ready or running and this tab is in front (not the workout screen). */
 function useWorkoutBarShown(): boolean {
   const { workout } = useWorkout();
   const focused = useIsFocused();
-  return focused && workout.mode === 'live' && workout.startedAt !== null;
+  return focused && isActive(workout);
 }
 
 /** The room the workout bar takes above the tab bar, for content and the tray bar to clear; 0 when hidden. */
@@ -44,7 +44,7 @@ export function useWorkoutBarSpace(): number {
   return useWorkoutBarShown() ? WORKOUT_BAR_HEIGHT + Spacing.two : 0;
 }
 
-/** The running workout, collapsed: its name, time so far, sets, and the rest countdown. Tap to open it. */
+/** The ready or running workout, collapsed: its name, time so far, sets, and the rest countdown. Tap to open it. */
 export function WorkoutBar() {
   const shown = useWorkoutBarShown();
   return shown ? <WorkoutBarBody /> : null;
@@ -56,7 +56,11 @@ function WorkoutBarBody() {
   const now = useNow();
   const rest = useRestSecondsLeft(workout, now);
   const sets = setCount(workout);
-  const parts = [workoutTitle(workout), elapsedText(workout.startedAt!, now), `${sets} set${sets === 1 ? '' : 's'}`];
+  const planned = isPlanned(workout);
+  const exercises = workout.exercises.length;
+  const parts = planned
+    ? [workoutTitle(workout), 'ready', `${exercises} exercise${exercises === 1 ? '' : 's'}`]
+    : [workoutTitle(workout), elapsedText(workout.startedAt!, now), `${sets} set${sets === 1 ? '' : 's'}`];
 
   return (
     <Pressable
@@ -69,7 +73,7 @@ function WorkoutBarBody() {
           {parts.join(' · ')}
         </ThemedText>
         <ThemedText type="smallBold" themeColor="onEnergy" style={styles.rest}>
-          {rest !== null ? `Rest ${restClock(rest)}` : 'Open ›'}
+          {rest !== null ? `Rest ${restClock(rest)}` : planned ? 'Start ›' : 'Open ›'}
         </ThemedText>
       </ThemedView>
     </Pressable>
