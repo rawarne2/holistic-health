@@ -33,6 +33,7 @@ Launch-only work goes in `docs/pre-release-checklist.md`.
 - Every table has row-level security. Every schema change is a migration in `supabase/migrations` with a matching check in `supabase/tests`.
 - The mobile app never calls an AI model directly. It calls `apps/web`, which verifies the user's Supabase token.
 - AI models are called only from `packages/ai`, through the provider's official SDK. `AI_PROVIDER` in `apps/web/.env.local` picks `gemini` (default) or `claude`. Every call records tokens and list-price cost in `ai_usage`.
+- The Gemini key in `apps/web/.env.local` is on the free tier with no billing. The cost in `ai_usage` is list price, not a charge, and bulk Gemini calls (measurement scripts, seeding) must stay inside free-tier rate limits.
 - Sign-in is email + password for now. Emailed codes need a custom Supabase email template (a paid feature); codes and Sign in with Apple are launch work.
 - Secrets live in `.env.local` files and Vercel settings, never in git. Values named `EXPO_PUBLIC_*` ship inside the app, so only public values go there.
 - Workspace packages export TypeScript source. Use extensionless relative imports inside them.
