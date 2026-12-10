@@ -122,7 +122,7 @@ export default function WorkoutScreen() {
           // Opened with no workout running.
           <View style={styles.empty}>
             <ThemedText type="subtitle">No workout running</ThemedText>
-            <Button label="Start workout" onPress={() => dispatch({ type: 'start', now: new Date().toISOString() })} />
+            <Button label="Start workout" icon="play.fill" kind="energy" onPress={() => dispatch({ type: 'start', now: new Date().toISOString() })} />
           </View>
         )}
       </SafeAreaView>

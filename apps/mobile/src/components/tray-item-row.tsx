@@ -2,9 +2,10 @@ import { itemNutrients, type TrayItem } from '@hh/shared';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { QuestionRow } from '@/components/question-row';
+import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 
 type Props = {
   item: TrayItem;
@@ -54,15 +55,14 @@ export function TrayItemRow({ item, busy, answering, onEdit, onRemove, onAnswer,
           </ThemedText>
         </Pressable>
         <ThemedText type="smallBold">{Math.round(itemNutrients(item).kcal)} kcal</ThemedText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Remove ${item.name}`}
+        <IconButton
+          icon={{ ios: 'trash', android: 'delete', web: 'delete' }}
+          label={`Remove ${item.name}`}
           disabled={locked}
           onPress={() => {
             if (!locked) onRemove(item.key);
-          }}>
-          <ThemedText type="linkPrimary">Remove</ThemedText>
-        </Pressable>
+          }}
+        />
       </View>
       {question ? (
         <QuestionRow
@@ -104,7 +104,7 @@ export function TrayItemRow({ item, busy, answering, onEdit, onRemove, onAnswer,
 }
 
 const styles = StyleSheet.create({
-  item: { gap: Spacing.two, padding: Spacing.three, borderRadius: Spacing.three },
+  item: { gap: Spacing.two, padding: Spacing.three, borderRadius: Radius.card },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   text: { flex: 1 },
 });

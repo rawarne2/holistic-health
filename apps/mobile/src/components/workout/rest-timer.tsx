@@ -82,8 +82,8 @@ export function RestTimer({ state, dispatch }: Props) {
   };
 
   return (
-    <ThemedView type="accent" style={styles.bar}>
-      <ThemedText type="smallBold" themeColor="onAccent" style={styles.label}>
+    <ThemedView type="energy" style={styles.bar}>
+      <ThemedText type="smallBold" themeColor="onEnergy" style={styles.label}>
         Rest {restClock(left)}
       </ThemedText>
       <View style={styles.actions}>
@@ -98,7 +98,7 @@ export function RestTimer({ state, dispatch }: Props) {
 function Action({ label, spoken, onPress }: { label: string; spoken: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={spoken} hitSlop={Spacing.one} onPress={onPress} style={styles.action}>
-      <ThemedText type="smallBold" themeColor="onAccent">
+      <ThemedText type="smallBold" themeColor="onEnergy">
         {label}
       </ThemedText>
     </Pressable>

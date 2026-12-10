@@ -64,11 +64,11 @@ function WorkoutBarBody() {
       accessibilityLabel={`Open workout: ${parts.join(', ')}${rest !== null ? `, rest ${restClock(rest)}` : ''}`}
       onPress={() => router.push('/workout')}
       style={[styles.wrap, { bottom }]}>
-      <ThemedView type="accent" style={styles.bar}>
-        <ThemedText type="smallBold" themeColor="onAccent" numberOfLines={1} style={styles.label}>
+      <ThemedView type="energy" style={styles.bar}>
+        <ThemedText type="smallBold" themeColor="onEnergy" numberOfLines={1} style={styles.label}>
           {parts.join(' · ')}
         </ThemedText>
-        <ThemedText type="smallBold" themeColor="onAccent" style={styles.rest}>
+        <ThemedText type="smallBold" themeColor="onEnergy" style={styles.rest}>
           {rest !== null ? `Rest ${restClock(rest)}` : 'Open ›'}
         </ThemedText>
       </ThemedView>

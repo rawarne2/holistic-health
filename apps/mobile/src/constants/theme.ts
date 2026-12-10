@@ -8,7 +8,7 @@ import '@/global.css';
 import { Platform } from 'react-native';
 
 /**
- * A grouped look: a light grey page, white cards and fields on it, and one teal accent for the main action.
+ * A grouped look: a light grey page, white cards and fields on it, blue for actions and orange for a live workout.
  * `background` is the page; `backgroundElement` is a card, field or quiet button on the page;
  * `backgroundSelected` is a fill inside a card (a field in a card, a selected or pressed row).
  * Contrast notes are for text of that color on the named fill.
@@ -22,11 +22,16 @@ export const Colors = {
     /** 6.1:1 on white, 5.5:1 on the page. */
     textSecondary: '#5B606B',
     separator: '#E1E4E9',
-    /** Teal for the main action, links and selected state. White (onAccent) on it is 5.3:1; it is 4.7:1 on the page. */
-    accent: '#007A68',
+    /** Blue for the main action, links and selected state. White (onAccent) on it is 5.2:1; it is 4.7:1 on the page. */
+    accent: '#0A66E8',
     onAccent: '#FFFFFF',
     /** A light tint of the accent for quieter buttons; accent text on it is 4.6:1. */
-    accentSoft: '#DDF1EC',
+    accentSoft: '#EAF2FE',
+    /** Orange for a workout that is running: Start, Resume, the workout bar and the rest timer. White on it is 5.2:1. */
+    energy: '#C2410C',
+    onEnergy: '#FFFFFF',
+    /** Orange text on it is 4.6:1. */
+    energySoft: '#FFF1E6',
     /** Errors and destructive actions; 5.6:1 on white. */
     danger: '#C62828',
   },
@@ -37,10 +42,14 @@ export const Colors = {
     backgroundSelected: '#2C2C2E',
     textSecondary: '#AEAEB2',
     separator: '#38383A',
-    /** On black it is 9.6:1; black (onAccent) on it is 9.6:1. */
-    accent: '#2BC4A7',
-    onAccent: '#000000',
-    accentSoft: '#12352F',
+    /** 5.6:1 on a card; dark navy (onAccent) on it is 6.2:1. */
+    accent: '#4D94FF',
+    onAccent: '#00122E',
+    accentSoft: '#14284A',
+    /** 8.6:1 on black; near-black (onEnergy) on it is 8.4:1. */
+    energy: '#FB923C',
+    onEnergy: '#1F0D00',
+    energySoft: '#3A2210',
     danger: '#FF6B5E',
   },
 } as const;

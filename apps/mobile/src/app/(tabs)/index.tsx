@@ -196,8 +196,8 @@ export default function TodayScreen() {
               accessibilityLabel="Workout in progress"
               accessibilityHint="Opens the workout you are logging"
               onPress={() => router.push('/workout')}>
-              <ThemedView type="accentSoft" style={styles.inProgress}>
-                <ThemedText type="smallBold" themeColor="accent">
+              <ThemedView type="energySoft" style={styles.inProgress}>
+                <ThemedText type="smallBold" themeColor="energy">
                   Workout in progress
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">

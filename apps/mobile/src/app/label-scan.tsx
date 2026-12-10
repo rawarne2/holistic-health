@@ -198,9 +198,7 @@ function PhotoSlot({ title, photo, onCamera, onLibrary, onRemove }: PhotoSlotPro
         </View>
       </View>
       {onRemove ? (
-        <Pressable accessibilityRole="button" onPress={onRemove}>
-          <ThemedText type="linkPrimary">Remove</ThemedText>
-        </Pressable>
+        <Button label="Remove photo" icon="trash" kind="destructive" onPress={onRemove} />
       ) : null}
     </ThemedView>
   );

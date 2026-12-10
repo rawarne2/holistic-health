@@ -72,6 +72,7 @@ export default function TrainScreen() {
             <Button
               label="Start workout"
               icon="play.fill"
+              kind="energy"
               onPress={() => {
                 dispatch({ type: 'start', now: new Date().toISOString() });
                 router.push('/workout');
@@ -118,7 +119,7 @@ export default function TrainScreen() {
 
 function ResumeButton({ startedAt }: { startedAt: string }) {
   const now = useNow();
-  return <Button label={`Resume workout · ${elapsedText(startedAt, now)}`} icon="play.fill" onPress={() => router.push('/workout')} />;
+  return <Button label={`Resume workout · ${elapsedText(startedAt, now)}`} icon="play.fill" kind="energy" onPress={() => router.push('/workout')} />;
 }
 
 const styles = StyleSheet.create({

@@ -2,6 +2,7 @@ import { kindOf, type Exercise, type SessionExercise, type SetValues } from '@hh
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
+import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { displayName, ExerciseChoices, ExerciseOption, TextLink } from '@/components/workout/exercise-choices';
@@ -79,7 +80,7 @@ export function ExerciseCard({
         <ThemedText type="heading" style={styles.name}>
           {name}
         </ThemedText>
-        <TextLink label="Remove" destructive disabled={locked} onPress={confirmRemove} />
+        <IconButton icon={{ ios: 'trash', android: 'delete', web: 'delete' }} label={`Remove ${name}`} disabled={locked} onPress={confirmRemove} />
       </View>
 
       {exercise.ref.type === 'choosing' ? (

@@ -11,9 +11,9 @@ type Props = {
   disabled?: boolean;
   /**
    * "primary" is the one main action on a screen; "secondary" is a quieter action;
-   * "destructive" throws work away (red text, no fill).
+   * "destructive" throws work away (red text, no fill); "energy" starts or resumes a workout (orange).
    */
-  kind?: 'primary' | 'secondary' | 'destructive';
+  kind?: 'primary' | 'secondary' | 'destructive' | 'energy';
   /** An SF Symbol shown before the label, e.g. "plus". */
   icon?: SymbolViewProps['name'];
 };
@@ -22,6 +22,7 @@ const LOOK: Record<NonNullable<Props['kind']>, { fill: ThemeColor | null; text: 
   primary: { fill: 'accent', text: 'onAccent' },
   secondary: { fill: 'accentSoft', text: 'accent' },
   destructive: { fill: null, text: 'danger' },
+  energy: { fill: 'energy', text: 'onEnergy' },
 };
 
 export function Button({ label, onPress, disabled = false, kind = 'primary', icon }: Props) {

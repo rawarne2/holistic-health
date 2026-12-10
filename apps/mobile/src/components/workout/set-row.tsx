@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { TextLink } from '@/components/workout/exercise-choices';
 import { draftFromValues, SetFields, valuesFromDraft, type SetDraft } from '@/components/workout/next-set-row';
@@ -82,17 +83,7 @@ export function SetRow({ exercise, set, index, disabled, onSave, onRemove }: Pro
         </ThemedText>
         <ThemedText>{label}</ThemedText>
       </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Remove set ${index + 1}`}
-        hitSlop={Spacing.two}
-        disabled={disabled}
-        onPress={onRemove}
-        style={disabled ? styles.disabled : null}>
-        <ThemedText type="linkPrimary" themeColor="danger">
-          Remove
-        </ThemedText>
-      </Pressable>
+      <IconButton icon={{ ios: 'trash', android: 'delete', web: 'delete' }} label={`Remove set ${index + 1}`} disabled={disabled} onPress={onRemove} />
     </View>
   );
 }
@@ -102,5 +93,4 @@ const styles = StyleSheet.create({
   body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   number: { minWidth: Spacing.three },
   editing: { gap: Spacing.two },
-  disabled: { opacity: 0.5 },
 });

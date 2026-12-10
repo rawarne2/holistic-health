@@ -1,6 +1,7 @@
 import { countMuscles, muscleLabel, topGroups, workoutDisplayName, type CountedSet } from '@hh/shared';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
+import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TextLink } from '@/components/workout/exercise-choices';
@@ -28,7 +29,7 @@ type Props = {
   /** Starts a live workout prefilled from this one. Disabled while a workout is already running. */
   onSameAsLastTime: () => void;
   sameDisabled?: boolean;
-  /** When given, a Delete link is shown in the action row. Today uses it; the Train list does not. */
+  /** When given, a menu (the ellipsis) offers Delete. Today uses it; the Train list does not. */
   onDelete?: () => void;
 };
 
@@ -63,14 +64,30 @@ export function WorkoutRow({ workout, onPress, onSameAsLastTime, sameDisabled = 
       </Pressable>
       <View style={styles.action}>
         <TextLink label="Same as last time" disabled={sameDisabled} onPress={onSameAsLastTime} />
-        {onDelete ? <TextLink label="Delete" destructive onPress={onDelete} /> : null}
       </View>
+      {onDelete ? (
+        // Like a meal card: deleting sits behind a menu so the card stays quiet.
+        <View style={styles.more}>
+          <IconButton
+            icon={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
+            label={`More for ${name}`}
+            onPress={() =>
+              Alert.alert(name, undefined, [
+                { text: 'Edit', onPress },
+                { text: 'Delete', style: 'destructive', onPress: onDelete },
+                { text: 'Cancel', style: 'cancel' },
+              ])
+            }
+          />
+        </View>
+      ) : null}
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
   card: { borderRadius: Radius.card },
-  body: { padding: Spacing.three, gap: Spacing.one },
+  body: { padding: Spacing.three, paddingRight: Spacing.six, gap: Spacing.one },
+  more: { position: 'absolute', top: Spacing.two, right: Spacing.two },
   action: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
 });

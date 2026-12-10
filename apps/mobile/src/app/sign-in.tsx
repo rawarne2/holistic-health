@@ -1,8 +1,11 @@
 import { useState } from 'react';
+import { SymbolView } from 'expo-symbols';
 import { KeyboardAvoidingView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { Chip } from '@/components/chip';
+import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
@@ -22,6 +25,14 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [mode, setMode] = useState<'signIn' | 'create'>('signIn');
+  const [showPassword, setShowPassword] = useState(false);
+
+  function switchMode(next: 'signIn' | 'create') {
+    setMode(next);
+    setError(null);
+    setNotice(null);
+  }
 
   const credentials = { email: email.trim(), password };
   const disabled = busy || credentials.email === '' || password.length < MIN_PASSWORD_LENGTH;
@@ -57,45 +68,84 @@ export default function SignInScreen() {
     }
   }
 
-  const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }];
+  const creating = mode === 'create';
+  const fieldStyle = [styles.input, { color: theme.text }];
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView behavior="padding" style={styles.content}>
-          <View style={styles.intro}>
+          <View style={styles.brand}>
+            <ThemedView type="accent" style={styles.mark}>
+              <SymbolView name={{ ios: 'heart.fill', android: 'favorite', web: 'favorite' }} size={28} tintColor={theme.onAccent} />
+            </ThemedView>
             <ThemedText type="subtitle">Holistic Health</ThemedText>
-            <ThemedText themeColor="textSecondary">Log meals and workouts in one place. Sign in to continue.</ThemedText>
+            <ThemedText themeColor="textSecondary">Meals and workouts, logged in one place.</ThemedText>
           </View>
 
-          <TextInput
-            style={inputStyle}
-            value={email}
-            onChangeText={setEmail}
-            placeholder="you@example.com"
-            placeholderTextColor={theme.textSecondary}
-            keyboardType="email-address"
-            textContentType="emailAddress"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <TextInput
-            style={inputStyle}
-            value={password}
-            onChangeText={setPassword}
-            placeholder={`Password (at least ${MIN_PASSWORD_LENGTH} characters)`}
-            placeholderTextColor={theme.textSecondary}
-            secureTextEntry
-            textContentType="password"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
+          <View style={styles.modes} accessibilityRole="tablist">
+            <Chip label="Sign in" role="tab" selected={!creating} onPress={() => switchMode('signIn')} />
+            <Chip label="Create account" role="tab" selected={creating} onPress={() => switchMode('create')} />
+          </View>
+
+          <ThemedView type="backgroundElement" style={styles.form}>
+            <View style={styles.field}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Email
+              </ThemedText>
+              <TextInput
+                style={fieldStyle}
+                value={email}
+                onChangeText={setEmail}
+                placeholder="you@example.com"
+                placeholderTextColor={theme.textSecondary}
+                keyboardType="email-address"
+                textContentType={creating ? 'username' : 'emailAddress'}
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="next"
+                accessibilityLabel="Email"
+              />
+            </View>
+            <View style={[styles.field, styles.divided, { borderTopColor: theme.separator }]}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Password
+              </ThemedText>
+              <View style={styles.passwordRow}>
+                <TextInput
+                  style={[fieldStyle, styles.passwordInput]}
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder={creating ? `At least ${MIN_PASSWORD_LENGTH} characters` : 'Your password'}
+                  placeholderTextColor={theme.textSecondary}
+                  secureTextEntry={!showPassword}
+                  textContentType={creating ? 'newPassword' : 'password'}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="go"
+                  onSubmitEditing={() => {
+                    if (!disabled) void (creating ? createAccount() : signIn());
+                  }}
+                  accessibilityLabel="Password"
+                />
+                <IconButton
+                  icon={showPassword ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' } : { ios: 'eye', android: 'visibility', web: 'visibility' }}
+                  label={showPassword ? 'Hide password' : 'Show password'}
+                  onPress={() => setShowPassword(!showPassword)}
+                />
+              </View>
+            </View>
+          </ThemedView>
 
           {error ? <ThemedText themeColor="danger">{error}</ThemedText> : null}
           {notice ? <ThemedText themeColor="textSecondary">{notice}</ThemedText> : null}
 
-          <Button label={busy ? 'Signing in…' : 'Sign in'} disabled={disabled} onPress={signIn} />
-          <Button label="Create account" kind="secondary" disabled={disabled} onPress={createAccount} />
+          <Button
+            label={busy ? (creating ? 'Creating account…' : 'Signing in…') : creating ? 'Create account' : 'Sign in'}
+            disabled={disabled}
+            onPress={() => void (creating ? createAccount() : signIn())}
+          />
         </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>
@@ -105,7 +155,14 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { flex: 1, justifyContent: 'center', padding: Spacing.four, gap: Spacing.three },
-  intro: { gap: Spacing.two, marginBottom: Spacing.three },
-  input: { paddingHorizontal: Spacing.three, height: 50, borderRadius: Radius.control, fontSize: 17 },
+  content: { flex: 1, padding: Spacing.four, paddingTop: Spacing.six, gap: Spacing.four },
+  brand: { gap: Spacing.two },
+  mark: { width: 56, height: 56, borderRadius: Radius.card, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.two },
+  modes: { flexDirection: 'row', gap: Spacing.two },
+  form: { borderRadius: Radius.card, paddingHorizontal: Spacing.three },
+  field: { paddingVertical: Spacing.two, gap: Spacing.half },
+  divided: { borderTopWidth: StyleSheet.hairlineWidth },
+  input: { fontSize: 17, height: 32, padding: 0 },
+  passwordRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  passwordInput: { flex: 1 },
 });
