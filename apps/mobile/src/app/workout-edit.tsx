@@ -192,7 +192,7 @@ export default function WorkoutEditScreen() {
                   <DateTimePicker
                     value={started}
                     mode="date"
-                    display="compact"
+                    display="spinner"
                     maximumDate={new Date()}
                     onChange={(_, date) => {
                       if (!date || !state.endedAt) return;
@@ -207,7 +207,7 @@ export default function WorkoutEditScreen() {
                   <DateTimePicker
                     value={started}
                     mode="time"
-                    display="compact"
+                    display="spinner"
                     onChange={(_, date) => {
                       if (!date || !state.endedAt) return;
                       const next = new Date(started);
@@ -221,7 +221,7 @@ export default function WorkoutEditScreen() {
                   <DateTimePicker
                     value={new Date(Math.min(duration, MAX_COUNTDOWN_MS))}
                     mode="countdown"
-                    display="compact"
+                    display="spinner"
                     // Offset 0 makes the countdown's hours and minutes line up with UTC on the date we pass.
                     timeZoneOffsetInMinutes={0}
                     onChange={(_, date) => {
