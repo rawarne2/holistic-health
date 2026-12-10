@@ -17,6 +17,30 @@ describe('workoutSessionReducer', () => {
     expect(begun.session).toBe(planned.session);
   });
 
+  it('keeps the session when logging a set begins a planned workout', () => {
+    const bench = {
+      id: 'ex-1',
+      name: 'Bench press',
+      kind: 'weight_reps' as const,
+      equipment: null,
+      body_part: null,
+      main_muscle: 'chest' as const,
+      secondary_muscles: [],
+      is_mine: false,
+    };
+    const planned = workoutSessionReducer(initialWorkoutSession, { type: 'planFrom', exercises: [{ exercise: bench, lastTime: [] }], newKey: () => 'k1' });
+    const logged = workoutSessionReducer(planned, {
+      type: 'logSet',
+      exerciseKey: 'k1',
+      values: { reps: 8, weight: 155, weight_unit: 'lb', seconds: null, distance: null, distance_unit: 'mi', is_warmup: false },
+      key: 's1',
+      now: '2026-12-10T10:00:00.000Z',
+    });
+    expect(logged.workout.planned).toBe(false);
+    expect(logged.workout.startedAt).toBe('2026-12-10T10:00:00.000Z');
+    expect(logged.session).toBe(planned.session);
+  });
+
   it('keeps the session when the workout is edited', () => {
     const planned = run([{ type: 'plan' }]);
     expect(workoutSessionReducer(planned, { type: 'setName', name: 'Push day' }).session).toBe(planned.session);
