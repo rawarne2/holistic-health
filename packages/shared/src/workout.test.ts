@@ -8,6 +8,9 @@ import {
   canLogSet,
   emptyWorkout,
   finishEndTime,
+  isActive,
+  isPlanned,
+  isRunning,
   kindOf,
   nextSetPrefill,
   restSecondsLeft,
@@ -527,5 +530,97 @@ describe("sessionFromCapture", () => {
     const odd = { ...draftBench, main_muscle: "pecs", secondary_muscles: ["pecs", "front_delts"] };
     const [item] = sessionFromCapture({ exercises: [odd] }, [[]], null, keys(), NOW_DATE);
     expect(item!.ref).toMatchObject({ pending: { main_muscle: null, secondary_muscles: ["front_delts"] } });
+  });
+});
+
+describe("planned workout", () => {
+  const LATER = at(NOW, 600);
+  const planned = (): WorkoutState =>
+    run(emptyWorkout, { type: "plan" }, { type: "addExercise", exercise: exercise(), lastTime: [], key: "k1" });
+
+  it("plan gives an empty live workout that is planned and not started", () => {
+    const state = workoutReducer(emptyWorkout, { type: "plan" });
+    expect(state).toMatchObject({ mode: "live", planned: true, startedAt: null, exercises: [] });
+    expect(isPlanned(state)).toBe(true);
+    expect(isRunning(state)).toBe(false);
+    expect(isActive(state)).toBe(true);
+  });
+
+  it("planFrom adds library exercises with lastTime and no sets, still planned with no start time", () => {
+    const last = [logged({ key: "a" })];
+    let n = 0;
+    const state = workoutReducer(emptyWorkout, {
+      type: "planFrom",
+      exercises: [{ exercise: exercise(), lastTime: last }, { exercise: exercise({ id: "ex-2", name: "Fly" }), lastTime: [] }],
+      newKey: () => `key-${++n}`,
+    });
+    expect(state).toMatchObject({ mode: "live", planned: true, startedAt: null });
+    expect(state.exercises.map((e) => e.key)).toEqual(["key-1", "key-2"]);
+    expect(state.exercises[0]!.lastTime).toEqual(last);
+    expect(state.exercises.every((e) => e.sets.length === 0 && e.ref.type === "library")).toBe(true);
+  });
+
+  it("addExercise, setName and removeExercise work while planned and keep it planned", () => {
+    let state = run(
+      planned(),
+      { type: "addExercise", exercise: exercise({ id: "ex-2", name: "Fly" }), lastTime: [], key: "k2" },
+      { type: "setName", name: "Push day" },
+    );
+    expect(state.exercises.map((e) => e.key)).toEqual(["k1", "k2"]);
+    expect(state.name).toBe("Push day");
+    state = run(state, { type: "removeExercise", exerciseKey: "k1" });
+    expect(state.exercises.map((e) => e.key)).toEqual(["k2"]);
+    expect(state).toMatchObject({ planned: true, startedAt: null });
+  });
+
+  it("begin sets startedAt and clears planned; a second begin keeps the first start time", () => {
+    const begun = run(planned(), { type: "begin", now: NOW });
+    expect(begun).toMatchObject({ planned: false, startedAt: NOW });
+    expect(isRunning(begun)).toBe(true);
+    expect(isPlanned(begun)).toBe(false);
+    expect(isActive(begun)).toBe(true);
+    expect(run(begun, { type: "begin", now: LATER }).startedAt).toBe(NOW);
+  });
+
+  it("logSet on a planned workout begins it at the set's time, logs the set and starts the rest", () => {
+    const state = run(planned(), { type: "logSet", exerciseKey: "k1", values: values(), key: "s1", now: LATER });
+    expect(state).toMatchObject({ planned: false, startedAt: LATER });
+    expect(state.exercises[0]!.sets).toEqual([{ ...values(), key: "s1", logged_at: LATER }]);
+    expect(state.rest).toEqual({ endsAt: at(LATER, 120) });
+  });
+
+  it("canFinish is false while planned, even with sets from a capture", () => {
+    expect(canFinish(planned())).toBe(false);
+    const captured = run(planned(), {
+      type: "addFromCapture",
+      items: [sessionExercise({ key: "c1", captureId: "cap", sets: [logged({ key: "c1-s0" })] })],
+    });
+    expect(captured.planned).toBe(true);
+    expect(canFinish(captured)).toBe(false);
+  });
+
+  it("clear returns emptyWorkout", () => {
+    expect(run(planned(), { type: "clear" })).toEqual(emptyWorkout);
+    expect(emptyWorkout.planned).toBe(false);
+  });
+
+  it("a state stored before planned existed reads as not planned", () => {
+    const { planned: _planned, ...old } = run(emptyWorkout, { type: "start", now: NOW });
+    const restored = { ...emptyWorkout, ...old };
+    expect(restored.planned).toBe(false);
+    expect(isPlanned(restored)).toBe(false);
+    expect(isRunning(restored)).toBe(true);
+  });
+
+  it("an empty workout is neither running nor planned", () => {
+    expect(isRunning(emptyWorkout)).toBe(false);
+    expect(isPlanned(emptyWorkout)).toBe(false);
+    expect(isActive(emptyWorkout)).toBe(false);
+  });
+
+  it("an edit-mode workout is neither running nor planned", () => {
+    const edit = workoutReducer(emptyWorkout, { type: "openForEdit", state: { ...liveWithBench(), workoutId: "w1" } });
+    expect(isRunning(edit)).toBe(false);
+    expect(isActive(edit)).toBe(false);
   });
 });

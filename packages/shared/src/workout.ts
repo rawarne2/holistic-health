@@ -57,6 +57,8 @@ export type WorkoutState = {
   exercises: SessionExercise[];
   /** The rest is over at this ISO time. A timestamp, so it survives the app being closed. */
   rest: { endsAt: string } | null;
+  /** Set up but not started: a live workout whose clock starts with `begin` or its first logged set. */
+  planned: boolean;
 };
 
 export const emptyWorkout: WorkoutState = {
@@ -67,11 +69,15 @@ export const emptyWorkout: WorkoutState = {
   name: null,
   exercises: [],
   rest: null,
+  planned: false,
 };
 
 export type WorkoutAction =
   | { type: "start"; now: string }
   | { type: "startFrom"; now: string; exercises: { exercise: Exercise; lastTime: LoggedSet[] }[]; newKey: () => string }
+  | { type: "plan" }
+  | { type: "planFrom"; exercises: { exercise: Exercise; lastTime: LoggedSet[] }[]; newKey: () => string }
+  | { type: "begin"; now: string }
   | { type: "openForEdit"; state: WorkoutState }
   | { type: "addExercise"; exercise: Exercise; lastTime: LoggedSet[]; key: string }
   | { type: "addFromCapture"; items: SessionExercise[] }
@@ -157,6 +163,25 @@ export function nextSetPrefill(ex: SessionExercise): SetValues {
   };
 }
 
+/** A live workout whose clock is running. */
+export function isRunning(state: WorkoutState): boolean {
+  return state.mode === "live" && state.startedAt !== null;
+}
+
+/** A live workout that is set up but not started. A state stored before `planned` existed reads as not planned. */
+export function isPlanned(state: WorkoutState): boolean {
+  return state.mode === "live" && state.planned === true;
+}
+
+/** A live workout that is running or planned: the one workout in progress. */
+export function isActive(state: WorkoutState): boolean {
+  return isRunning(state) || isPlanned(state);
+}
+
+/** Starts a planned workout's clock at `now`. A running workout keeps its start time. */
+const begin = (state: WorkoutState, now: string): WorkoutState =>
+  isRunning(state) ? state : { ...state, startedAt: now, planned: false };
+
 export function workoutReducer(state: WorkoutState, action: WorkoutAction): WorkoutState {
   switch (action.type) {
     case "start":
@@ -168,6 +193,17 @@ export function workoutReducer(state: WorkoutState, action: WorkoutAction): Work
         startedAt: action.now,
         exercises: action.exercises.map(({ exercise, lastTime }) => libraryExercise(exercise, lastTime, action.newKey())),
       };
+    case "plan":
+      return { ...emptyWorkout, mode: "live", planned: true };
+    case "planFrom":
+      return {
+        ...emptyWorkout,
+        mode: "live",
+        planned: true,
+        exercises: action.exercises.map(({ exercise, lastTime }) => libraryExercise(exercise, lastTime, action.newKey())),
+      };
+    case "begin":
+      return begin(state, action.now);
     case "openForEdit":
       return { ...action.state, mode: "edit", rest: null };
     case "addExercise":
@@ -198,7 +234,8 @@ export function workoutReducer(state: WorkoutState, action: WorkoutAction): Work
     case "logSet": {
       const target = state.exercises.find((ex) => ex.key === action.exerciseKey);
       if (!target || !canLogSet(target, action.values)) return state;
-      const next = mapExercise(state, action.exerciseKey, (ex) => ({
+      const started = isPlanned(state) ? begin(state, action.now) : state;
+      const next = mapExercise(started, action.exerciseKey, (ex) => ({
         ...ex,
         sets: [...ex.sets, { ...action.values, key: action.key, logged_at: action.now }],
       }));
@@ -251,7 +288,9 @@ export function finishEndTime(state: WorkoutState, now: Date): Date {
   return new Date(newest + IDLE_END_PAD_MS);
 }
 
+/** A planned workout cannot be finished: its clock has not started. */
 export function canFinish(state: WorkoutState): boolean {
+  if (isPlanned(state)) return false;
   return state.exercises.some((ex) => ex.sets.length > 0) && state.exercises.every((ex) => ex.ref.type !== "choosing");
 }
 

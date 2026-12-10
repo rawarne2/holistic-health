@@ -31,6 +31,7 @@ function freshEdit(now = new Date()): WorkoutState {
     name: null,
     exercises: [],
     rest: null,
+    planned: false,
   };
 }
 
@@ -42,6 +43,7 @@ function toEditState(workout: LoggedWorkout): WorkoutState {
     endedAt: workout.ended_at,
     name: workout.name,
     rest: null,
+    planned: false,
     exercises: workout.exercises.map(({ exercise, sets }) => ({
       key: newWorkoutKey(),
       ref: { type: 'library', exercise },
