@@ -71,6 +71,7 @@ export default function TrainScreen() {
           ) : (
             <Button
               label="Start workout"
+              icon="play.fill"
               onPress={() => {
                 dispatch({ type: 'start', now: new Date().toISOString() });
                 router.push('/workout');
@@ -78,20 +79,24 @@ export default function TrainScreen() {
             />
           )}
 
-          <ThemedText type="smallBold">This week</ThemedText>
+          <ThemedText type="heading" style={styles.section}>
+            This week
+          </ThemedText>
           {muscles.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
-          {muscles.isError ? <ThemedText style={styles.error}>{muscles.error.message}</ThemedText> : null}
+          {muscles.isError ? <ThemedText themeColor="danger">{muscles.error.message}</ThemedText> : null}
           {muscles.isSuccess ? (
             muscles.data.length === 0 ? (
-              <ThemedText themeColor="textSecondary">No muscle groups worked this week.</ThemedText>
+              <ThemedText themeColor="textSecondary">No sets logged this week yet.</ThemedText>
             ) : (
               <MuscleSummary counts={countMuscles(muscles.data)} />
             )
           ) : null}
 
-          <ThemedText type="smallBold">Recent workouts</ThemedText>
+          <ThemedText type="heading" style={styles.section}>
+            Recent workouts
+          </ThemedText>
           {recent.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
-          {recent.isError ? <ThemedText style={styles.error}>{recent.error.message}</ThemedText> : null}
+          {recent.isError ? <ThemedText themeColor="danger">{recent.error.message}</ThemedText> : null}
           {recent.isSuccess && recent.data.length === 0 ? <ThemedText themeColor="textSecondary">No workouts yet.</ThemedText> : null}
           {recent.data?.map((logged) => (
             <WorkoutRow
@@ -103,7 +108,7 @@ export default function TrainScreen() {
             />
           ))}
 
-          <Button label="Log a past workout" kind="secondary" onPress={() => router.push('/workout-edit')} />
+          <Button label="Log a past workout" icon="clock.arrow.circlepath" kind="secondary" onPress={() => router.push('/workout-edit')} />
         </ScrollView>
       </SafeAreaView>
       <WorkoutBar />
@@ -113,12 +118,13 @@ export default function TrainScreen() {
 
 function ResumeButton({ startedAt }: { startedAt: string }) {
   const now = useNow();
-  return <Button label={`Resume · ${elapsedText(startedAt, now)}`} onPress={() => router.push('/workout')} />;
+  return <Button label={`Resume workout · ${elapsedText(startedAt, now)}`} icon="play.fill" onPress={() => router.push('/workout')} />;
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.three },
-  error: { color: '#D92D20' },
+  // A little more room above each section than between the items in it.
+  section: { marginTop: Spacing.two },
 });

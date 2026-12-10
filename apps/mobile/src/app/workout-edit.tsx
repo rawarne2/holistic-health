@@ -9,7 +9,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WorkoutEditor } from '@/components/workout/workout-editor';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { newWorkoutKey } from '@/ctx/workout';
 import { registerEditWorkout } from '@/lib/edit-workout';
 import { deleteWorkout, recordWorkoutCaptures, saveWorkout, workoutById, type LoggedWorkout } from '@/lib/workouts';
@@ -74,9 +75,14 @@ export default function WorkoutEditScreen() {
   const [ready, setReady] = useState(id === null);
   const [timeError, setTimeError] = useState<string | null>(null);
   const saving = useRef(false);
-  // The countdown picker can report a value on its own when it mounts, which is after a saved
-  // workout has loaded. Drop that first event so opening the workout keeps its duration.
+  // The countdown picker can report a value on its own when it mounts, which is each time its row opens.
+  // Drop that first event so opening it keeps the workout's duration.
   const skipPickerMount = useRef(true);
+  const [openPicker, setOpenPicker] = useState<'date' | 'time' | 'duration' | null>(null);
+  function togglePicker(picker: 'date' | 'time' | 'duration') {
+    if (picker === 'duration') skipPickerMount.current = true;
+    setOpenPicker((current) => (current === picker ? null : picker));
+  }
 
   useEffect(() => {
     if (!id || !existing.data || ready) return;
@@ -164,15 +170,17 @@ export default function WorkoutEditScreen() {
           </Pressable>
           {id ? (
             <Pressable accessibilityRole="button" disabled={busy} onPress={confirmDelete} style={busy ? styles.disabled : null}>
-              <ThemedText type="linkPrimary">Delete</ThemedText>
+              <ThemedText type="linkPrimary" themeColor="danger">
+                Delete
+              </ThemedText>
             </Pressable>
           ) : null}
         </View>
 
         {id && existing.isPending ? <ThemedText style={styles.note}>Loading…</ThemedText> : null}
-        {id && existing.isError ? <ThemedText style={styles.error}>{existing.error.message}</ThemedText> : null}
+        {id && existing.isError ? <ThemedText themeColor="danger" style={styles.error}>{existing.error.message}</ThemedText> : null}
         {id && existing.isSuccess && !existing.data ? <ThemedText style={styles.note}>That workout was deleted.</ThemedText> : null}
-        {remove.isError ? <ThemedText style={styles.error}>{remove.error.message}</ThemedText> : null}
+        {remove.isError ? <ThemedText themeColor="danger" style={styles.error}>{remove.error.message}</ThemedText> : null}
 
         {ready && started ? (
           <WorkoutEditor
@@ -187,55 +195,75 @@ export default function WorkoutEditScreen() {
               <View style={styles.times}>
                 <ThemedText type="subtitle">{id ? 'Edit workout' : 'Log a past workout'}</ThemedText>
                 {/* iOS only for now: Android needs DateTimePickerAndroid.open before Android ships. */}
-                <View style={styles.block}>
-                  <ThemedText type="smallBold">Date</ThemedText>
-                  <DateTimePicker
-                    value={started}
-                    mode="date"
-                    display="spinner"
-                    maximumDate={new Date()}
-                    onChange={(_, date) => {
-                      if (!date || !state.endedAt) return;
-                      const next = new Date(started);
-                      next.setFullYear(date.getFullYear(), date.getMonth(), date.getDate());
-                      updateTimes(next, new Date(next.getTime() + duration));
-                    }}
+                {/* One row per value; tapping a row opens its wheel under it, one at a time, like iOS Calendar. */}
+                <ThemedView type="backgroundElement" style={styles.timeCard}>
+                  <TimeRow
+                    label="Date"
+                    value={started.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                    open={openPicker === 'date'}
+                    onPress={() => togglePicker('date')}
                   />
-                </View>
-                <View style={styles.block}>
-                  <ThemedText type="smallBold">Start time</ThemedText>
-                  <DateTimePicker
-                    value={started}
-                    mode="time"
-                    display="spinner"
-                    onChange={(_, date) => {
-                      if (!date || !state.endedAt) return;
-                      const next = new Date(started);
-                      next.setHours(date.getHours(), date.getMinutes(), 0, 0);
-                      updateTimes(next, new Date(next.getTime() + duration));
-                    }}
+                  {openPicker === 'date' ? (
+                    <DateTimePicker
+                      value={started}
+                      mode="date"
+                      display="spinner"
+                      maximumDate={new Date()}
+                      onChange={(_, date) => {
+                        if (!date || !state.endedAt) return;
+                        const next = new Date(started);
+                        next.setFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+                        updateTimes(next, new Date(next.getTime() + duration));
+                      }}
+                    />
+                  ) : null}
+                  <TimeRow
+                    label="Start time"
+                    value={started.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                    open={openPicker === 'time'}
+                    onPress={() => togglePicker('time')}
+                    divided
                   />
-                </View>
-                <View style={styles.block}>
-                  <ThemedText type="smallBold">Duration · {state.endedAt ? durationText(state.startedAt!, state.endedAt) : ''}</ThemedText>
-                  <DateTimePicker
-                    value={new Date(Math.min(duration, MAX_COUNTDOWN_MS))}
-                    mode="countdown"
-                    display="spinner"
-                    // Offset 0 makes the countdown's hours and minutes line up with UTC on the date we pass.
-                    timeZoneOffsetInMinutes={0}
-                    onChange={(_, date) => {
-                      if (skipPickerMount.current) {
-                        skipPickerMount.current = false;
-                        return;
-                      }
-                      if (!date) return;
-                      const next = (date.getUTCHours() * 60 + date.getUTCMinutes()) * 60_000;
-                      if (Math.abs(next - duration) < 30_000) return;
-                      updateTimes(started, new Date(started.getTime() + next));
-                    }}
+                  {openPicker === 'time' ? (
+                    <DateTimePicker
+                      value={started}
+                      mode="time"
+                      display="spinner"
+                      onChange={(_, date) => {
+                        if (!date || !state.endedAt) return;
+                        const next = new Date(started);
+                        next.setHours(date.getHours(), date.getMinutes(), 0, 0);
+                        updateTimes(next, new Date(next.getTime() + duration));
+                      }}
+                    />
+                  ) : null}
+                  <TimeRow
+                    label="Duration"
+                    value={state.endedAt ? durationText(state.startedAt!, state.endedAt) : ''}
+                    open={openPicker === 'duration'}
+                    onPress={() => togglePicker('duration')}
+                    divided
                   />
-                </View>
+                  {openPicker === 'duration' ? (
+                    <DateTimePicker
+                      value={new Date(Math.min(duration, MAX_COUNTDOWN_MS))}
+                      mode="countdown"
+                      display="spinner"
+                      // Offset 0 makes the countdown's hours and minutes line up with UTC on the date we pass.
+                      timeZoneOffsetInMinutes={0}
+                      onChange={(_, date) => {
+                        if (skipPickerMount.current) {
+                          skipPickerMount.current = false;
+                          return;
+                        }
+                        if (!date) return;
+                        const next = (date.getUTCHours() * 60 + date.getUTCMinutes()) * 60_000;
+                        if (Math.abs(next - duration) < 30_000) return;
+                        updateTimes(started, new Date(started.getTime() + next));
+                      }}
+                    />
+                  ) : null}
+                </ThemedView>
               </View>
             }
           />
@@ -256,8 +284,31 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.three,
   },
   times: { gap: Spacing.three },
-  block: { gap: Spacing.two, alignItems: 'flex-start' },
+  timeCard: { borderRadius: Radius.card, paddingHorizontal: Spacing.three },
+  timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
+  divided: { borderTopWidth: StyleSheet.hairlineWidth },
   note: { padding: Spacing.four },
-  error: { color: '#D92D20', paddingHorizontal: Spacing.four },
+  error: { paddingHorizontal: Spacing.four },
   disabled: { opacity: 0.5 },
 });
+
+type TimeRowProps = { label: string; value: string; open: boolean; onPress: () => void; divided?: boolean };
+
+/** A row in the time card: its name, and its value, which opens the wheel to change it. */
+function TimeRow({ label, value, open, onPress, divided = false }: TimeRowProps) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value}`}
+      accessibilityHint={open ? 'Closes the picker' : 'Opens a picker to change it'}
+      accessibilityState={{ expanded: open }}
+      onPress={onPress}
+      style={[styles.timeRow, divided ? [styles.divided, { borderTopColor: theme.separator }] : null]}>
+      <ThemedText>{label}</ThemedText>
+      <ThemedText type="smallBold" themeColor={open ? 'accent' : undefined} style={{ fontSize: 16 }}>
+        {value}
+      </ThemedText>
+    </Pressable>
+  );
+}

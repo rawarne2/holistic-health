@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, StyleSheet, TextInput } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { supabase } from '@/lib/supabase';
 
@@ -62,7 +63,10 @@ export default function SignInScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView behavior="padding" style={styles.content}>
-          <ThemedText type="subtitle">Sign in</ThemedText>
+          <View style={styles.intro}>
+            <ThemedText type="subtitle">Holistic Health</ThemedText>
+            <ThemedText themeColor="textSecondary">Log meals and workouts in one place. Sign in to continue.</ThemedText>
+          </View>
 
           <TextInput
             style={inputStyle}
@@ -87,28 +91,11 @@ export default function SignInScreen() {
             autoCorrect={false}
           />
 
-          {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
+          {error ? <ThemedText themeColor="danger">{error}</ThemedText> : null}
           {notice ? <ThemedText themeColor="textSecondary">{notice}</ThemedText> : null}
 
-          <Pressable
-            accessibilityRole="button"
-            disabled={disabled}
-            style={disabled ? styles.disabled : null}
-            onPress={signIn}>
-            <ThemedView type="backgroundSelected" style={styles.button}>
-              <ThemedText type="smallBold">{busy ? 'Working…' : 'Sign in'}</ThemedText>
-            </ThemedView>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={disabled}
-            style={disabled ? styles.disabled : null}
-            onPress={createAccount}>
-            <ThemedView type="backgroundElement" style={styles.button}>
-              <ThemedText type="smallBold">Create account</ThemedText>
-            </ThemedView>
-          </Pressable>
+          <Button label={busy ? 'Signing in…' : 'Sign in'} disabled={disabled} onPress={signIn} />
+          <Button label="Create account" kind="secondary" disabled={disabled} onPress={createAccount} />
         </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>
@@ -119,8 +106,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
   content: { flex: 1, justifyContent: 'center', padding: Spacing.four, gap: Spacing.three },
-  input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
-  button: { padding: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
-  disabled: { opacity: 0.5 },
-  error: { color: '#D92D20' },
+  intro: { gap: Spacing.two, marginBottom: Spacing.three },
+  input: { paddingHorizontal: Spacing.three, height: 50, borderRadius: Radius.control, fontSize: 17 },
 });

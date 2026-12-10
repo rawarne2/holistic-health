@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 
 type Props = {
   food: Food;
@@ -13,14 +13,16 @@ type Props = {
   thumbnailUri?: string;
   /** Shown under the name in place of "Mine" or "Logged before", e.g. "Estimated". */
   tag?: string;
+  /** Whether a food logged before says so. Off in Recents, where every food was. */
+  showLoggedBefore?: boolean;
 };
 
 /** One food in a search or My foods list: what it is, and calories for a typical amount. */
-export function FoodRow({ food, onPress, thumbnailUri, tag: tagOverride }: Props) {
+export function FoodRow({ food, onPress, thumbnailUri, tag: tagOverride, showLoggedBefore = true }: Props) {
   const amount = food.serving_amount ?? 100;
   const amountLabel = food.serving_label ?? `100 ${food.basis_unit}`;
   const secondLine = [food.detail, food.brand].filter(Boolean).join(' · ');
-  const tag = tagOverride ?? (food.is_mine ? 'Mine' : food.times_logged > 0 ? 'Logged before' : null);
+  const tag = tagOverride ?? (food.is_mine ? 'Mine' : showLoggedBefore && food.times_logged > 0 ? 'Logged before' : null);
   const kcal = Math.round(nutrientsFor(food, amount).kcal);
   // Spoken as one sentence, e.g. "Greek yogurt, Plain, Fage, 146 calories per 1 cup, Mine".
   const spoken = [food.name, food.detail, food.brand, `${kcal} calories per ${amountLabel}`, tag].filter(Boolean).join(', ');
@@ -32,7 +34,9 @@ export function FoodRow({ food, onPress, thumbnailUri, tag: tagOverride }: Props
           <Image source={{ uri: thumbnailUri }} style={styles.thumbnail} contentFit="cover" accessibilityLabel={`${food.name} label`} />
         ) : null}
         <View style={styles.text}>
-          <ThemedText type="smallBold">{food.name}</ThemedText>
+          <ThemedText type="smallBold" style={styles.name}>
+            {food.name}
+          </ThemedText>
           {secondLine ? (
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
               {secondLine}
@@ -45,7 +49,9 @@ export function FoodRow({ food, onPress, thumbnailUri, tag: tagOverride }: Props
           ) : null}
         </View>
         <View style={styles.numbers}>
-          <ThemedText type="smallBold">{kcal} kcal</ThemedText>
+          <ThemedText type="smallBold" style={styles.kcal}>
+            {kcal} kcal
+          </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {amountLabel}
           </ThemedText>
@@ -56,7 +62,9 @@ export function FoodRow({ food, onPress, thumbnailUri, tag: tagOverride }: Props
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: Spacing.three, padding: Spacing.three, borderRadius: Spacing.three },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: Radius.card },
+  name: { fontSize: 16 },
+  kcal: { fontSize: 16, fontVariant: ['tabular-nums'] },
   thumbnail: { width: 44, height: 56, borderRadius: Spacing.one },
   text: { flex: 1, gap: Spacing.half },
   numbers: { alignItems: 'flex-end', gap: Spacing.half },

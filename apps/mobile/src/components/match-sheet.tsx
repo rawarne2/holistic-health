@@ -99,7 +99,7 @@ function MatchSheetBody({ item, onClose, onPick }: { item: TrayItem } & Omit<Pro
             autoCapitalize="none"
             autoCorrect={false}
           />
-          {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
+          {error ? <ThemedText themeColor="danger">{error}</ThemedText> : null}
           {(results.data ?? []).map((food) => (
             <FoodRow key={food.id} food={food} onPress={() => void pickFood(food)} />
           ))}
@@ -117,5 +117,4 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.three },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
-  error: { color: '#D92D20' },
 });

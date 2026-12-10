@@ -2,7 +2,8 @@ import { Pressable, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 type Props = {
   label: string;
@@ -14,9 +15,13 @@ type Props = {
 
 /** A small pill you tap to choose one option from a row. */
 export function Chip({ label, selected, onPress, role = 'button' }: Props) {
+  const theme = useTheme();
   return (
     <Pressable accessibilityRole={role} accessibilityState={{ selected }} onPress={onPress}>
-      <ThemedView type={selected ? 'accent' : 'backgroundElement'} style={styles.chip}>
+      {/* The outline keeps an unselected chip visible on a white card as well as on the grey page. */}
+      <ThemedView
+        type={selected ? 'accent' : 'backgroundElement'}
+        style={[styles.chip, { borderColor: selected ? theme.accent : theme.separator }]}>
         <ThemedText type={selected ? 'smallBold' : 'small'} themeColor={selected ? 'onAccent' : undefined}>
           {label}
         </ThemedText>
@@ -26,5 +31,5 @@ export function Chip({ label, selected, onPress, role = 'button' }: Props) {
 }
 
 const styles = StyleSheet.create({
-  chip: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, borderRadius: Spacing.four },
+  chip: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, borderRadius: Radius.pill, borderWidth: 1 },
 });

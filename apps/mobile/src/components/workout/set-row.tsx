@@ -89,7 +89,9 @@ export function SetRow({ exercise, set, index, disabled, onSave, onRemove }: Pro
         disabled={disabled}
         onPress={onRemove}
         style={disabled ? styles.disabled : null}>
-        <ThemedText type="linkPrimary">Remove</ThemedText>
+        <ThemedText type="linkPrimary" themeColor="danger">
+          Remove
+        </ThemedText>
       </Pressable>
     </View>
   );

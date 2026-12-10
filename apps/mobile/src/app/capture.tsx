@@ -167,10 +167,10 @@ export default function CaptureScreen() {
               <Button label="Search instead" kind="secondary" onPress={close} />
             </>
           ) : null}
-          {photoError ? <ThemedText style={styles.error}>{photoError}</ThemedText> : null}
+          {photoError ? <ThemedText themeColor="danger">{photoError}</ThemedText> : null}
           {capture.isError ? (
             <>
-              <ThemedText style={styles.error}>{capture.error.message}</ThemedText>
+              <ThemedText themeColor="danger">{capture.error.message}</ThemedText>
               <Button label="Search instead" kind="secondary" onPress={close} />
             </>
           ) : null}
@@ -210,5 +210,4 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.four, gap: Spacing.three },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16, minHeight: 80, textAlignVertical: 'top' },
   workoutCard: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
-  error: { color: '#D92D20' },
 });

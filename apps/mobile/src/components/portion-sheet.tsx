@@ -467,7 +467,7 @@ function PortionForm({
                       Re-estimating and finding the right food…
                     </ThemedText>
                   ) : null}
-                  {modifyError ? <ThemedText style={styles.error}>{modifyError}</ThemedText> : null}
+                  {modifyError ? <ThemedText themeColor="danger">{modifyError}</ThemedText> : null}
                 </>
               ) : (
                 <Button label="AI modify" kind="secondary" onPress={() => setModifyOpen(true)} />
@@ -593,5 +593,4 @@ const styles = StyleSheet.create({
   numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   number: { flexBasis: '40%', flexGrow: 1, gap: Spacing.one },
   instruction: { minHeight: 80, textAlignVertical: 'top' },
-  error: { color: '#D92D20' },
 });

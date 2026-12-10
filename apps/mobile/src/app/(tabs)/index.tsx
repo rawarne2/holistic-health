@@ -11,7 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
 import { WorkoutRow } from '@/components/workout/workout-row';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
 import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { useTheme } from '@/hooks/use-theme';
@@ -142,40 +142,53 @@ export default function TodayScreen() {
           // The tab bar sits on top of the home-indicator area, so clear both, and the workout bar when it shows.
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + BottomTabInset + workoutBarSpace + Spacing.four }]}>
           <View style={styles.header}>
-            <ThemedText type="subtitle">Today</ThemedText>
+            <View>
+              <ThemedText type="small" themeColor="textSecondary">
+                {new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
+              </ThemedText>
+              <ThemedText type="subtitle">Today</ThemedText>
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Profile"
               onPress={() => router.push('/profile')}>
               <ThemedView type="backgroundElement" style={styles.avatar}>
                 <SymbolView
-                  name={{ ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' }}
-                  tintColor={theme.text}
-                  size={24}
+                  name={{ ios: 'person.fill', android: 'account_circle', web: 'account_circle' }}
+                  tintColor={theme.accent}
+                  size={20}
                 />
               </ThemedView>
             </Pressable>
           </View>
 
-          <ThemedView type="backgroundElement" style={styles.card}>
-            <ThemedText type="title">{Math.round(totals.kcal)}</ThemedText>
-            <ThemedText themeColor="textSecondary">calories eaten</ThemedText>
-            <ThemedText>
-              {Math.round(totals.protein_g)} g protein · {Math.round(totals.carbs_g)} g carbs · {Math.round(totals.fat_g)} g fat
-            </ThemedText>
+          <ThemedView
+            type="backgroundElement"
+            style={styles.card}
+            accessible
+            accessibilityLabel={`${Math.round(totals.kcal)} calories eaten: ${Math.round(totals.protein_g)} grams protein, ${Math.round(totals.carbs_g)} grams carbs, ${Math.round(totals.fat_g)} grams fat`}>
+            <View style={styles.kcalLine}>
+              <ThemedText type="title">{Math.round(totals.kcal)}</ThemedText>
+              <ThemedText themeColor="textSecondary">kcal eaten</ThemedText>
+            </View>
+            <View style={[styles.macros, { borderTopColor: theme.separator }]}>
+              <Macro label="Protein" grams={totals.protein_g} />
+              <Macro label="Carbs" grams={totals.carbs_g} />
+              <Macro label="Fat" grams={totals.fat_g} />
+            </View>
           </ThemedView>
 
           {pendingDelete ? (
             <ThemedView type="backgroundElement" style={styles.undo}>
-              <ThemedText>Entry deleted.</ThemedText>
+              <ThemedText>{pendingDelete.kind === 'meal' ? 'Meal deleted.' : 'Workout deleted.'}</ThemedText>
               <Pressable accessibilityRole="button" onPress={undoDelete}>
                 <ThemedText type="linkPrimary">Undo</ThemedText>
               </Pressable>
             </ThemedView>
           ) : null}
-          {deleteError ? <ThemedText style={styles.error}>{deleteError}</ThemedText> : null}
-          {meals.isError ? <ThemedText style={styles.error}>{meals.error.message}</ThemedText> : null}
-          {workouts.isError ? <ThemedText style={styles.error}>{workouts.error.message}</ThemedText> : null}
+          {deleteError ? <ThemedText themeColor="danger">{deleteError}</ThemedText> : null}
+          {meals.isError ? <ThemedText themeColor="danger">{meals.error.message}</ThemedText> : null}
+          {workouts.isError ? <ThemedText themeColor="danger">{workouts.error.message}</ThemedText> : null}
 
           {running ? (
             <Pressable
@@ -183,8 +196,10 @@ export default function TodayScreen() {
               accessibilityLabel="Workout in progress"
               accessibilityHint="Opens the workout you are logging"
               onPress={() => router.push('/workout')}>
-              <ThemedView type="backgroundElement" style={styles.inProgress}>
-                <ThemedText type="smallBold">Workout in progress</ThemedText>
+              <ThemedView type="accentSoft" style={styles.inProgress}>
+                <ThemedText type="smallBold" themeColor="accent">
+                  Workout in progress
+                </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
                   Tap to keep logging.
                 </ThemedText>
@@ -194,10 +209,12 @@ export default function TodayScreen() {
 
           {meals.isPending || workouts.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
           {nothing ? (
-            <View style={styles.empty}>
-              <ThemedText themeColor="textSecondary">Nothing logged yet.</ThemedText>
-              <Button label="Log food" onPress={() => router.navigate('/food')} />
-            </View>
+            <ThemedView type="backgroundElement" style={styles.empty}>
+              <ThemedText type="heading">Nothing logged yet</ThemedText>
+              <ThemedText themeColor="textSecondary">Meals and workouts you log today show up here, in order.</ThemedText>
+              <Button label="Log food" icon="fork.knife" onPress={() => router.navigate('/food')} />
+              <Button label="Start workout" icon="dumbbell" kind="secondary" onPress={() => router.navigate('/train')} />
+            </ThemedView>
           ) : null}
 
           {entries.map((entry) =>
@@ -218,8 +235,9 @@ export default function TodayScreen() {
                   onPress={() => openForEdit(entry.meal)}
                   style={styles.mealBody}>
                   <View style={styles.mealHeader}>
-                    <ThemedText type="smallBold">
-                      {capitalize(entry.meal.meal_type)} · {timeOf(entry.meal.eaten_at)}
+                    <ThemedText type="heading">{capitalize(entry.meal.meal_type)}</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {timeOf(entry.meal.eaten_at)} · {Math.round(sumNutrients(entry.meal.meal_items).kcal)} kcal
                     </ThemedText>
                   </View>
                   {entry.meal.meal_items.map((item) => (
@@ -231,18 +249,30 @@ export default function TodayScreen() {
                           {item.numbers_from === 'estimate' ? ' · estimated' : ''}
                         </ThemedText>
                       </View>
-                      <ThemedText type="smallBold">{Math.round(item.kcal)} kcal</ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary" style={styles.itemKcal}>
+                        {Math.round(item.kcal)} kcal
+                      </ThemedText>
                     </View>
                   ))}
                 </Pressable>
-                {/* A sibling of the tappable body, so tapping Delete never opens the editor. */}
+                {/* A sibling of the tappable body, so tapping the menu never opens the editor. */}
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Delete ${entry.meal.meal_type}`}
+                  accessibilityLabel={`More for ${entry.meal.meal_type}`}
                   hitSlop={Spacing.two}
-                  onPress={() => startDelete({ kind: 'meal', meal: entry.meal })}
-                  style={styles.deleteLink}>
-                  <ThemedText type="linkPrimary">Delete</ThemedText>
+                  onPress={() =>
+                    Alert.alert(capitalize(entry.meal.meal_type), undefined, [
+                      { text: 'Edit', onPress: () => openForEdit(entry.meal) },
+                      { text: 'Delete', style: 'destructive', onPress: () => startDelete({ kind: 'meal', meal: entry.meal }) },
+                      { text: 'Cancel', style: 'cancel' },
+                    ])
+                  }
+                  style={styles.more}>
+                  <SymbolView
+                    name={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
+                    tintColor={theme.textSecondary}
+                    size={20}
+                  />
                 </Pressable>
               </ThemedView>
             ),
@@ -254,27 +284,46 @@ export default function TodayScreen() {
   );
 }
 
+/** One macro on the calorie card: grams over its name. */
+function Macro({ label, grams }: { label: string; grams: number }) {
+  return (
+    <View style={styles.macro}>
+      <ThemedText type="smallBold" style={styles.macroValue}>
+        {Math.round(grams)} g
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   content: { padding: Spacing.four, gap: Spacing.three },
-  mealCard: { borderRadius: Spacing.three },
+  card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.three },
+  kcalLine: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
+  macros: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.three },
+  macro: { flex: 1, gap: Spacing.half },
+  macroValue: { fontSize: 17, fontVariant: ['tabular-nums'] },
+  mealCard: { borderRadius: Radius.card },
   mealBody: { padding: Spacing.three, gap: Spacing.two },
-  deleteLink: { position: 'absolute', top: Spacing.three, right: Spacing.three },
-  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
-  inProgress: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
+  more: { position: 'absolute', top: Spacing.three, right: Spacing.three, padding: Spacing.one },
+  inProgress: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.one },
   undo: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Radius.card,
   },
-  empty: { gap: Spacing.three },
-  mealHeader: { paddingRight: Spacing.six, minHeight: Spacing.four },
-  item: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.three },
+  empty: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.two },
+  mealHeader: { paddingRight: Spacing.five, gap: Spacing.half },
+  item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.three },
   itemText: { flex: 1 },
-  error: { color: '#D92D20' },
+  itemKcal: { fontVariant: ['tabular-nums'] },
 });

@@ -12,6 +12,9 @@ import { useDebounced } from '@/lib/use-debounced';
 
 const MIN_QUERY_LENGTH = 2;
 
+/** The library stores exercise names in lower case ("crunch floor"); show them with a capital first letter. */
+export const displayName = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+
 type OptionProps = { exercise: Exercise; disabled: boolean; onPress: () => void };
 
 /** One exercise to pick: its name, equipment, and main muscle. */
@@ -20,7 +23,7 @@ export function ExerciseOption({ exercise, disabled, onPress }: OptionProps) {
   return (
     <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={disabled ? styles.disabled : null}>
       <ThemedView style={styles.option}>
-        <ThemedText type="smallBold">{exercise.name}</ThemedText>
+        <ThemedText type="smallBold">{displayName(exercise.name)}</ThemedText>
         {detail ? (
           <ThemedText type="small" themeColor="textSecondary">
             {detail}
@@ -55,7 +58,7 @@ export function ExerciseSearch({ busy, onPick, excludeId }: SearchProps) {
   return (
     <View style={styles.list}>
       <TextInput
-        style={[styles.input, { color: theme.text, backgroundColor: theme.background }]}
+        style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
         value={text}
         onChangeText={setText}
         placeholder="Search exercises"
@@ -65,7 +68,7 @@ export function ExerciseSearch({ busy, onPick, excludeId }: SearchProps) {
         autoCorrect={false}
         autoFocus
       />
-      {results.isError ? <ThemedText style={styles.error}>{results.error.message}</ThemedText> : null}
+      {results.isError ? <ThemedText themeColor="danger">{results.error.message}</ThemedText> : null}
       {found.map((exercise) => (
         <ExerciseOption key={exercise.id} exercise={exercise} disabled={busy} onPress={() => onPick(exercise)} />
       ))}
@@ -106,10 +109,23 @@ export function ExerciseChoices({ name, candidates, waiting, busy, onChoose, onN
 }
 
 /** A quiet action inside a card, like Change match on a tray item. */
-export function TextLink({ label, disabled = false, onPress }: { label: string; disabled?: boolean; onPress: () => void }) {
+export function TextLink({
+  label,
+  disabled = false,
+  onPress,
+  destructive = false,
+}: {
+  label: string;
+  disabled?: boolean;
+  onPress: () => void;
+  /** Red, for an action that removes something. */
+  destructive?: boolean;
+}) {
   return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={disabled ? styles.disabled : null}>
-      <ThemedText type="linkPrimary">{label}</ThemedText>
+    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} hitSlop={Spacing.two} style={disabled ? styles.disabled : null}>
+      <ThemedText type="linkPrimary" themeColor={destructive ? 'danger' : undefined}>
+        {label}
+      </ThemedText>
     </Pressable>
   );
 }
@@ -119,5 +135,4 @@ const styles = StyleSheet.create({
   option: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.half },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
   disabled: { opacity: 0.5 },
-  error: { color: '#D92D20' },
 });

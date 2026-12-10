@@ -183,7 +183,7 @@ export default function TrayScreen() {
               onScanLabel={(key) => router.push({ pathname: '/scan-packaging', params: { replace: key } })}
             />
           ))}
-          {answerError ? <ThemedText style={styles.error}>{answerError}</ThemedText> : null}
+          {answerError ? <ThemedText themeColor="danger">{answerError}</ThemedText> : null}
 
           <View style={styles.block}>
             <ThemedText type="smallBold">Time eaten</ThemedText>
@@ -222,9 +222,9 @@ export default function TrayScreen() {
 
           {/* A deleted entry gets an alert instead. */}
           {save.isError && !isMealNotFound(save.error) ? (
-            <ThemedText style={styles.error}>{save.error.message}</ThemedText>
+            <ThemedText themeColor="danger">{save.error.message}</ThemedText>
           ) : null}
-          {remove.isError ? <ThemedText style={styles.error}>{remove.error.message}</ThemedText> : null}
+          {remove.isError ? <ThemedText themeColor="danger">{remove.error.message}</ThemedText> : null}
 
           <Button
             label={save.isPending ? 'Saving…' : isEdit ? 'Save changes' : 'Log'}
@@ -273,5 +273,4 @@ const styles = StyleSheet.create({
   block: { gap: Spacing.two, alignItems: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   summary: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
-  error: { color: '#D92D20' },
 });

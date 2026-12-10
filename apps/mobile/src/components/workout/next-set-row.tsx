@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** A set's numbers as typed. Cardio time is typed in minutes and stored in seconds. */
@@ -119,45 +119,47 @@ export function SetFields({ kind, draft, onChange, disabled = false }: SetFields
     onToggle: () => set({ weight_unit: draft.weight_unit === 'lb' ? 'kg' : 'lb' }),
   };
   return (
-    <View style={styles.fields}>
-      {kind === 'weight_reps' ? (
-        <>
-          <Field disabled={disabled} label="Weight" value={draft.weight} onChangeText={(weight) => set({ weight })} unit={weightUnit} />
-          <Field disabled={disabled} label="Reps" value={draft.reps} onChangeText={(reps) => set({ reps })} whole />
-        </>
-      ) : null}
-      {kind === 'bodyweight' ? (
-        <>
-          <Field disabled={disabled} label="Reps" value={draft.reps} onChangeText={(reps) => set({ reps })} whole />
-          <Field
-            disabled={disabled}
-            label="Added weight"
-            value={draft.weight}
-            onChangeText={(weight) => set({ weight })}
-            placeholder="None"
-            unit={weightUnit}
-          />
-        </>
-      ) : null}
-      {kind === 'hold' ? <Field disabled={disabled} label="Seconds" value={draft.seconds} onChangeText={(seconds) => set({ seconds })} whole /> : null}
-      {kind === 'cardio' ? (
-        <>
-          <Field disabled={disabled} label="Minutes" value={draft.seconds} onChangeText={(seconds) => set({ seconds })} />
-          <Field
-            disabled={disabled}
-            label="Distance"
-            value={draft.distance}
-            onChangeText={(distance) => set({ distance })}
-            placeholder="Optional"
-            unit={{
-              label: draft.distance_unit,
-              onToggle: () => set({ distance_unit: draft.distance_unit === 'mi' ? 'km' : 'mi' }),
-            }}
-          />
-        </>
-      ) : null}
+    <View style={styles.setFields}>
+      <View style={styles.fields}>
+        {kind === 'weight_reps' ? (
+          <>
+            <Field disabled={disabled} label="Weight" value={draft.weight} onChangeText={(weight) => set({ weight })} unit={weightUnit} />
+            <Field disabled={disabled} label="Reps" value={draft.reps} onChangeText={(reps) => set({ reps })} whole />
+          </>
+        ) : null}
+        {kind === 'bodyweight' ? (
+          <>
+            <Field disabled={disabled} label="Reps" value={draft.reps} onChangeText={(reps) => set({ reps })} whole />
+            <Field
+              disabled={disabled}
+              label="Added weight"
+              value={draft.weight}
+              onChangeText={(weight) => set({ weight })}
+              placeholder="None"
+              unit={weightUnit}
+            />
+          </>
+        ) : null}
+        {kind === 'hold' ? <Field disabled={disabled} label="Seconds" value={draft.seconds} onChangeText={(seconds) => set({ seconds })} whole /> : null}
+        {kind === 'cardio' ? (
+          <>
+            <Field disabled={disabled} label="Minutes" value={draft.seconds} onChangeText={(seconds) => set({ seconds })} />
+            <Field
+              disabled={disabled}
+              label="Distance"
+              value={draft.distance}
+              onChangeText={(distance) => set({ distance })}
+              placeholder="Optional"
+              unit={{
+                label: draft.distance_unit,
+                onToggle: () => set({ distance_unit: draft.distance_unit === 'mi' ? 'km' : 'mi' }),
+              }}
+            />
+          </>
+        ) : null}
+      </View>
       <View style={styles.warmup}>
-        <Chip label="W" selected={draft.is_warmup} onPress={() => set({ is_warmup: !draft.is_warmup })} />
+        <Chip label="Warm-up set" selected={draft.is_warmup} onPress={() => set({ is_warmup: !draft.is_warmup })} />
       </View>
     </View>
   );
@@ -202,6 +204,7 @@ const styles = StyleSheet.create({
   fields: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
   field: { flex: 1, gap: Spacing.one },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  input: { flex: 1, padding: Spacing.two, borderRadius: Spacing.two, fontSize: 16 },
-  warmup: { paddingBottom: Spacing.half },
+  input: { flex: 1, paddingHorizontal: Spacing.three, height: 44, borderRadius: Radius.control, fontSize: 17, fontVariant: ['tabular-nums'] },
+  setFields: { gap: Spacing.two },
+  warmup: { flexDirection: 'row' },
 });

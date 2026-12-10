@@ -119,10 +119,10 @@ export default function LabelScanScreen() {
                   onRemove={front ? () => setFront(null) : undefined}
                 />
 
-                {photoError ? <ThemedText style={styles.error}>{photoError}</ThemedText> : null}
+                {photoError ? <ThemedText themeColor="danger">{photoError}</ThemedText> : null}
                 {read.isPending ? <ThemedText themeColor="textSecondary">Reading the label…</ThemedText> : null}
                 {read.isError ? (
-                  <ThemedText style={styles.error}>
+                  <ThemedText themeColor="danger">
                     {notALabel
                       ? "That doesn't look like a nutrition label. Try again with the Nutrition Facts panel filling the frame."
                       : read.error.message}
@@ -214,5 +214,4 @@ const styles = StyleSheet.create({
   thumbnail: { width: '100%', height: 200, borderRadius: Spacing.two },
   slotButtons: { flexDirection: 'row', gap: Spacing.two },
   grow: { flex: 1 },
-  error: { color: '#D92D20' },
 });

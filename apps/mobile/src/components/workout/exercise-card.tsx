@@ -4,20 +4,23 @@ import { Alert, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { ExerciseChoices, ExerciseOption, TextLink } from '@/components/workout/exercise-choices';
+import { displayName, ExerciseChoices, ExerciseOption, TextLink } from '@/components/workout/exercise-choices';
 import { NextSetRow } from '@/components/workout/next-set-row';
 import { SetRow, setLabel } from '@/components/workout/set-row';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 
 /** The exercise's name: the library's, or the AI's for one not picked or not in the library. */
 export const exerciseName = (exercise: SessionExercise): string =>
-  exercise.ref.type === 'library' ? exercise.ref.exercise.name : exercise.ref.pending.name;
+  displayName(exercise.ref.type === 'library' ? exercise.ref.exercise.name : exercise.ref.pending.name);
 
 /** "135×10, 155×8, W 95×10", or "—" when there is no last time. */
 function lastTimeText(exercise: SessionExercise): string {
   if (exercise.ref.type !== 'library' || !exercise.lastTime?.length) return '—';
   const kind = kindOf(exercise);
-  return exercise.lastTime.map((set) => setLabel(set, kind)).join(', ');
+  const labels = exercise.lastTime.map((set) => setLabel(set, kind));
+  // Four identical sets read better as "4 sets of 25 reps" than as the same label four times.
+  if (labels.length > 1 && labels.every((label) => label === labels[0])) return `${labels.length} sets of ${labels[0]}`;
+  return labels.join(', ');
 }
 
 type Props = {
@@ -73,10 +76,10 @@ export function ExerciseCard({
   return (
     <ThemedView type="backgroundElement" style={styles.card}>
       <View style={styles.header}>
-        <ThemedText type="smallBold" style={styles.name}>
+        <ThemedText type="heading" style={styles.name}>
           {name}
         </ThemedText>
-        <TextLink label="Remove" disabled={locked} onPress={confirmRemove} />
+        <TextLink label="Remove" destructive disabled={locked} onPress={confirmRemove} />
       </View>
 
       {exercise.ref.type === 'choosing' ? (
@@ -140,7 +143,7 @@ export function ExerciseCard({
 }
 
 const styles = StyleSheet.create({
-  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
+  card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.two },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   name: { flex: 1 },
   change: { gap: Spacing.two },

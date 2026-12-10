@@ -353,8 +353,8 @@ export default function AddExerciseScreen() {
             autoCorrect={false}
             autoFocus
           />
-          {searching && results.isError ? <ThemedText style={styles.error}>{results.error.message}</ThemedText> : null}
-          {!searching && recents.isError ? <ThemedText style={styles.error}>{recents.error.message}</ThemedText> : null}
+          {searching && results.isError ? <ThemedText themeColor="danger">{results.error.message}</ThemedText> : null}
+          {!searching && recents.isError ? <ThemedText themeColor="danger">{recents.error.message}</ThemedText> : null}
           {searching && results.isPending ? <ThemedText themeColor="textSecondary">Searching…</ThemedText> : null}
           {!searching && recents.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
           {(searching ? found : recent).map((exercise) => (
@@ -392,9 +392,9 @@ export default function AddExerciseScreen() {
               <Button label="Cancel" kind="secondary" onPress={cancelCapture} />
             </>
           ) : null}
-          {photoError ? <ThemedText style={styles.error}>{photoError}</ThemedText> : null}
+          {photoError ? <ThemedText themeColor="danger">{photoError}</ThemedText> : null}
           {captureMessage ? (
-            <ThemedText style={captureIsError ? styles.error : undefined} themeColor={captureIsError ? undefined : 'textSecondary'}>
+            <ThemedText themeColor={captureIsError ? 'danger' : 'textSecondary'}>
               {captureMessage}
             </ThemedText>
           ) : null}
@@ -430,7 +430,7 @@ export default function AddExerciseScreen() {
               onSelect={toggleSecondary}
               isDisabled={(id) => (main !== null && conflicts(main, id)) || (secondaryFull && !secondary.includes(id))}
             />
-            {createError ? <ThemedText style={styles.error}>{createError}</ThemedText> : null}
+            {createError ? <ThemedText themeColor="danger">{createError}</ThemedText> : null}
             <Button label={creating ? 'Saving…' : 'Save exercise'} disabled={!canCreate} onPress={() => void create()} />
           </ThemedView>
         </ScrollView>
@@ -447,5 +447,4 @@ const styles = StyleSheet.create({
   note: { minHeight: 80, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   create: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
-  error: { color: '#D92D20' },
 });

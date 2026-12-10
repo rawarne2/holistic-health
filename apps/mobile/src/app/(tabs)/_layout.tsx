@@ -1,8 +1,11 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
+import { useTheme } from '@/hooks/use-theme';
+
 export default function TabsLayout() {
+  const theme = useTheme();
   return (
-    <NativeTabs>
+    <NativeTabs tintColor={theme.accent}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />

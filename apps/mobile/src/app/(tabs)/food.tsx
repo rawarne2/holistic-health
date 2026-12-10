@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, FlatList, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/button';
+import { ActionTile } from '@/components/action-tile';
 import { Chip } from '@/components/chip';
 import { FoodRow } from '@/components/food-row';
 import { MealRow } from '@/components/meal-row';
@@ -14,7 +14,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TRAY_BAR_HEIGHT, TrayBar, useTrayBarBottom } from '@/components/tray-bar';
 import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
 import { useTheme } from '@/hooks/use-theme';
 import { labelPhotoUrls, recentFoods, searchFoods, type RecentFood } from '@/lib/foods';
@@ -213,7 +213,7 @@ export default function FoodScreen() {
 
   const header = (
     <View style={styles.header}>
-      <ThemedText type="subtitle">Log</ThemedText>
+      <ThemedText type="subtitle">Food</ThemedText>
       <TextInput
         style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
         value={text}
@@ -234,22 +234,14 @@ export default function FoodScreen() {
       {!searching ? (
         <>
           <View style={styles.options}>
-            <View style={styles.option}>
-              <Button label="Scan packaging" kind="secondary" onPress={() => go('/scan-packaging')} />
-            </View>
-            <View style={styles.option}>
-              <Button label="Photo of meal" kind="secondary" onPress={() => go('/capture')} />
-            </View>
-            <View style={styles.option}>
-              <Button label="Describe" kind="secondary" onPress={describe} />
-            </View>
-            <View style={styles.option}>
-              <Button label="Manual entry" kind="secondary" onPress={() => go('/food-new')} />
-            </View>
+            <ActionTile icon="barcode.viewfinder" label="Scan packaging" onPress={() => go('/scan-packaging')} />
+            <ActionTile icon="camera" label="Photo of meal" onPress={() => go('/capture')} />
+            <ActionTile icon="text.bubble" label="Describe" onPress={describe} />
+            <ActionTile icon="square.and.pencil" label="Manual entry" onPress={() => go('/food-new')} />
           </View>
 
           <View style={styles.block}>
-            <ThemedText type="smallBold">Recents</ThemedText>
+            <ThemedText type="heading">Recents</ThemedText>
             <View style={styles.chips} accessibilityRole="tablist">
               {RECENTS_TABS.map((tab) => (
                 <Chip
@@ -268,18 +260,10 @@ export default function FoodScreen() {
       {emptyMessage ? <ThemedText themeColor="textSecondary">{emptyMessage}</ThemedText> : null}
       {noMatch ? (
         <View style={styles.options}>
-          <View style={styles.option}>
-            <Button label="Scan packaging" kind="secondary" onPress={() => go('/scan-packaging')} />
-          </View>
-          <View style={styles.option}>
-            <Button label="Photo of meal" kind="secondary" onPress={() => go('/capture')} />
-          </View>
-          <View style={styles.option}>
-            <Button label="Describe" kind="secondary" onPress={describe} />
-          </View>
-          <View style={styles.option}>
-            <Button label="Create a food" kind="secondary" onPress={() => go('/food-new')} />
-          </View>
+          <ActionTile icon="barcode.viewfinder" label="Scan packaging" onPress={() => go('/scan-packaging')} />
+          <ActionTile icon="camera" label="Photo of meal" onPress={() => go('/capture')} />
+          <ActionTile icon="text.bubble" label="Describe" onPress={describe} />
+          <ActionTile icon="plus.square" label="Create a food" onPress={() => go('/food-new')} />
         </View>
       ) : null}
     </View>
@@ -317,6 +301,8 @@ export default function FoodScreen() {
             return (
               <FoodRow
                 food={food}
+                // Everything in Recents was logged before, so the tag only helps in search results.
+                showLoggedBefore={row.kind === 'search'}
                 thumbnailUri={food.label_photo_path ? photos.data?.[food.label_photo_path] : undefined}
                 onPress={() => {
                   Keyboard.dismiss();
@@ -353,10 +339,9 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   content: { padding: Spacing.four },
   header: { gap: Spacing.three, marginBottom: Spacing.three },
-  input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
-  // The option buttons sit two to a row, in equal widths; a long label wraps inside its button.
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  option: { flexBasis: '40%', flexGrow: 1 },
+  input: { paddingHorizontal: Spacing.three, height: 48, borderRadius: Radius.control, fontSize: 17 },
+  // Four ways to log, in one row of equal tiles.
+  options: { flexDirection: 'row', gap: Spacing.two },
   block: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   separator: { height: Spacing.two },

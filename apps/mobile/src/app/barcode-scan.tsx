@@ -121,10 +121,10 @@ export default function BarcodeScanScreen() {
             {status.state === 'looking' ? (
               <ThemedText themeColor="textSecondary">Looking up {status.code}…</ThemedText>
             ) : null}
-            {status.state === 'invalid' ? <ThemedText style={styles.error}>{status.message}</ThemedText> : null}
+            {status.state === 'invalid' ? <ThemedText themeColor="danger">{status.message}</ThemedText> : null}
             {status.state === 'unavailable' ? (
               <View style={styles.block}>
-                <ThemedText style={styles.error}>
+                <ThemedText themeColor="danger">
                   Couldn't reach Open Food Facts to look up {status.code}. Try again, or scan the label instead.
                 </ThemedText>
                 {/* The code is already normalized: 8 digits there is always EAN-8 (UPC-E was expanded). */}
@@ -180,5 +180,4 @@ const styles = StyleSheet.create({
   noCamera: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
   block: { gap: Spacing.two },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 18, letterSpacing: 1 },
-  error: { color: '#D92D20' },
 });

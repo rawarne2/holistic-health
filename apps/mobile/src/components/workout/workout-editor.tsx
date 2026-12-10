@@ -140,9 +140,9 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
           />
         ))}
 
-        <Button label="Add exercise" kind="secondary" disabled={busy} onPress={() => openPicker()} />
+        <Button label="Add exercise" icon="plus" kind="secondary" disabled={busy} onPress={() => openPicker()} />
 
-        {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
+        {error ? <ThemedText themeColor="danger">{error}</ThemedText> : null}
         {stillChoosing ? (
           <ThemedText type="small" themeColor="textSecondary">
             Pick an exercise for each one with choices before finishing.
@@ -153,7 +153,7 @@ export function WorkoutEditor({ state, dispatch, mode, onSave, onDiscard, saving
           disabled={!finishable || busy}
           onPress={onSave}
         />
-        <Button label={mode === 'live' ? 'Discard workout' : 'Discard changes'} kind="secondary" disabled={locked} onPress={confirmDiscard} />
+        <Button label={mode === 'live' ? 'Discard workout' : 'Discard changes'} kind="destructive" disabled={locked} onPress={confirmDiscard} />
       </ScrollView>
       {mode === 'live' ? <RestTimer state={state} dispatch={dispatch} /> : null}
     </View>
@@ -164,5 +164,4 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.three },
   name: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16, fontWeight: '600' },
-  error: { color: '#D92D20' },
 });

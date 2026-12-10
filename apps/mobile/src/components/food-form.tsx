@@ -251,7 +251,7 @@ export function FoodForm({
           Check the numbers: these calories do not match the protein, carbs, and fat. You can still save.
         </ThemedText>
       ) : null}
-      {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
+      {error ? <ThemedText themeColor="danger">{error}</ThemedText> : null}
 
       <Button label={saving ? 'Saving…' : saveLabel} disabled={!valid || saving} onPress={save} />
       {footer}
@@ -306,5 +306,4 @@ const styles = StyleSheet.create({
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
   flagged: { color: '#B54708' },
   flaggedInput: { borderWidth: 1, borderColor: '#B54708' },
-  error: { color: '#D92D20' },
 });

@@ -1,35 +1,62 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 type Props = {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  /** "primary" is the main action on a screen; "secondary" is quieter. */
-  kind?: 'primary' | 'secondary';
+  /**
+   * "primary" is the one main action on a screen; "secondary" is a quieter action;
+   * "destructive" throws work away (red text, no fill).
+   */
+  kind?: 'primary' | 'secondary' | 'destructive';
+  /** An SF Symbol shown before the label, e.g. "plus". */
+  icon?: SymbolViewProps['name'];
 };
 
-export function Button({ label, onPress, disabled = false, kind = 'primary' }: Props) {
-  const primary = kind === 'primary';
+const LOOK: Record<NonNullable<Props['kind']>, { fill: ThemeColor | null; text: ThemeColor }> = {
+  primary: { fill: 'accent', text: 'onAccent' },
+  secondary: { fill: 'accentSoft', text: 'accent' },
+  destructive: { fill: null, text: 'danger' },
+};
+
+export function Button({ label, onPress, disabled = false, kind = 'primary', icon }: Props) {
+  const theme = useTheme();
+  const look = LOOK[kind];
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={disabled ? styles.disabled : null}>
-      <ThemedView type={primary ? 'accent' : 'backgroundElement'} style={styles.button}>
-        <ThemedText type="smallBold" themeColor={primary ? 'onAccent' : undefined}>
+      style={({ pressed }) => [disabled ? styles.disabled : pressed ? styles.pressed : null]}>
+      <View style={[styles.button, look.fill ? { backgroundColor: theme[look.fill] } : null]}>
+        {icon ? <SymbolView name={icon} size={18} weight="semibold" tintColor={theme[look.text]} /> : null}
+        <ThemedText type="smallBold" themeColor={look.text} style={styles.label}>
           {label}
         </ThemedText>
-      </ThemedView>
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: { padding: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
-  disabled: { opacity: 0.5 },
+  button: {
+    minHeight: 50,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Radius.control,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+  },
+  label: { fontSize: 16, textAlign: 'center' },
+  pressed: { opacity: 0.7 },
+  disabled: { opacity: 0.4 },
 });

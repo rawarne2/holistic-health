@@ -7,26 +7,41 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+/**
+ * A grouped look: a light grey page, white cards and fields on it, and one teal accent for the main action.
+ * `background` is the page; `backgroundElement` is a card, field or quiet button on the page;
+ * `backgroundSelected` is a fill inside a card (a field in a card, a selected or pressed row).
+ * Contrast notes are for text of that color on the named fill.
+ */
 export const Colors = {
   light: {
     text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#E6E7EC',
-    backgroundSelected: '#D2D4DB',
-    textSecondary: '#4A4E57',
-    /** Blue for primary actions and selected state. White (onAccent) on it is 5.15:1. */
-    accent: '#0A66E8',
+    background: '#F2F3F6',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#E7E9EE',
+    /** 6.1:1 on white, 5.5:1 on the page. */
+    textSecondary: '#5B606B',
+    separator: '#E1E4E9',
+    /** Teal for the main action, links and selected state. White (onAccent) on it is 5.3:1; it is 4.7:1 on the page. */
+    accent: '#007A68',
     onAccent: '#FFFFFF',
+    /** A light tint of the accent for quieter buttons; accent text on it is 4.6:1. */
+    accentSoft: '#DDF1EC',
+    /** Errors and destructive actions; 5.6:1 on white. */
+    danger: '#C62828',
   },
   dark: {
-    text: '#ffffff',
+    text: '#FFFFFF',
     background: '#000000',
-    backgroundElement: '#2A2B30',
-    backgroundSelected: '#3A3D44',
-    textSecondary: '#C2C6CD',
-    /** Blue for primary actions and selected state. White (onAccent) on it is 4.63:1; it is 4.53:1 against the black background. */
-    accent: '#1F6FEB',
-    onAccent: '#FFFFFF',
+    backgroundElement: '#1C1C1E',
+    backgroundSelected: '#2C2C2E',
+    textSecondary: '#AEAEB2',
+    separator: '#38383A',
+    /** On black it is 9.6:1; black (onAccent) on it is 9.6:1. */
+    accent: '#2BC4A7',
+    onAccent: '#000000',
+    accentSoft: '#12352F',
+    danger: '#FF6B5E',
   },
 } as const;
 
@@ -66,6 +81,9 @@ export const Spacing = {
   five: 32,
   six: 64,
 } as const;
+
+/** Corner radius of cards, fields and buttons. */
+export const Radius = { card: 16, control: 12, pill: 999 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

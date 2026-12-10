@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TextLink } from '@/components/workout/exercise-choices';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import type { LoggedWorkout } from '@/lib/workouts';
 
 function whenLabel(iso: string): string {
@@ -50,7 +50,7 @@ export function WorkoutRow({ workout, onPress, onSameAsLastTime, sameDisabled = 
     <ThemedView type="backgroundElement" style={styles.card}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${meta}`} accessibilityHint="Opens this workout" onPress={onPress}>
         <View style={styles.body}>
-          <ThemedText type="smallBold">{name}</ThemedText>
+          <ThemedText type="heading">{name}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {meta}
           </ThemedText>
@@ -63,14 +63,14 @@ export function WorkoutRow({ workout, onPress, onSameAsLastTime, sameDisabled = 
       </Pressable>
       <View style={styles.action}>
         <TextLink label="Same as last time" disabled={sameDisabled} onPress={onSameAsLastTime} />
-        {onDelete ? <TextLink label="Delete" onPress={onDelete} /> : null}
+        {onDelete ? <TextLink label="Delete" destructive onPress={onDelete} /> : null}
       </View>
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: Spacing.three },
+  card: { borderRadius: Radius.card },
   body: { padding: Spacing.three, gap: Spacing.one },
   action: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
 });
