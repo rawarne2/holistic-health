@@ -88,10 +88,11 @@ export function DayHeader({ date, onChangeDate, trailing }: Props) {
             <ThemedText type="subtitle">Choose a day</ThemedText>
             {/* iOS only for now: Android needs DateTimePickerAndroid.open before Android ships (pre-release checklist). */}
             <DateTimePicker
-              value={date}
+              // The shown day can be noon today, later than now: the picker's value may not pass its maximum.
+              value={date.getTime() > now.getTime() ? now : date}
               mode="date"
               display="inline"
-              maximumDate={new Date()}
+              maximumDate={now}
               onValueChange={(_, picked) => {
                 setChoosing(false);
                 onChangeDate(clampToToday(picked));
