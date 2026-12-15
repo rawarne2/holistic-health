@@ -81,6 +81,16 @@ export function atClockTime(day: Date, now: Date): Date {
 const HOUR_MS = 60 * 60_000;
 
 /**
+ * The tray's time when it is dated to a past day (before today began), else null. A tray dated this way
+ * (a past day's Add to) must say so wherever it shows, or a later meal would land on that day unnoticed.
+ */
+export function trayPastDay(eatenAt: string | null, now: Date = new Date()): Date | null {
+  if (!eatenAt) return null;
+  const at = new Date(eatenAt);
+  return at.getTime() < new Date(dayRange(now).start).getTime() ? at : null;
+}
+
+/**
  * When a one-hour workout logged after the fact on `day` starts: an hour before `now`'s clock time on that day,
  * but not before the day began, and never so late that the hour would run past `now` (today, or a later day).
  */

@@ -12,6 +12,7 @@ import {
   isSameDay,
   isToday,
   pastWorkoutStart,
+  trayPastDay,
 } from './day';
 
 describe('dayRange', () => {
@@ -209,5 +210,25 @@ describe('pastWorkoutStart', () => {
     expect(dayKey(start)).toBe('2026-03-08');
     expect(start.getHours()).toBe(1);
     expect(atClockTime(dayFromKey('2026-03-08'), new Date(2026, 2, 10, 3, 30)).getTime() - start.getTime()).toBe(HOUR);
+  });
+});
+
+describe('trayPastDay', () => {
+  const now = new Date(2026, 11, 15, 9, 30);
+
+  it('is null when the tray has no time (it logs at now)', () => {
+    expect(trayPastDay(null, now)).toBeNull();
+  });
+
+  it('is the time when it falls before today began', () => {
+    const eatenAt = new Date(2026, 11, 8, 19, 42).toISOString();
+    expect(trayPastDay(eatenAt, now)).toEqual(new Date(2026, 11, 8, 19, 42));
+    const lateYesterday = new Date(2026, 11, 14, 23, 59).toISOString();
+    expect(trayPastDay(lateYesterday, now)).toEqual(new Date(2026, 11, 14, 23, 59));
+  });
+
+  it('is null for a time earlier today', () => {
+    expect(trayPastDay(new Date(2026, 11, 15, 0, 0).toISOString(), now)).toBeNull();
+    expect(trayPastDay(new Date(2026, 11, 15, 7, 0).toISOString(), now)).toBeNull();
   });
 });

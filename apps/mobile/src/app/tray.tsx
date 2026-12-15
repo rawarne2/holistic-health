@@ -25,6 +25,7 @@ import { TrayItemRow } from '@/components/tray-item-row';
 import { Spacing } from '@/constants/theme';
 import { useTray } from '@/ctx/tray';
 import { recordCaptureSaved } from '@/lib/captures';
+import { trayPastDay } from '@/lib/day';
 import { rematch } from '@/lib/match';
 import { deleteMeal, isMealNotFound, saveMeal } from '@/lib/meals';
 
@@ -157,7 +158,8 @@ export default function TrayScreen() {
               <Pressable accessibilityRole="button" onPress={cancelEdit}>
                 <ThemedText type="linkPrimary">Discard changes</ThemedText>
               </Pressable>
-            ) : tray.items.length > 0 ? (
+            ) : tray.items.length > 0 || trayPastDay(tray.eatenAt, now) ? (
+              // Also on an empty tray dated to a past day, so that date can be dropped.
               <Pressable accessibilityRole="button" onPress={() => dispatch({ type: 'clear' })}>
                 <ThemedText type="linkPrimary">Clear</ThemedText>
               </Pressable>

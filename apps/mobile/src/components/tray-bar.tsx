@@ -1,12 +1,14 @@
 import { trayTotals } from '@hh/shared';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { useTray } from '@/ctx/tray';
+import { dayName, trayPastDay } from '@/lib/day';
 
 /** The bar's height: one 20pt line of text plus its padding above and below. */
 export const TRAY_BAR_HEIGHT = 20 + 2 * Spacing.three;
@@ -20,25 +22,38 @@ export function useTrayBarBottom(): number {
 
 /**
  * The collapsed tray: how many items and calories are waiting. Tap to open it.
- * Hidden when empty, unless a logged entry is being edited (its items may all have been removed).
+ * Hidden when empty, unless a logged entry is being edited (its items may all have been removed) or the tray is
+ * dated to a past day (a past day's Add to): then it reads "Adding to Tue, Dec 8" with a reset, so the date is never silent.
  * `lift` raises it above another bar in the same spot.
  */
 export function TrayBar({ lift = 0 }: { lift?: number }) {
-  const { tray } = useTray();
+  const { tray, dispatch } = useTray();
   const bottom = useTrayBarBottom() + lift;
   const count = tray.items.length;
   const editing = tray.editingMealId !== null;
-  if (count === 0 && !editing) return null;
+  const pastDay = trayPastDay(tray.eatenAt);
+  const day = pastDay ? dayName(pastDay) : null;
+  const datedOnly = count === 0 && !editing && day !== null;
+  if (count === 0 && !editing && !datedOnly) return null;
 
   const items = `${count} item${count === 1 ? '' : 's'}`;
   const kcal = Math.round(trayTotals(tray.items).kcal);
-  const parts = [editing ? 'Editing' : null, items, count > 0 ? `${kcal} kcal` : null].filter(Boolean);
-  const spoken = `Open ${editing ? 'the entry you are editing' : 'tray'}: ${items}${count > 0 ? `, ${kcal} calories` : ''}`;
+  const parts = datedOnly
+    ? [`Adding to ${day}`]
+    : [editing ? 'Editing' : null, items, count > 0 ? `${kcal} kcal` : null, day].filter(Boolean);
+  const spoken = datedOnly
+    ? `Open tray: adding to ${day}`
+    : `Open ${editing ? 'the entry you are editing' : 'tray'}: ${items}${count > 0 ? `, ${kcal} calories` : ''}${day ? `, on ${day}` : ''}`;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={spoken}
+      // The bar is one VoiceOver element, which hides the reset button inside it; offer it as an action instead.
+      accessibilityActions={datedOnly ? [{ name: 'reset', label: 'Reset date' }] : undefined}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'reset') dispatch({ type: 'clear' });
+      }}
       onPress={() => router.push('/tray')}
       style={[styles.wrap, { bottom }]}
     >
@@ -46,9 +61,17 @@ export function TrayBar({ lift = 0 }: { lift?: number }) {
         <ThemedText type="smallBold" themeColor="onAccent" numberOfLines={1} style={styles.label}>
           {parts.join(' · ')}
         </ThemedText>
-        <ThemedText type="smallBold" themeColor="onAccent">
-          Review ›
-        </ThemedText>
+        <View style={styles.trailing}>
+          <ThemedText type="smallBold" themeColor="onAccent">
+            Review ›
+          </ThemedText>
+          {datedOnly ? (
+            // Pulled in so the 32pt button keeps the bar at TRAY_BAR_HEIGHT. A press here does not open the tray.
+            <View style={styles.reset}>
+              <IconButton icon="xmark" label="Reset date" color="onAccent" onPress={() => dispatch({ type: 'clear' })} />
+            </View>
+          ) : null}
+        </View>
       </ThemedView>
     </Pressable>
   );
@@ -70,4 +93,6 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   label: { flexShrink: 1 },
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  reset: { marginVertical: -6, marginRight: -Spacing.one },
 });
