@@ -55,10 +55,15 @@ type Props = {
   showTodayExtras: boolean;
   /** Runs before a past day's Add to sends you to the Food tab, e.g. to close the history screen. */
   beforeOpenFood?: () => void;
+  /**
+   * Shown in the history modal, which covers the tab bar and draws no workout bar or tray bar: the bottom
+   * padding then clears only the home indicator. Leave it off in a tab, which keeps room for those bars.
+   */
+  inModal?: boolean;
 };
 
 /** One day's totals and its timeline of meals and workouts, with edit, delete and undo. Swipe for the day before or after. */
-export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood }: Props) {
+export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, inModal = false }: Props) {
   const queryClient = useQueryClient();
   const { tray, dispatch } = useTray();
   const { workout, dispatch: workoutDispatch } = useWorkout();
@@ -210,8 +215,12 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood }:
   return (
     <ScrollView
       style={styles.scroll}
-      // The tab bar sits on top of the home-indicator area, so clear both, and the workout bar when it shows.
-      contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + BottomTabInset + workoutBarSpace + Spacing.four }]}>
+      // In a tab, the tab bar sits on top of the home-indicator area, so clear both, and the workout bar when it shows.
+      // In the history modal none of those bars is drawn, so only the home indicator needs clearing.
+      contentContainerStyle={[
+        styles.scrollContent,
+        { paddingBottom: insets.bottom + (inModal ? 0 : BottomTabInset + workoutBarSpace) + Spacing.four },
+      ]}>
       <GestureDetector gesture={swipe}>
         {/* Fills at least the visible area, so a swipe below a short day still counts. */}
         <View style={styles.content}>
