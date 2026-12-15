@@ -99,6 +99,11 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood }:
   const undoWindow = useRef<{ target: DeleteTarget; timeout: ReturnType<typeof setTimeout> } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  // A delete error belongs to the day it happened on: moving to another day clears it.
+  useEffect(() => {
+    setDeleteError(null);
+  }, [key]);
+
   /** Ends the undo window early, returning the entry it was holding, if any. */
   function endUndoWindow(): DeleteTarget | null {
     const open = undoWindow.current;
