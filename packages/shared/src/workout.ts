@@ -182,6 +182,12 @@ export function isActive(state: WorkoutState): boolean {
 const begin = (state: WorkoutState, now: string): WorkoutState =>
   isPlanned(state) ? { ...state, startedAt: now, planned: false } : state;
 
+/** Resolving a choosing exercise logs its queued sets, so it starts a planned workout. With no queued sets nothing is logged and it stays planned. */
+const beginForQueued = (state: WorkoutState, exerciseKey: string, now: string): WorkoutState => {
+  const target = state.exercises.find((ex) => ex.key === exerciseKey);
+  return target?.ref.type === "choosing" && target.queued.length > 0 ? begin(state, now) : state;
+};
+
 /** The earliest `logged_at` among these exercises' sets, or null when there are none. */
 const earliestSetTime = (exercises: SessionExercise[]): string | null => {
   const times = exercises.flatMap((ex) => ex.sets.map((set) => set.logged_at));
@@ -221,16 +227,20 @@ export function workoutReducer(state: WorkoutState, action: WorkoutAction): Work
       const started = first === null ? state : begin(state, first);
       return { ...started, exercises: [...started.exercises, ...action.items] };
     }
-    case "choose":
-      return mapExercise(state, action.exerciseKey, (ex) =>
+    case "choose": {
+      const started = beginForQueued(state, action.exerciseKey, action.now);
+      return mapExercise(started, action.exerciseKey, (ex) =>
         ex.ref.type !== "choosing"
           ? ex
           : { ...ex, ref: { type: "library", exercise: action.exercise }, lastTime: action.lastTime, sets: logQueued(ex, action.now), queued: [] },
       );
-    case "notInLibrary":
-      return mapExercise(state, action.exerciseKey, (ex) =>
+    }
+    case "notInLibrary": {
+      const started = beginForQueued(state, action.exerciseKey, action.now);
+      return mapExercise(started, action.exerciseKey, (ex) =>
         ex.ref.type !== "choosing" ? ex : { ...ex, ref: { type: "pending", pending: ex.ref.pending }, sets: logQueued(ex, action.now), queued: [] },
       );
+    }
     case "replaceExercise": {
       // Change exercise: a library or pending exercise becomes the picked one, in place, keeping its sets.
       // A choosing exercise is resolved with `choose`, which also logs its queued sets.

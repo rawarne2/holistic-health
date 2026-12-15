@@ -635,6 +635,45 @@ describe("planned workout", () => {
     }
   });
 
+  describe("picking a choice in a planned workout", () => {
+    const pending = { name: "Cable fly", kind: "weight_reps" as const, main_muscle: "chest" as const, secondary_muscles: [] };
+    const plannedChoosing = (queued: SetValues[]): WorkoutState =>
+      run(planned(), {
+        type: "addFromCapture",
+        items: [sessionExercise({ key: "c1", ref: { type: "choosing", pending, candidates: [] }, queued })],
+      });
+    const lib = exercise({ id: "ex-9", name: "Cable fly" });
+
+    it("choose with queued sets begins the workout at that time so it can finish", () => {
+      const state = run(plannedChoosing([values()]), { type: "choose", exerciseKey: "c1", exercise: lib, lastTime: [], now: LATER });
+      expect(state).toMatchObject({ planned: false, startedAt: LATER });
+      expect(state.exercises.find((e) => e.key === "c1")!.sets).toHaveLength(1);
+      expect(canFinish(state)).toBe(true);
+    });
+
+    it("notInLibrary with queued sets begins the workout at that time", () => {
+      const state = run(plannedChoosing([values()]), { type: "notInLibrary", exerciseKey: "c1", now: LATER });
+      expect(state).toMatchObject({ planned: false, startedAt: LATER });
+      expect(state.exercises.find((e) => e.key === "c1")!.sets).toHaveLength(1);
+      expect(canFinish(state)).toBe(true);
+    });
+
+    it("choose and notInLibrary with no queued sets keep it planned", () => {
+      const base = plannedChoosing([]);
+      const chosen = run(base, { type: "choose", exerciseKey: "c1", exercise: lib, lastTime: [], now: LATER });
+      expect(chosen).toMatchObject({ planned: true, startedAt: null });
+      expect(chosen.exercises.find((e) => e.key === "c1")!.ref).toEqual({ type: "library", exercise: lib });
+      const pend = run(base, { type: "notInLibrary", exerciseKey: "c1", now: LATER });
+      expect(pend).toMatchObject({ planned: true, startedAt: null });
+    });
+
+    it("choose on an unknown key or a non-choosing exercise keeps it planned", () => {
+      const base = plannedChoosing([values()]);
+      expect(run(base, { type: "choose", exerciseKey: "nope", exercise: lib, lastTime: [], now: LATER })).toMatchObject({ planned: true, startedAt: null });
+      expect(run(base, { type: "choose", exerciseKey: "k1", exercise: lib, lastTime: [], now: LATER })).toMatchObject({ planned: true, startedAt: null });
+    });
+  });
+
   it("clear returns emptyWorkout", () => {
     expect(run(planned(), { type: "clear" })).toEqual(emptyWorkout);
     expect(emptyWorkout.planned).toBe(false);
