@@ -8,6 +8,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { AddToDay } from '@/components/day/add-to-day';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useWorkoutBarSpace } from '@/components/workout/workout-bar';
@@ -52,10 +53,12 @@ type Props = {
    * Same as last time, and Log food and Start workout in the empty state.
    */
   showTodayExtras: boolean;
+  /** Runs before a past day's Add to sends you to the Food tab, e.g. to close the history screen. */
+  beforeOpenFood?: () => void;
 };
 
 /** One day's totals and its timeline of meals and workouts, with edit, delete and undo. Swipe for the day before or after. */
-export function DayView({ date, onChangeDate, showTodayExtras }: Props) {
+export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood }: Props) {
   const queryClient = useQueryClient();
   const { tray, dispatch } = useTray();
   const { workout, dispatch: workoutDispatch } = useWorkout();
@@ -334,7 +337,7 @@ export function DayView({ date, onChangeDate, showTodayExtras }: Props) {
             ),
           )}
 
-          {/* Task 6: on a past day (!onToday), the "+ Add to <day>" button goes here, below the timeline. */}
+          {onToday ? null : <AddToDay date={date} beforeOpenFood={beforeOpenFood} />}
         </View>
       </GestureDetector>
     </ScrollView>

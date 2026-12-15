@@ -68,3 +68,24 @@ export function dayFromKey(key: string): Date {
   }
   throw new Error(`Not a day key: "${key}"`);
 }
+
+/**
+ * `day`'s calendar date at `now`'s hours and minutes (seconds zeroed): when a meal or workout logged
+ * after the fact on that day happened. Built from calendar fields, so a DST change between the two days
+ * keeps the wall-clock time; a time the DST change skips comes out an hour later, still on `day`.
+ */
+export function atClockTime(day: Date, now: Date): Date {
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), now.getHours(), now.getMinutes());
+}
+
+const HOUR_MS = 60 * 60_000;
+
+/**
+ * When a one-hour workout logged after the fact on `day` starts: an hour before `now`'s clock time on that day,
+ * but not before the day began, and never so late that the hour would run past `now` (today, or a later day).
+ */
+export function pastWorkoutStart(day: Date, now: Date = new Date()): Date {
+  const dayStart = new Date(dayRange(day).start).getTime();
+  const start = Math.max(atClockTime(day, now).getTime() - HOUR_MS, dayStart);
+  return new Date(Math.min(start, now.getTime() - HOUR_MS));
+}

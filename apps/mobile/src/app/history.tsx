@@ -37,7 +37,8 @@ export default function HistoryScreen() {
           <DayHeader date={date} onChangeDate={setDate} />
         </View>
         {/* No Today extras here, even when swiped to today: those belong to the Today tab. */}
-        <DayView date={date} onChangeDate={setDate} showTodayExtras={false} />
+        {/* Adding food goes to the Food tab, under this screen: close it first (router actions run in order). */}
+        <DayView date={date} onChangeDate={setDate} showTodayExtras={false} beforeOpenFood={() => router.back()} />
       </SafeAreaView>
     </ThemedView>
   );

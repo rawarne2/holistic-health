@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import {
   addDays,
+  atClockTime,
   clampToToday,
   dayFromKey,
   dayKey,
@@ -10,6 +11,7 @@ import {
   dayTitle,
   isSameDay,
   isToday,
+  pastWorkoutStart,
 } from './day';
 
 describe('dayRange', () => {
@@ -142,5 +144,70 @@ describe('dayFromKey', () => {
     for (const key of ['2026-13-01', '2026-02-30', '2026-00-10', '2026-12-8', '20261208', '', 'today', ' 2026-12-08']) {
       expect(() => dayFromKey(key)).toThrow();
     }
+  });
+});
+
+describe('atClockTime', () => {
+  it("puts now's hours and minutes on the given day, seconds zeroed", () => {
+    const at = atClockTime(new Date(2026, 11, 8, 12), new Date(2026, 11, 15, 19, 42, 37, 500));
+    expect(at).toEqual(new Date(2026, 11, 8, 19, 42));
+  });
+
+  it('ignores the time the day Date carries', () => {
+    expect(atClockTime(new Date(2026, 11, 8, 23, 59), new Date(2026, 11, 15, 0, 5))).toEqual(new Date(2026, 11, 8, 0, 5));
+  });
+
+  it('keeps the calendar day across a DST change', () => {
+    // Jest pins TZ to America/New_York: clocks go forward on 2026-03-08 and back on 2026-11-01.
+    expect(new Date(2026, 0, 15).getTimezoneOffset()).not.toBe(new Date(2026, 6, 15).getTimezoneOffset());
+
+    // From a day in winter time to a summer-time day, the wall clock is kept, not the elapsed hours.
+    const summer = atClockTime(dayFromKey('2026-07-04'), new Date(2026, 11, 15, 9, 30));
+    expect([dayKey(summer), summer.getHours(), summer.getMinutes()]).toEqual(['2026-07-04', 9, 30]);
+
+    // 2:30 does not exist on Mar 8; the result still falls on Mar 8 (3:30, an hour on).
+    const forward = atClockTime(dayFromKey('2026-03-08'), new Date(2026, 2, 10, 2, 30));
+    expect(dayKey(forward)).toBe('2026-03-08');
+    expect(forward.getHours()).toBe(3);
+
+    // 1:30 happens twice on Nov 1; either way it is Nov 1 at 1:30.
+    const back = atClockTime(dayFromKey('2026-11-01'), new Date(2026, 10, 3, 1, 30));
+    expect([dayKey(back), back.getHours(), back.getMinutes()]).toEqual(['2026-11-01', 1, 30]);
+  });
+});
+
+describe('pastWorkoutStart', () => {
+  const HOUR = 60 * 60_000;
+
+  it("starts an hour before now's clock time on that day", () => {
+    const now = new Date(2026, 11, 15, 18, 20, 45);
+    expect(pastWorkoutStart(dayFromKey('2026-12-08'), now)).toEqual(new Date(2026, 11, 8, 17, 20));
+  });
+
+  it('stays on that day when the clock time is in its first hour', () => {
+    const now = new Date(2026, 11, 15, 0, 30);
+    expect(pastWorkoutStart(dayFromKey('2026-12-08'), now)).toEqual(new Date(2026, 11, 8, 0, 0));
+  });
+
+  it('on today, ends by now', () => {
+    const now = new Date(2026, 11, 15, 18, 20);
+    const start = pastWorkoutStart(dayFromKey('2026-12-15'), now);
+    expect(start).toEqual(new Date(2026, 11, 15, 17, 20));
+    expect(start.getTime() + HOUR).toBeLessThanOrEqual(now.getTime());
+  });
+
+  it('never starts in the future, even in the first hour of today or on a later day', () => {
+    const early = new Date(2026, 11, 15, 0, 30);
+    expect(pastWorkoutStart(dayFromKey('2026-12-15'), early).getTime()).toBeLessThanOrEqual(early.getTime() - HOUR);
+    const now = new Date(2026, 11, 15, 18, 20);
+    expect(pastWorkoutStart(dayFromKey('2026-12-20'), now).getTime()).toBeLessThanOrEqual(now.getTime() - HOUR);
+  });
+
+  it('is an elapsed hour before the clock time on a DST day', () => {
+    // On Mar 8 (New York) 3:30 is summer time; an hour earlier is 1:30 winter time.
+    const start = pastWorkoutStart(dayFromKey('2026-03-08'), new Date(2026, 2, 10, 3, 30));
+    expect(dayKey(start)).toBe('2026-03-08');
+    expect(start.getHours()).toBe(1);
+    expect(atClockTime(dayFromKey('2026-03-08'), new Date(2026, 2, 10, 3, 30)).getTime() - start.getTime()).toBe(HOUR);
   });
 });

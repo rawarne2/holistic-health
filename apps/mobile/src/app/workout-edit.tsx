@@ -12,6 +12,7 @@ import { WorkoutEditor } from '@/components/workout/workout-editor';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { newWorkoutKey } from '@/ctx/workout';
+import { dayFromKey, pastWorkoutStart } from '@/lib/day';
 import { registerEditWorkout } from '@/lib/edit-workout';
 import { deleteWorkout, recordWorkoutCaptures, saveWorkout, workoutById, type LoggedWorkout } from '@/lib/workouts';
 
@@ -19,10 +20,15 @@ import { deleteWorkout, recordWorkoutCaptures, saveWorkout, workoutById, type Lo
 const FUTURE_GRACE_MS = 60_000;
 const MAX_DURATION_MS = (23 * 60 + 59) * 60_000;
 
-function freshEdit(now = new Date()): WorkoutState {
-  const started = new Date(now);
-  started.setDate(started.getDate() - 1);
-  started.setSeconds(0, 0);
+/** A new past workout, one hour long: on `day` (see `pastWorkoutStart`), or with no day, yesterday at the current time. */
+function freshEdit(day: Date | null, now = new Date()): WorkoutState {
+  let started: Date;
+  if (day) started = pastWorkoutStart(day, now);
+  else {
+    started = new Date(now);
+    started.setDate(started.getDate() - 1);
+    started.setSeconds(0, 0);
+  }
   return {
     mode: 'edit',
     workoutId: null,
@@ -33,6 +39,16 @@ function freshEdit(now = new Date()): WorkoutState {
     rest: null,
     planned: false,
   };
+}
+
+/** The day a `date` param names (a day key such as "2026-12-08"), or null when it is missing or not a day. */
+function dayParam(date: string | string[] | undefined): Date | null {
+  if (typeof date !== 'string') return null;
+  try {
+    return dayFromKey(date);
+  } catch {
+    return null;
+  }
 }
 
 function toEditState(workout: LoggedWorkout): WorkoutState {
@@ -63,7 +79,8 @@ function durationText(startedAt: string, endedAt: string): string {
 
 export default function WorkoutEditScreen() {
   const queryClient = useQueryClient();
-  const { id: rawId } = useLocalSearchParams<{ id?: string }>();
+  // `date` (a past day's Add to) fills in a new workout's day; an existing workout (`id`) keeps its own.
+  const { id: rawId, date } = useLocalSearchParams<{ id?: string; date?: string }>();
   const id = typeof rawId === 'string' && rawId.length > 0 ? rawId : null;
   const existing = useQuery({
     queryKey: ['workouts', 'one', id],
@@ -71,7 +88,7 @@ export default function WorkoutEditScreen() {
     enabled: id !== null,
   });
 
-  const [state, dispatch] = useReducer(workoutReducer, undefined, freshEdit);
+  const [state, dispatch] = useReducer(workoutReducer, date, (param) => freshEdit(dayParam(param)));
   const stateRef = useRef(state);
   stateRef.current = state;
   const [ready, setReady] = useState(id === null);

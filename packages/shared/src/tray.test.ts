@@ -381,6 +381,13 @@ describe("resolvedEatenAt and resolvedMealType", () => {
   it("keeps a label you chose", () => {
     expect(resolvedMealType({ ...emptyTray, mealType: "snack" }, now)).toBe("snack");
   });
+
+  it("moves the guess when setEatenAt dates the tray to another time (adding to a past day)", () => {
+    let state = trayReducer(emptyTray, { type: "setEatenAt", eatenAt: new Date(2026, 10, 18, 19, 15).toISOString() });
+    expect(resolvedMealType(state, now)).toBe("dinner");
+    state = trayReducer(state, { type: "setEatenAt", eatenAt: new Date(2026, 10, 18, 7, 0).toISOString() });
+    expect(resolvedMealType(state, now)).toBe("breakfast");
+  });
 });
 
 describe("parsePortionLabel", () => {
