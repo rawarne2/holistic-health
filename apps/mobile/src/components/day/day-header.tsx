@@ -46,7 +46,12 @@ export function DayHeader({ date, onChangeDate, trailing }: Props) {
           accessibilityHint="Opens a calendar to choose a day"
           onPress={() => setChoosing(true)}
           style={styles.titleBlock}>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          <ThemedText
+            type="small"
+            themeColor="textSecondary"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}>
             {dateLine}
           </ThemedText>
           <ThemedText type="subtitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
