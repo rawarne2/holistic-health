@@ -6,8 +6,12 @@ import { useTheme } from '@/hooks/use-theme';
 
 type Props = {
   label: string;
+  /** What VoiceOver says, when the label alone is not clear, such as "Height, feet". */
+  spokenLabel?: string;
   value: string;
   onChangeText: (text: string) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   /** Offers a decimal point, for a weight or a height in cm. */
   decimal?: boolean;
   /** "backgroundSelected" when the field sits on a card. */
@@ -15,7 +19,16 @@ type Props = {
 };
 
 /** A labelled number typed on the number pad. */
-export function NumberField({ label, value, onChangeText, decimal = false, fill = 'backgroundElement' }: Props) {
+export function NumberField({
+  label,
+  spokenLabel = label,
+  value,
+  onChangeText,
+  onFocus,
+  onBlur,
+  decimal = false,
+  fill = 'backgroundElement',
+}: Props) {
   const theme = useTheme();
   return (
     <View style={styles.field}>
@@ -28,8 +41,10 @@ export function NumberField({ label, value, onChangeText, decimal = false, fill 
         onChangeText={onChangeText}
         // Re-read the field when it loses focus, so a missed change event can never save stale text.
         onEndEditing={(event) => onChangeText(event.nativeEvent.text)}
+        onFocus={onFocus}
+        onBlur={onBlur}
         keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
-        accessibilityLabel={label}
+        accessibilityLabel={spokenLabel}
       />
     </View>
   );

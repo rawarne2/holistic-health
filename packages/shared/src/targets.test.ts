@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   ActivitySchema,
+  FAT_SHARE,
   GoalSchema,
+  KCAL_PER_WEEKLY_LB,
+  MAX_CUT_SHARE,
   SexSchema,
   WEEKLY_LB,
   ageOn,
@@ -16,6 +19,7 @@ import {
   macroKcal,
   parseWholeNumber,
   progress,
+  proteinPerKg,
   targetBlock,
   targetForDay,
   type TargetAnswers,
@@ -51,6 +55,36 @@ describe("choices", () => {
     expect(ActivitySchema.options).toEqual(["sedentary", "light", "moderate", "very", "extra"]);
     expect(GoalSchema.options).toEqual(["lose", "maintain", "gain"]);
     expect(WEEKLY_LB).toEqual({ lose: [0.5, 1, 1.5], maintain: [0], gain: [0.25, 0.5] });
+  });
+});
+
+describe("rates", () => {
+  it("are the ones the targets are worked out with", () => {
+    expect(KCAL_PER_WEEKLY_LB).toBe(500);
+    expect(MAX_CUT_SHARE).toBe(0.25);
+    expect(FAT_SHARE).toBe(0.3);
+    expect([proteinPerKg("lose"), proteinPerKg("maintain"), proteinPerKg("gain")]).toEqual([2, 1.6, 1.6]);
+  });
+});
+
+describe("targetBlock on a half-filled form", () => {
+  const nothing = {
+    sex: null,
+    birthDate: null,
+    heightCm: null,
+    weightKg: null,
+    activity: null,
+    goal: null,
+    weeklyLb: null,
+  };
+
+  it("checks each answer once it is there", () => {
+    expect(targetBlock(nothing, day)).toBeNull();
+    expect(targetBlock({ ...nothing, birthDate: "2008-12-24" }, day)).toBe("under_18");
+    expect(targetBlock({ ...nothing, heightCm: 119 }, day)).toBe("height");
+    expect(targetBlock({ ...nothing, weightKg: 34 }, day)).toBe("weight");
+    expect(targetBlock({ ...nothing, goal: "lose", heightCm: 180, weightKg: 55 }, day)).toBe("underweight");
+    expect(targetBlock({ ...nothing, goal: "lose", weightKg: 55 }, day)).toBeNull();
   });
 });
 

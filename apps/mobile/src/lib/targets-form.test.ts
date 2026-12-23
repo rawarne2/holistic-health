@@ -13,6 +13,7 @@ import {
   paceText,
   problemText,
   readNumbers,
+  rowsAfterSave,
   switchUnits,
   targetsRow,
   typeMeasure,
@@ -88,13 +89,17 @@ describe('answersFrom', () => {
     for (const missing of ['goal', 'sex', 'birthDate', 'activity'] as const) {
       expect(answersFrom({ ...filledIn(), [missing]: null })).toBeNull();
     }
-    expect(answersFrom(typeMeasure(filledIn(), 'inches', ''))).toBeNull();
+    expect(answersFrom(typeMeasure(filledIn(), 'feet', ''))).toBeNull();
     expect(answersFrom(typeMeasure(filledIn(), 'lb', ''))).toBeNull();
   });
 
   it('is null for a height or weight it cannot read', () => {
     expect(answersFrom(typeMeasure(filledIn(), 'lb', 'abc'))).toBeNull();
     expect(answersFrom(typeMeasure(filledIn(), 'inches', '12'))).toBeNull();
+  });
+
+  it('reads blank inches as 0', () => {
+    expect(answersFrom(typeMeasure(filledIn(), 'inches', ''))?.heightCm).toBeCloseTo(152.4, 5);
   });
 
   it('accepts a decimal point or a decimal comma', () => {
@@ -178,6 +183,31 @@ describe('problemText', () => {
     expect(problemText(typeMeasure(filledIn(), 'feet', '9'), day)).toBe('Check your height.');
     expect(problemText(typeMeasure(filledIn(), 'lb', 'abc'), day)).toBe('Check your weight.');
     expect(problemText(typeMeasure(filledIn(), 'lb', '20'), day)).toBe('Check your weight.');
+  });
+
+  it('speaks up before the other answers are in', () => {
+    const empty = emptyForm('metric');
+    expect(problemText({ ...empty, birthDate: '2008-12-24' }, day)).toBe('Daily targets are for adults 18 and over.');
+    expect(problemText(typeMeasure(empty, 'cm', '18'), day)).toBe('Check your height.');
+    expect(problemText(typeMeasure(empty, 'kg', '7'), day)).toBe('Check your weight.');
+  });
+
+  it('puts the age message before the others', () => {
+    const child = { ...typeMeasure(emptyForm('imperial'), 'lb', 'abc'), birthDate: '2008-12-24' };
+    expect(problemText(child, day)).toBe('Daily targets are for adults 18 and over.');
+  });
+
+  it('keeps quiet about a height or weight that is still being typed', () => {
+    const typing = true;
+    for (const cm of ['1', '18', '180']) {
+      expect(problemText(typeMeasure(switchUnits(filledIn(), 'metric'), 'cm', cm), day, typing)).toBeNull();
+    }
+    for (const lb of ['1', '12', '120', 'abc']) {
+      expect(problemText(typeMeasure(filledIn(), 'lb', lb), day, typing)).toBeNull();
+    }
+    expect(problemText({ ...filledIn(), birthDate: '2008-12-24' }, day, typing)).toBe(
+      'Daily targets are for adults 18 and over.',
+    );
   });
 
   it('turns away anyone under 18', () => {
@@ -275,6 +305,16 @@ describe('targetsRow', () => {
   });
 });
 
+describe('rowsAfterSave', () => {
+  it('replaces the same day, keeps earlier days and drops later ones', () => {
+    const on = (effective_from: string): DailyTargets => ({ ...row, effective_from });
+    const saved = { ...on('2026-12-23'), kcal: 2000 };
+    // A row dated tomorrow comes from saving further east, before flying west.
+    const before = [on('2026-12-24'), on('2026-12-23'), on('2026-12-01')];
+    expect(rowsAfterSave(before, saved)).toEqual([saved, on('2026-12-01')]);
+  });
+});
+
 describe('macroSumText', () => {
   it('speaks up only when the macros are more than 50 kcal from the calories', () => {
     // 4 x 160 + 4 x 225 + 9 x 75 = 2215
@@ -295,6 +335,14 @@ describe('workedOut', () => {
       'Protein: 160 g, from 2 g per kg of body weight.',
       'Fat: 75 g, from 30% of calories.',
       'Carbs: 225 g, from the calories left.',
+    ]);
+  });
+
+  it('says first when the numbers shown were changed by hand', () => {
+    const calculated = calculateTargets(man, day);
+    expect(workedOut(calculated, man, true)).toEqual([
+      'These are the calculated numbers, before your changes.',
+      ...workedOut(calculated, man),
     ]);
   });
 

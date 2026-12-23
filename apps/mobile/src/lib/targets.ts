@@ -41,13 +41,24 @@ async function savedTargets(): Promise<DailyTargets[]> {
 
 export const targetsQuery = { queryKey: ['targets'] as ['targets'], queryFn: savedTargets };
 
-/** Saves targets from `row.effective_from` on, replacing any already saved for that day. */
+/**
+ * Saves targets from `row.effective_from` on, replacing any already saved for that day or a later one.
+ * A later one comes from saving further east, where it was already tomorrow, and would take over again.
+ */
 export async function saveTargets(row: DailyTargets): Promise<void> {
+  const userId = await signedInUserId();
   // Nothing in the database moves updated_at, so send it.
   const { error } = await supabase
     .from('daily_targets')
     .upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'user_id,effective_from' });
   if (error) throw new Error(error.message);
+
+  const { error: laterError } = await supabase
+    .from('daily_targets')
+    .delete()
+    .eq('user_id', userId)
+    .gt('effective_from', row.effective_from);
+  if (laterError) throw new Error(laterError.message);
 }
 
 /** Deletes every set of targets you have saved, so every day goes back to plain totals. */

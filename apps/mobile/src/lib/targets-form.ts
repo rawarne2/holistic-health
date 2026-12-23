@@ -1,4 +1,7 @@
 import {
+  FAT_SHARE,
+  KCAL_PER_WEEKLY_LB,
+  MAX_CUT_SHARE,
   cmFromFeetInches,
   feetInchesFromCm,
   kcalFloor,
@@ -6,6 +9,7 @@ import {
   lbFromKg,
   macroKcal,
   parseWholeNumber,
+  proteinPerKg,
   targetBlock,
   type Activity,
   type CalculatedTargets,
@@ -122,9 +126,10 @@ function readMeasure(text: string): number | null {
   return /^\d+([.,]\d*)?$/.test(trimmed) ? Number(trimmed.replace(',', '.')) : null;
 }
 
+/** Feet with blank inches is a whole number of feet. */
 function cmFromText(feetText: string, inchesText: string): number | null {
   const feet = readMeasure(feetText);
-  const inches = readMeasure(inchesText);
+  const inches = inchesText.trim() === '' ? 0 : readMeasure(inchesText);
   return feet === null || inches === null || inches >= 12 ? null : cmFromFeetInches(feet, inches);
 }
 
@@ -163,14 +168,19 @@ const BLOCK_TEXT: Record<NonNullable<ReturnType<typeof targetBlock>>, string> = 
     "Your weight is already below the usual range for your height, so losing isn't available here. A doctor or dietitian can help.",
 };
 
-/** Why the form cannot get targets on `day` ("YYYY-MM-DD"), or null when it can or is not filled in yet. */
-export function problemText(form: TargetsForm, day: string): string | null {
+/**
+ * Why the form cannot get targets on `day` ("YYYY-MM-DD"), judging only the answers given so far, or null.
+ * `typing` leaves out height and weight problems, for while one of those fields has focus: "1" on the way
+ * to "180" is not a mistake.
+ */
+export function problemText(form: TargetsForm, day: string, typing = false): string | null {
+  const block = targetBlock(form, day);
+  if (block === 'under_18') return BLOCK_TEXT.under_18;
+  if (typing) return null;
   const { text, units } = form;
-  const [height, weight] = units === 'imperial' ? [[text.feet, text.inches], text.lb] : [[text.cm], text.kg];
-  if (form.heightCm === null && height.every((typed) => typed.trim() !== '')) return CHECK_HEIGHT;
+  const [height, weight] = units === 'imperial' ? [text.feet, text.lb] : [text.cm, text.kg];
+  if (form.heightCm === null && height.trim() !== '') return CHECK_HEIGHT;
   if (form.weightKg === null && weight.trim() !== '') return CHECK_WEIGHT;
-  const answers = answersFrom(form);
-  const block = answers && targetBlock(answers, day);
   return block && BLOCK_TEXT[block];
 }
 
@@ -258,6 +268,14 @@ export function targetsRow(
   };
 }
 
+/**
+ * The saved rows once `row` is saved. It replaces its own day, and any later day goes, as `saveTargets` does:
+ * a row dated tomorrow (saved further east) would otherwise take over again tomorrow.
+ */
+export function rowsAfterSave(rows: readonly DailyTargets[], row: DailyTargets): DailyTargets[] {
+  return [row, ...rows.filter((other) => other.effective_from < row.effective_from)];
+}
+
 /** What the macros add up to, when that is more than 50 kcal from the calories, else null. */
 export function macroSumText(numbers: TargetNumbers): string | null {
   const sum = macroKcal(numbers);
@@ -265,12 +283,14 @@ export function macroSumText(numbers: TargetNumbers): string | null {
   return `Your protein, carbs and fat add up to ${grouped(sum)} kcal, not ${grouped(numbers.kcal)}.`;
 }
 
-/** The lines of "How this was worked out". The rates repeat the ones `calculateTargets` uses. */
-export function workedOut(calculated: CalculatedTargets, answers: TargetAnswers): string[] {
+const percent = (share: number): string => `${Math.round(share * 100)}%`;
+
+/** The lines of "How this was worked out". `custom` when the numbers shown were changed by hand. */
+export function workedOut(calculated: CalculatedTargets, answers: TargetAnswers, custom = false): string[] {
   const { restingKcal, maintenanceKcal, kcal, protein_g, carbs_g, fat_g } = calculated;
   const { goal, weeklyLb, weightKg, sex } = answers;
 
-  const change = `${grouped(weeklyLb * 500)} kcal a day`;
+  const change = `${grouped(weeklyLb * KCAL_PER_WEEKLY_LB)} kcal a day`;
   const goalLine: Record<Goal, string> = {
     lose: `To lose weight: ${change} less.`,
     maintain: 'To maintain your weight: no change.',
@@ -279,7 +299,7 @@ export function workedOut(calculated: CalculatedTargets, answers: TargetAnswers)
 
   const limitLines = calculated.limits.map((limit) =>
     limit === 'max_cut'
-      ? 'A cut is never more than 25% of maintenance.'
+      ? `A cut is never more than ${percent(MAX_CUT_SHARE)} of maintenance.`
       : `The target is never below ${grouped(kcalFloor(sex))} kcal a day.`,
   );
   if (goal === 'lose' && limitLines.length > 0) {
@@ -290,11 +310,12 @@ export function workedOut(calculated: CalculatedTargets, answers: TargetAnswers)
     );
   }
 
-  const proteinRate = goal === 'lose' ? 2 : 1.6;
+  const proteinRate = proteinPerKg(goal);
   const heldDown = protein_g < Math.round((proteinRate * weightKg) / 5) * 5;
   const proteinFrom = `${proteinRate} g per kg of body weight`;
 
   return [
+    ...(custom ? ['These are the calculated numbers, before your changes.'] : []),
     `Resting burn: ${grouped(restingKcal)} kcal a day.`,
     `Maintenance, with your activity: ${grouped(maintenanceKcal)} kcal a day.`,
     goalLine[goal],
@@ -303,7 +324,7 @@ export function workedOut(calculated: CalculatedTargets, answers: TargetAnswers)
     heldDown
       ? `Protein: ${protein_g} g, less than ${proteinFrom} because of the limits for your height and calories.`
       : `Protein: ${protein_g} g, from ${proteinFrom}.`,
-    `Fat: ${fat_g} g, from 30% of calories.`,
+    `Fat: ${fat_g} g, from ${percent(FAT_SHARE)} of calories.`,
     `Carbs: ${carbs_g} g, from the calories left.`,
   ];
 }

@@ -46,12 +46,20 @@ const ACTIVITY_FACTOR: Record<Activity, number> = {
   extra: 1.9,
 };
 /** A pound a week is 500 kcal a day. */
-const KCAL_PER_WEEKLY_LB = 500;
-const MAX_CUT_SHARE = 0.25;
+export const KCAL_PER_WEEKLY_LB = 500;
+/** The biggest cut, as a share of maintenance. */
+export const MAX_CUT_SHARE = 0.25;
+/** The share of calories that comes from fat. */
+export const FAT_SHARE = 0.3;
 const KG_PER_LB = 0.45359237;
 const CM_PER_INCH = 2.54;
 
 const roundTo = (value: number, step: number) => Math.round(value / step) * step;
+
+/** Grams of protein a day for each kg of body weight. */
+export function proteinPerKg(goal: Goal): number {
+  return goal === "lose" ? 2 : 1.6;
+}
 
 /** The fewest calories a day the app will set. */
 export function kcalFloor(sex: Sex): number {
@@ -68,18 +76,18 @@ export function bmi(heightCm: number, weightKg: number): number {
   return weightKg / (heightCm / 100) ** 2;
 }
 
-/** Why these answers cannot get targets, or null. */
+/** Why these answers cannot get targets, or null. An answer not given yet is not checked. */
 export function targetBlock(
-  answers: TargetAnswers,
+  answers: { [K in keyof TargetAnswers]: TargetAnswers[K] | null },
   day: string,
 ): "under_18" | "height" | "weight" | "underweight" | null {
   const { birthDate, heightCm, weightKg, goal } = answers;
-  const age = ageOn(birthDate, day);
   // Written as "not in range" so that unreadable input (NaN, an empty date) is blocked too.
-  if (!(age >= 18 && age <= 120)) return "under_18";
-  if (!(heightCm >= 120 && heightCm <= 230)) return "height";
-  if (!(weightKg >= 35 && weightKg <= 300)) return "weight";
-  if (goal === "lose" && bmi(heightCm, weightKg) < 18.5) return "underweight";
+  const outside = (value: number, least: number, most: number) => !(value >= least && value <= most);
+  if (birthDate !== null && outside(ageOn(birthDate, day), 18, 120)) return "under_18";
+  if (heightCm !== null && outside(heightCm, 120, 230)) return "height";
+  if (weightKg !== null && outside(weightKg, 35, 300)) return "weight";
+  if (goal === "lose" && heightCm !== null && weightKg !== null && bmi(heightCm, weightKg) < 18.5) return "underweight";
   return null;
 }
 
@@ -108,11 +116,11 @@ export function calculateTargets(answers: TargetAnswers, day: string): Calculate
 
   // Protein is counted on no more than the weight at a BMI of 30, and is at most 35% of calories.
   const proteinWeight = Math.min(weightKg, 30 * (heightCm / 100) ** 2);
-  const proteinWanted = roundTo((goal === "lose" ? 2 : 1.6) * proteinWeight, 5);
+  const proteinWanted = roundTo(proteinPerKg(goal) * proteinWeight, 5);
   // 35% of calories at 4 kcal a gram, down to 5 g; whole numbers, so floating point cannot lose 5 g.
   const proteinMost = Math.floor((kcal * 7) / 400) * 5;
   const protein_g = Math.min(proteinWanted, proteinMost);
-  const fat_g = roundTo((0.3 * kcal) / 9, 5);
+  const fat_g = roundTo((FAT_SHARE * kcal) / 9, 5);
   const carbs_g = Math.max(0, roundTo((kcal - macroKcal({ protein_g, carbs_g: 0, fat_g })) / 4, 5));
 
   return {

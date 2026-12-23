@@ -20,9 +20,11 @@ import {
   numbersText,
   problemText,
   readNumbers,
+  rowsAfterSave,
   switchUnits,
   targetsRow,
   typeNumber,
+  type MeasureField,
 } from '@/lib/targets-form';
 
 /** Set, change or remove your daily calorie and macro targets. */
@@ -73,8 +75,11 @@ function TargetsEditor({ saved, savedUnits }: EditorProps) {
   const [form, setForm] = useState(() => (saved[0] ? formFromTargets(saved[0], savedUnits) : emptyForm(savedUnits)));
 
   const today = dayKey(new Date());
-  const problem = problemText(form, today);
-  const answers = problem ? null : answersFrom(form);
+  const [focusedMeasure, setFocusedMeasure] = useState<MeasureField | null>(null);
+  const problem = problemText(form, today, focusedMeasure !== null);
+  const complete = answersFrom(form);
+  // A problem stops the targets even while it is not shown yet.
+  const answers = problemText(form, today) ? null : complete;
   const calculated = answers && calculateTargets(answers, today);
   const text = calculated && (form.edited ?? numbersText(calculated));
   const read = answers && text && readNumbers(text, answers.sex);
@@ -90,7 +95,7 @@ function TargetsEditor({ saved, savedUnits }: EditorProps) {
   const saving = useRef(false);
   const save = useMutation({
     mutationFn: saveTargets,
-    onSuccess: (_, row) => updateSaved([row, ...saved.filter((other) => other.effective_from !== row.effective_from)]),
+    onSuccess: (_, row) => updateSaved(rowsAfterSave(saved, row)),
     onError: () => {
       saving.current = false;
     },
@@ -121,15 +126,28 @@ function TargetsEditor({ saved, savedUnits }: EditorProps) {
   }
 
   // The form switches whether or not this save works. One at a time, so the last units tapped are the ones kept.
+  const unitsOnServer = useRef(savedUnits);
   const rememberUnits = useMutation({
     mutationFn: saveUnits,
     scope: { id: 'units' },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: unitsQuery.queryKey }),
+    // In the cache at once, so closing right away and reopening keeps them.
+    onMutate: async (units) => {
+      await queryClient.cancelQueries({ queryKey: unitsQuery.queryKey });
+      queryClient.setQueryData(unitsQuery.queryKey, units);
+    },
+    onSuccess: (_, units) => {
+      unitsOnServer.current = units;
+      queryClient.setQueryData(unitsQuery.queryKey, units);
+    },
+    onError: () => {
+      queryClient.setQueryData(unitsQuery.queryKey, unitsOnServer.current);
+    },
   });
 
   function changeUnits(units: Units) {
     if (units === form.units) return;
     setForm((current) => switchUnits(current, units));
+    setFocusedMeasure(null); // the focused field may be gone, without a blur
     rememberUnits.mutate(units);
   }
 
@@ -143,7 +161,15 @@ function TargetsEditor({ saved, savedUnits }: EditorProps) {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets>
       <ThemedText type="subtitle">Daily targets</ThemedText>
-      <AnswersForm form={form} onChange={setForm} onChangeUnits={changeUnits} />
+      <AnswersForm
+        form={form}
+        onChange={setForm}
+        onChangeUnits={changeUnits}
+        unitsNotSaved={rememberUnits.isError}
+        onFocusMeasure={setFocusedMeasure}
+        // Moving to the next field may focus it before this one blurs.
+        onBlurMeasure={(field) => setFocusedMeasure((current) => (current === field ? null : current))}
+      />
 
       {problem ? <ThemedText>{problem}</ThemedText> : null}
       {answers && calculated && text && read ? (
@@ -157,7 +183,7 @@ function TargetsEditor({ saved, savedUnits }: EditorProps) {
           onUseCalculated={() => setForm((current) => ({ ...current, edited: null }))}
         />
       ) : null}
-      {!problem && !answers ? (
+      {!problem && !complete ? (
         <ThemedText themeColor="textSecondary">Answer every question to see your targets.</ThemedText>
       ) : null}
 

@@ -34,21 +34,34 @@ type Props = {
   /** Takes an updater, so two quick changes never overwrite each other. */
   onChange: (update: (form: TargetsForm) => TargetsForm) => void;
   onChangeUnits: (units: Units) => void;
+  /** The last change of units could not be saved. */
+  unitsNotSaved: boolean;
+  /** A height or weight field gained or lost focus. */
+  onFocusMeasure: (field: MeasureField) => void;
+  onBlurMeasure: (field: MeasureField) => void;
 };
 
 /** The questions behind your targets: goal and pace, sex, date of birth, units, height, weight and activity. */
-export function AnswersForm({ form, onChange, onChangeUnits }: Props) {
-  const measure = (field: MeasureField, label: string, decimal = false) => (
+export function AnswersForm({ form, onChange, onChangeUnits, unitsNotSaved, onFocusMeasure, onBlurMeasure }: Props) {
+  const measure = (field: MeasureField, label: string, spokenLabel: string, decimal = false) => (
     <NumberField
       // Its own field for each unit, so switching units never reuses a focused field's text.
       key={field}
       label={label}
+      spokenLabel={spokenLabel}
       value={form.text[field]}
       onChangeText={(text) => onChange((current) => typeMeasure(current, field, text))}
+      onFocus={() => onFocusMeasure(field)}
+      onBlur={() => onBlurMeasure(field)}
       decimal={decimal}
     />
   );
   const imperial = form.units === 'imperial';
+  /** Makes a choice. It also leaves a height or weight field, so a problem with it can show. */
+  const choose = (update: (form: TargetsForm) => TargetsForm) => {
+    Keyboard.dismiss();
+    onChange(update);
+  };
 
   return (
     <View style={styles.form}>
@@ -59,7 +72,7 @@ export function AnswersForm({ form, onChange, onChangeUnits }: Props) {
               key={goal}
               label={GOAL_NAMES[goal]}
               selected={form.goal === goal}
-              onPress={() => onChange((current) => chooseGoal(current, goal))}
+              onPress={() => choose((current) => chooseGoal(current, goal))}
             />
           ))}
         </View>
@@ -73,7 +86,7 @@ export function AnswersForm({ form, onChange, onChangeUnits }: Props) {
                 key={weeklyLb}
                 label={paceText(weeklyLb, form.units)}
                 selected={form.weeklyLb === weeklyLb}
-                onPress={() => onChange((current) => ({ ...current, weeklyLb }))}
+                onPress={() => choose((current) => ({ ...current, weeklyLb }))}
               />
             ))}
           </View>
@@ -87,7 +100,7 @@ export function AnswersForm({ form, onChange, onChangeUnits }: Props) {
               key={sex}
               label={SEX_NAMES[sex]}
               selected={form.sex === sex}
-              onPress={() => onChange((current) => ({ ...current, sex }))}
+              onPress={() => choose((current) => ({ ...current, sex }))}
             />
           ))}
         </View>
@@ -102,23 +115,30 @@ export function AnswersForm({ form, onChange, onChangeUnits }: Props) {
             <Chip key={units} label={UNIT_NAMES[units]} selected={form.units === units} onPress={() => onChangeUnits(units)} />
           ))}
         </View>
+        {unitsNotSaved ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Couldn&apos;t save your units. They&apos;ll go back next time.
+          </ThemedText>
+        ) : null}
       </Question>
 
       <Question title="Height">
         <View style={styles.fields}>
           {imperial ? (
             <>
-              {measure('feet', 'Feet')}
-              {measure('inches', 'Inches')}
+              {measure('feet', 'Feet', 'Height, feet')}
+              {measure('inches', 'Inches', 'Height, inches')}
             </>
           ) : (
-            measure('cm', 'Centimeters', true)
+            measure('cm', 'Centimeters', 'Height, centimeters', true)
           )}
         </View>
       </Question>
 
       <Question title="Weight">
-        <View style={styles.fields}>{imperial ? measure('lb', 'Pounds', true) : measure('kg', 'Kilograms', true)}</View>
+        <View style={styles.fields}>
+          {imperial ? measure('lb', 'Pounds', 'Weight, pounds', true) : measure('kg', 'Kilograms', 'Weight, kilograms', true)}
+        </View>
       </Question>
 
       <Question title="Activity">
@@ -127,7 +147,7 @@ export function AnswersForm({ form, onChange, onChangeUnits }: Props) {
             key={activity}
             {...ACTIVITY_INFO[activity]}
             selected={form.activity === activity}
-            onPress={() => onChange((current) => ({ ...current, activity }))}
+            onPress={() => choose((current) => ({ ...current, activity }))}
           />
         ))}
       </Question>

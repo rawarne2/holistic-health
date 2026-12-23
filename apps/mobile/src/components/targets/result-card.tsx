@@ -26,6 +26,7 @@ export function ResultCard({ answers, calculated, text, numbers, error, onChange
   const field = (name: Field, label: string) => (
     <NumberField label={label} value={text[name]} onChangeText={(value) => onChangeNumber(name, value)} fill="backgroundSelected" />
   );
+  const custom = !numbers || isCustom(numbers, calculated);
   const macroSum = numbers && macroSumText(numbers);
 
   return (
@@ -43,7 +44,7 @@ export function ResultCard({ answers, calculated, text, numbers, error, onChange
       </View>
       {error ? <ThemedText themeColor="danger">{error}</ThemedText> : null}
       {macroSum ? <ThemedText themeColor="textSecondary">{macroSum}</ThemedText> : null}
-      {!numbers || isCustom(numbers, calculated) ? (
+      {custom ? (
         <Button label="Use the calculated numbers" kind="secondary" onPress={onUseCalculated} />
       ) : null}
 
@@ -51,7 +52,7 @@ export function ResultCard({ answers, calculated, text, numbers, error, onChange
         <ThemedText type="smallBold" accessibilityRole="header">
           How this was worked out
         </ThemedText>
-        {workedOut(calculated, answers).map((line) => (
+        {workedOut(calculated, answers, custom).map((line) => (
           <ThemedText key={line} type="small" themeColor="textSecondary">
             {line}
           </ThemedText>
