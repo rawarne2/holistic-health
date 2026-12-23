@@ -136,7 +136,12 @@ function TargetsEditor({ saved, savedUnits }: EditorProps) {
   const failure = save.error ?? remove.error;
 
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <ScrollView
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      // The number pads have no Done key, so a drag closes them.
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets>
       <ThemedText type="subtitle">Daily targets</ThemedText>
       <AnswersForm form={form} onChange={setForm} onChangeUnits={changeUnits} />
 

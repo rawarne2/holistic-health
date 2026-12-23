@@ -36,7 +36,7 @@ type Props = {
   onChangeUnits: (units: Units) => void;
 };
 
-/** The questions behind your targets: goal, sex, date of birth, height, weight, activity and units. */
+/** The questions behind your targets: goal and pace, sex, date of birth, units, height, weight and activity. */
 export function AnswersForm({ form, onChange, onChangeUnits }: Props) {
   const measure = (field: MeasureField, label: string, decimal = false) => (
     <NumberField
@@ -63,7 +63,10 @@ export function AnswersForm({ form, onChange, onChangeUnits }: Props) {
             />
           ))}
         </View>
-        {form.goal && form.goal !== 'maintain' ? (
+      </Question>
+
+      {form.goal && form.goal !== 'maintain' ? (
+        <Question title="Pace">
           <View style={styles.chips}>
             {WEEKLY_LB[form.goal].map((weeklyLb) => (
               <Chip
@@ -74,8 +77,8 @@ export function AnswersForm({ form, onChange, onChangeUnits }: Props) {
               />
             ))}
           </View>
-        ) : null}
-      </Question>
+        </Question>
+      ) : null}
 
       <Question title="Sex" note="Only used by the formula.">
         <View style={styles.chips}>
@@ -91,6 +94,15 @@ export function AnswersForm({ form, onChange, onChangeUnits }: Props) {
       </Question>
 
       <BirthDate value={form.birthDate} onChange={(birthDate) => onChange((current) => ({ ...current, birthDate }))} />
+
+      {/* Above the fields it changes. */}
+      <Question title="Units">
+        <View style={styles.chips}>
+          {(['imperial', 'metric'] as const).map((units) => (
+            <Chip key={units} label={UNIT_NAMES[units]} selected={form.units === units} onPress={() => onChangeUnits(units)} />
+          ))}
+        </View>
+      </Question>
 
       <Question title="Height">
         <View style={styles.fields}>
@@ -118,14 +130,6 @@ export function AnswersForm({ form, onChange, onChangeUnits }: Props) {
             onPress={() => onChange((current) => ({ ...current, activity }))}
           />
         ))}
-      </Question>
-
-      <Question title="Units">
-        <View style={styles.chips}>
-          {(['imperial', 'metric'] as const).map((units) => (
-            <Chip key={units} label={UNIT_NAMES[units]} selected={form.units === units} onPress={() => onChangeUnits(units)} />
-          ))}
-        </View>
       </Question>
     </View>
   );
