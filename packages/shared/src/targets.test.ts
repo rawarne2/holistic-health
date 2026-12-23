@@ -91,6 +91,11 @@ describe("calculateTargets", () => {
     });
   });
 
+  it("lists the 25% cap alone when it stays above the floor", () => {
+    // 1420.25 resting, 1704.3 maintenance, cut capped at 426.075
+    expect(calculateTargets({ ...woman, weightKg: 75 }, day)).toMatchObject({ kcal: 1280, limits: ["max_cut"] });
+  });
+
   it("lists the floor alone when the cut was within 25%", () => {
     expect(calculateTargets({ ...woman, sex: "unspecified", weeklyLb: 0.5 }, day)).toMatchObject({
       restingKcal: 1403,
@@ -123,6 +128,20 @@ describe("calculateTargets", () => {
     };
     // 850 + 1062.5 - 300 + 5 = 1617.5 resting, 1941 maintenance, 1691 after the cut
     expect(calculateTargets(answers, day)).toMatchObject({ kcal: 1690, protein_g: 145 });
+  });
+
+  it("does not lose 5 g of protein to floating point", () => {
+    // 2583.75 resting, 3552.7 maintenance, minus 750 = 2802.7; 35% of 2800 is exactly 245 g
+    const answers: TargetAnswers = {
+      ...man,
+      birthDate: "2008-12-23",
+      heightCm: 203,
+      weightKg: 140,
+      activity: "light",
+      goal: "lose",
+      weeklyLb: 1.5,
+    };
+    expect(calculateTargets(answers, day)).toMatchObject({ kcal: 2800, protein_g: 245 });
   });
 
   it("counts protein on no more than the weight at BMI 30", () => {
@@ -182,6 +201,13 @@ describe("targetBlock", () => {
     expect(targetBlock({ ...man, weightKg: 300.1 }, day)).toBe("weight");
     expect(targetBlock({ ...man, weightKg: 35 }, day)).toBeNull();
     expect(targetBlock({ ...man, weightKg: 300 }, day)).toBeNull();
+  });
+
+  it("blocks input it cannot read", () => {
+    expect(targetBlock({ ...man, birthDate: "" }, day)).toBe("under_18");
+    expect(targetBlock({ ...man, birthDate: "abc" }, day)).toBe("under_18");
+    expect(targetBlock({ ...man, heightCm: NaN }, day)).toBe("height");
+    expect(targetBlock({ ...man, weightKg: NaN }, day)).toBe("weight");
   });
 
   it("does not offer losing below a BMI of 18.5", () => {

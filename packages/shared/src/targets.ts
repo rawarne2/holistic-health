@@ -74,9 +74,11 @@ export function targetBlock(
   day: string,
 ): "under_18" | "height" | "weight" | "underweight" | null {
   const { birthDate, heightCm, weightKg, goal } = answers;
-  if (ageOn(birthDate, day) < 18) return "under_18";
-  if (heightCm < 120 || heightCm > 230) return "height";
-  if (weightKg < 35 || weightKg > 300) return "weight";
+  const age = ageOn(birthDate, day);
+  // Written as "not in range" so that unreadable input (NaN, an empty date) is blocked too.
+  if (!(age >= 18 && age <= 120)) return "under_18";
+  if (!(heightCm >= 120 && heightCm <= 230)) return "height";
+  if (!(weightKg >= 35 && weightKg <= 300)) return "weight";
   if (goal === "lose" && bmi(heightCm, weightKg) < 18.5) return "underweight";
   return null;
 }
@@ -107,7 +109,8 @@ export function calculateTargets(answers: TargetAnswers, day: string): Calculate
   // Protein is counted on no more than the weight at a BMI of 30, and is at most 35% of calories.
   const proteinWeight = Math.min(weightKg, 30 * (heightCm / 100) ** 2);
   const proteinWanted = roundTo((goal === "lose" ? 2 : 1.6) * proteinWeight, 5);
-  const proteinMost = Math.floor((0.35 * kcal) / 4 / 5) * 5;
+  // 35% of calories at 4 kcal a gram, down to 5 g; whole numbers, so floating point cannot lose 5 g.
+  const proteinMost = Math.floor((kcal * 7) / 400) * 5;
   const protein_g = Math.min(proteinWanted, proteinMost);
   const fat_g = roundTo((0.3 * kcal) / 9, 5);
   const carbs_g = Math.max(0, roundTo((kcal - macroKcal({ protein_g, carbs_g: 0, fat_g })) / 4, 5));
