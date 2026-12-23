@@ -108,7 +108,7 @@ export type NewFood = Per100 &
     barcode?: string | null;
   };
 
-async function signedInUserId(): Promise<string> {
+export async function signedInUserId(): Promise<string> {
   const { data } = await supabase.auth.getSession();
   const userId = data.session?.user.id;
   if (!userId) throw new Error('Please sign in again.');

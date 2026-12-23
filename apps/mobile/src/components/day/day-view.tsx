@@ -1,4 +1,4 @@
-import { isActive, isPlanned, sumNutrients, trayItemFromLogged } from '@hh/shared';
+import { isActive, isPlanned, sumNutrients, targetForDay, trayItemFromLogged } from '@hh/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { AddToDay } from '@/components/day/add-to-day';
+import { TotalsCard } from '@/components/day/totals-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useWorkoutBarSpace } from '@/components/workout/workout-bar';
@@ -19,6 +20,7 @@ import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { useTheme } from '@/hooks/use-theme';
 import { addDays, clampToToday, dayFromKey, dayKey, dayName, dayRange, isToday } from '@/lib/day';
 import { deleteMeal, mealsForDay, type Meal } from '@/lib/meals';
+import { targetsQuery } from '@/lib/targets';
 import { deleteWorkout, workoutsBetween, type LoggedWorkout } from '@/lib/workouts';
 
 const UNDO_MS = 5000;
@@ -50,7 +52,7 @@ type Props = {
   onChangeDate: (date: Date) => void;
   /**
    * The Today tab's extras, shown only while the day is today: the running or ready workout card,
-   * Same as last time, and Log food and Start workout in the empty state.
+   * Same as last time, Log food and Start workout in the empty state, and Set daily targets before you have any.
    */
   showTodayExtras: boolean;
   /** Runs before a past day's Add to sends you to the Food tab, e.g. to close the history screen. */
@@ -77,6 +79,8 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
   const key = dayKey(date);
   const meals = useQuery(mealsQuery(date));
   const workouts = useQuery(workoutsQuery(date));
+  // Not loaded, or failed: the card shows plain totals. Targets never hide the day.
+  const targets = useQuery(targetsQuery);
 
   // The day before is the likeliest next stop (a swipe right), so load it ahead.
   // Keyed by the day, so a new Date for the same day loads nothing.
@@ -224,21 +228,11 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
       <GestureDetector gesture={swipe}>
         {/* Fills at least the visible area, so a swipe below a short day still counts. */}
         <View style={styles.content}>
-          <ThemedView
-            type="backgroundElement"
-            style={styles.card}
-            accessible
-            accessibilityLabel={`${Math.round(totals.kcal)} calories eaten: ${Math.round(totals.protein_g)} grams protein, ${Math.round(totals.carbs_g)} grams carbs, ${Math.round(totals.fat_g)} grams fat`}>
-            <View style={styles.kcalLine}>
-              <ThemedText type="title">{Math.round(totals.kcal)}</ThemedText>
-              <ThemedText themeColor="textSecondary">kcal eaten</ThemedText>
-            </View>
-            <View style={[styles.macros, { borderTopColor: theme.separator }]}>
-              <Macro label="Protein" grams={totals.protein_g} />
-              <Macro label="Carbs" grams={totals.carbs_g} />
-              <Macro label="Fat" grams={totals.fat_g} />
-            </View>
-          </ThemedView>
+          <TotalsCard
+            totals={totals}
+            target={targetForDay(targets.data ?? [], key)}
+            onSetTargets={todayExtras && targets.isSuccess && targets.data.length === 0 ? () => router.push('/targets') : undefined}
+          />
 
           {pendingDelete ? (
             <ThemedView type="backgroundElement" style={styles.undo}>
@@ -358,30 +352,11 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
   );
 }
 
-/** One macro on the calorie card: grams over its name. */
-function Macro({ label, grams }: { label: string; grams: number }) {
-  return (
-    <View style={styles.macro}>
-      <ThemedText type="smallBold" style={styles.macroValue}>
-        {Math.round(grams)} g
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {label}
-      </ThemedText>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   // The day header sits above the scroll view, so the top needs only the usual gap.
   content: { flex: 1, paddingHorizontal: Spacing.four, paddingTop: Spacing.three, gap: Spacing.three },
-  card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.three },
-  kcalLine: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
-  macros: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.three },
-  macro: { flex: 1, gap: Spacing.half },
-  macroValue: { fontSize: 17, fontVariant: ['tabular-nums'] },
   mealCard: { borderRadius: Radius.card },
   mealBody: { padding: Spacing.three, gap: Spacing.two },
   more: { position: 'absolute', top: Spacing.three, right: Spacing.three, padding: Spacing.one },
