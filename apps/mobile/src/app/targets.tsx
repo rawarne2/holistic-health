@@ -1,5 +1,177 @@
-import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { calculateTargets } from '@hh/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
+import { AnswersForm } from '@/components/targets/answers-form';
+import { ResultCard } from '@/components/targets/result-card';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { dayKey } from '@/lib/day';
+import { removeTargets, saveTargets, saveUnits, targetsQuery, unitsQuery, type DailyTargets, type Units } from '@/lib/targets';
+import {
+  answersFrom,
+  emptyForm,
+  formFromTargets,
+  numbersText,
+  problemText,
+  readNumbers,
+  switchUnits,
+  targetsRow,
+  typeNumber,
+} from '@/lib/targets-form';
+
+/** Set, change or remove your daily calorie and macro targets. */
 export default function TargetsScreen() {
-  return <PlaceholderScreen title="Daily targets" comingIn="Setting your targets arrives soon." />;
+  const targets = useQuery(targetsQuery);
+  const units = useQuery(unitsQuery);
+  const error = targets.error ?? units.error;
+
+  return (
+    <ThemedView style={styles.container}>
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <Pressable accessibilityRole="button" onPress={() => router.back()}>
+            <ThemedText type="linkPrimary">Close</ThemedText>
+          </Pressable>
+        </View>
+        {/* Data first: once loaded, a refresh that fails must not replace a form being filled in. */}
+        {targets.data && units.data ? (
+          <TargetsEditor saved={targets.data} savedUnits={units.data} />
+        ) : error ? (
+          <View style={styles.content}>
+            <ThemedText themeColor="danger">{error.message}</ThemedText>
+            <Button
+              label="Try again"
+              kind="secondary"
+              onPress={() => {
+                if (targets.isError) void targets.refetch();
+                if (units.isError) void units.refetch();
+              }}
+            />
+          </View>
+        ) : (
+          <ThemedText style={styles.content}>Loading…</ThemedText>
+        )}
+      </SafeAreaView>
+    </ThemedView>
+  );
 }
+
+type EditorProps = {
+  /** Every saved set of targets, newest first. The newest fills in the form when it opens. */
+  saved: DailyTargets[];
+  savedUnits: Units;
+};
+
+function TargetsEditor({ saved, savedUnits }: EditorProps) {
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState(() => (saved[0] ? formFromTargets(saved[0], savedUnits) : emptyForm(savedUnits)));
+
+  const today = dayKey(new Date());
+  const problem = problemText(form, today);
+  const answers = problem ? null : answersFrom(form);
+  const calculated = answers && calculateTargets(answers, today);
+  const text = calculated && (form.edited ?? numbersText(calculated));
+  const read = answers && text && readNumbers(text, answers.sex);
+  const numbers = read?.numbers ?? null;
+
+  /** Puts the change in the cache at once, so reopening this screen never shows the old answers, then refreshes it. */
+  function updateSaved(rows: DailyTargets[]) {
+    queryClient.setQueryData(targetsQuery.queryKey, rows);
+    void queryClient.invalidateQueries({ queryKey: targetsQuery.queryKey });
+  }
+
+  // Set synchronously on tap, so a quick double tap saves once.
+  const saving = useRef(false);
+  const save = useMutation({
+    mutationFn: saveTargets,
+    onSuccess: (_, row) => updateSaved([row, ...saved.filter((other) => other.effective_from !== row.effective_from)]),
+    onError: () => {
+      saving.current = false;
+    },
+  });
+  const remove = useMutation({ mutationFn: removeTargets, onSuccess: () => updateSaved([]) });
+  const busy = save.isPending || remove.isPending;
+
+  function saveNow() {
+    if (saving.current || !answers || !calculated || !numbers) return;
+    saving.current = true;
+    remove.reset();
+    // The day is read now, not when the screen last drew, which may have been before midnight.
+    save.mutate(targetsRow(answers, numbers, calculated, dayKey(new Date())), { onSuccess: () => router.back() });
+  }
+
+  function confirmRemove() {
+    Alert.alert('Remove your targets?', 'Every day goes back to plain totals. Your meals and workouts stay.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => {
+          save.reset();
+          remove.mutate(undefined, { onSuccess: () => router.back() });
+        },
+      },
+    ]);
+  }
+
+  // The form switches whether or not this save works. One at a time, so the last units tapped are the ones kept.
+  const rememberUnits = useMutation({
+    mutationFn: saveUnits,
+    scope: { id: 'units' },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: unitsQuery.queryKey }),
+  });
+
+  function changeUnits(units: Units) {
+    if (units === form.units) return;
+    setForm((current) => switchUnits(current, units));
+    rememberUnits.mutate(units);
+  }
+
+  const failure = save.error ?? remove.error;
+
+  return (
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <ThemedText type="subtitle">Daily targets</ThemedText>
+      <AnswersForm form={form} onChange={setForm} onChangeUnits={changeUnits} />
+
+      {problem ? <ThemedText>{problem}</ThemedText> : null}
+      {answers && calculated && text && read ? (
+        <ResultCard
+          answers={answers}
+          calculated={calculated}
+          text={text}
+          numbers={numbers}
+          error={read.error}
+          onChangeNumber={(field, value) => setForm((current) => typeNumber(current, calculated, field, value))}
+          onUseCalculated={() => setForm((current) => ({ ...current, edited: null }))}
+        />
+      ) : null}
+      {!problem && !answers ? (
+        <ThemedText themeColor="textSecondary">Answer every question to see your targets.</ThemedText>
+      ) : null}
+
+      {failure ? <ThemedText themeColor="danger">{failure.message}</ThemedText> : null}
+      <Button label={save.isPending ? 'Saving…' : 'Save'} disabled={!numbers || busy} onPress={saveNow} />
+      {saved.length > 0 ? (
+        <Button
+          label={remove.isPending ? 'Removing…' : 'Remove targets'}
+          kind="destructive"
+          disabled={busy}
+          onPress={confirmRemove}
+        />
+      ) : null}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  header: { flexDirection: 'row', paddingHorizontal: Spacing.four, paddingTop: Spacing.three },
+  content: { padding: Spacing.four, gap: Spacing.four },
+});

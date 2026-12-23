@@ -1,0 +1,41 @@
+import { StyleSheet, TextInput, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+type Props = {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  /** Offers a decimal point, for a weight or a height in cm. */
+  decimal?: boolean;
+  /** "backgroundSelected" when the field sits on a card. */
+  fill?: ThemeColor;
+};
+
+/** A labelled number typed on the number pad. */
+export function NumberField({ label, value, onChangeText, decimal = false, fill = 'backgroundElement' }: Props) {
+  const theme = useTheme();
+  return (
+    <View style={styles.field}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+      <TextInput
+        style={[styles.input, { color: theme.text, backgroundColor: theme[fill] }]}
+        value={value}
+        onChangeText={onChangeText}
+        // Re-read the field when it loses focus, so a missed change event can never save stale text.
+        onEndEditing={(event) => onChangeText(event.nativeEvent.text)}
+        keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
+        accessibilityLabel={label}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { flex: 1, gap: Spacing.one },
+  input: { padding: Spacing.three, borderRadius: Radius.control, fontSize: 17, fontVariant: ['tabular-nums'] },
+});

@@ -1,4 +1,7 @@
-import { StyleSheet } from 'react-native';
+import { targetForDay } from '@hh/shared';
+import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -6,10 +9,17 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
 import { useSession } from '@/ctx/session';
+import { dayKey } from '@/lib/day';
 import { supabase } from '@/lib/supabase';
+import { grouped } from '@/lib/target-text';
+import { targetsQuery } from '@/lib/targets';
 
 export default function ProfileScreen() {
   const { session } = useSession();
+  const targets = useQuery(targetsQuery);
+  const target = targets.data && targetForDay(targets.data, dayKey(new Date()));
+  // Nothing until the targets load, or if they cannot: "Not set" would be a guess.
+  const targetText = target ? `${grouped(target.kcal)} kcal` : targets.data ? 'Not set' : '';
 
   return (
     <ThemedView style={styles.container}>
@@ -21,6 +31,16 @@ export default function ProfileScreen() {
           </ThemedText>
           <ThemedText>{session?.user.email ?? 'Unknown email'}</ThemedText>
         </ThemedView>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={targetText ? `Daily targets, ${targetText}` : 'Daily targets'}
+          accessibilityHint="Opens your daily targets"
+          onPress={() => router.push('/targets')}>
+          <ThemedView type="backgroundElement" style={[styles.card, styles.row]}>
+            <ThemedText>Daily targets</ThemedText>
+            <ThemedText themeColor="textSecondary">{targetText}</ThemedText>
+          </ThemedView>
+        </Pressable>
         <Button label="Sign out" kind="destructive" onPress={() => supabase.auth.signOut()} />
       </SafeAreaView>
     </ThemedView>
@@ -31,4 +51,5 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { flex: 1, padding: Spacing.four, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.half },
+  row: { flexDirection: 'row', justifyContent: 'space-between' },
 });
