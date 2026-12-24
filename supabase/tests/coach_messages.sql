@@ -9,9 +9,13 @@ insert into auth.users (id, email) values
 -- User B's conversation, written as the owner of the table.
 insert into public.coach_messages (id, user_id, role, content) values
   ('80000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000b', 'user', 'Hello from B'),
-  ('80000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-00000000000b', 'user', 'Still waiting');
+  ('80000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-00000000000b', 'user', 'Still waiting'),
+  ('80000000-0000-0000-0000-0000000000b4', '00000000-0000-0000-0000-00000000000b', 'user', 'Being answered');
 insert into public.coach_messages (id, user_id, role, content, reply_to) values
   ('80000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000000b', 'coach', 'Hello B', '80000000-0000-0000-0000-0000000000b1');
+-- User B is waiting for a reply, which must not hold up user A.
+insert into public.coach_messages (user_id, role, status, reply_to) values
+  ('00000000-0000-0000-0000-00000000000b', 'coach', 'pending', '80000000-0000-0000-0000-0000000000b4');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
@@ -21,6 +25,8 @@ declare
   user_a constant uuid := '00000000-0000-0000-0000-00000000000a';
   user_b constant uuid := '00000000-0000-0000-0000-00000000000b';
   a1 constant uuid := '80000000-0000-0000-0000-0000000000a1';
+  a2 constant uuid := '80000000-0000-0000-0000-0000000000a2';
+  a3 constant uuid := '80000000-0000-0000-0000-0000000000a3';
   b1 constant uuid := '80000000-0000-0000-0000-0000000000b1';
   b3 constant uuid := '80000000-0000-0000-0000-0000000000b3';
   n integer;
@@ -46,6 +52,23 @@ begin
     raise exception 'a second reply was accepted';
   exception when unique_violation then null;
   end;
+
+  -- One reply at a time: a second pending one waits until the first is done or failed.
+  insert into public.coach_messages (id, role, content) values (a2, 'user', 'And tomorrow?'), (a3, 'user', 'And Friday?');
+  insert into public.coach_messages (role, status, reply_to) values ('coach', 'pending', a2);
+  begin
+    insert into public.coach_messages (role, status, reply_to) values ('coach', 'pending', a3);
+    raise exception 'two replies were pending at once';
+  exception when unique_violation then null;
+  end;
+  update public.coach_messages set status = 'failed' where reply_to = a2;
+  insert into public.coach_messages (role, status, reply_to) values ('coach', 'pending', a3);
+  begin
+    update public.coach_messages set status = 'pending' where reply_to = a2;
+    raise exception 'a failed reply went back to pending beside another';
+  exception when unique_violation then null;
+  end;
+  delete from public.coach_messages where id in (a2, a3);
 
   -- Rows the table must refuse.
   for bad in
@@ -121,7 +144,7 @@ do $$
 declare n integer;
 begin
   select count(*) into n from public.coach_messages where user_id = '00000000-0000-0000-0000-00000000000b' and content <> 'changed by A';
-  if n <> 3 then raise exception 'user B''s conversation did not survive user A'; end if;
+  if n <> 5 then raise exception 'user B''s conversation did not survive user A'; end if;
 end $$;
 
 rollback;
