@@ -23,8 +23,8 @@ import {
   type TrayItem,
 } from '@hh/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -385,12 +385,35 @@ function PortionForm({
     }
   }
 
+  // The number fields sit near the end, so while one has the keyboard, scroll there: Add stays in sight above it.
+  const scroll = useRef<ScrollViewInstance>(null);
+  const typingNumber = useRef(false);
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidShow', () => {
+      if (typingNumber.current) scroll.current?.scrollToEnd();
+    });
+    return () => subscription.remove();
+  }, []);
+  function focusNumber() {
+    typingNumber.current = true;
+    scroll.current?.scrollToEnd(); // the keyboard may already be up, from another field
+  }
+  function blurNumber() {
+    typingNumber.current = false;
+  }
+
   const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }];
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          // The number pads have no Done key, so a drag closes them; the inset leaves room to scroll above them.
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets>
           <Pressable accessibilityRole="button" onPress={onClose}>
             <ThemedText type="linkPrimary">Cancel</ThemedText>
           </Pressable>
@@ -505,6 +528,8 @@ function PortionForm({
                 style={inputStyle}
                 value={quantityText}
                 onChangeText={changeQuantity}
+                onFocus={focusNumber}
+                onBlur={blurNumber}
                 keyboardType="decimal-pad"
                 editable={portion !== null && !modifying}
                 accessibilityLabel="How many portions"
@@ -518,6 +543,8 @@ function PortionForm({
                 style={inputStyle}
                 value={amountText}
                 onChangeText={changeAmount}
+                onFocus={focusNumber}
+                onBlur={blurNumber}
                 keyboardType="decimal-pad"
                 editable={!modifying}
                 accessibilityLabel={cooking && names ? `${names.cooked} weight in ${food.basis_unit}` : `Amount in ${food.basis_unit}`}
@@ -542,9 +569,15 @@ function PortionForm({
                     <TextInput
                       style={inputStyle}
                       value={typing?.field === field ? typing.text : numberText(field, nutrients[field])}
-                      onFocus={() => setTyping({ field, text: numberText(field, nutrients[field]) })}
+                      onFocus={() => {
+                        focusNumber();
+                        setTyping({ field, text: numberText(field, nutrients[field]) });
+                      }}
                       // Focus can move before the old field's blur arrives: only clear your own text.
-                      onBlur={() => setTyping((current) => (current?.field === field ? null : current))}
+                      onBlur={() => {
+                        blurNumber();
+                        setTyping((current) => (current?.field === field ? null : current));
+                      }}
                       onChangeText={(text) => changeNumber(field, per100Key, text)}
                       keyboardType="decimal-pad"
                       editable={valid && !modifying}
