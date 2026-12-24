@@ -7,13 +7,11 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { displayName } from '@/lib/exercise-name';
 import { searchExercises } from '@/lib/exercises';
 import { useDebounced } from '@/lib/use-debounced';
 
 const MIN_QUERY_LENGTH = 2;
-
-/** The library stores exercise names in lower case ("crunch floor"); show them with a capital first letter. */
-export const displayName = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
 type OptionProps = { exercise: Exercise; disabled: boolean; onPress: () => void };
 

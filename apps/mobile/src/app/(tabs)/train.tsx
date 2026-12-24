@@ -2,7 +2,7 @@ import { countMuscles, isActive, isPlanned, isRunning, weekStart } from '@hh/sha
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -13,9 +13,11 @@ import { MuscleSummary } from '@/components/workout/muscle-summary';
 import { useNow } from '@/components/workout/rest-timer';
 import { elapsedText, useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
 import { WorkoutRow } from '@/components/workout/workout-row';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { dayKey } from '@/lib/day';
+import { planQuery } from '@/lib/plan';
+import { todayText } from '@/lib/plan-form';
 import { muscleSets, recentWorkouts, type LoggedWorkout } from '@/lib/workouts';
 
 export default function TrainScreen() {
@@ -90,6 +92,7 @@ export default function TrainScreen() {
               }}
             />
           )}
+          <WeeklyPlanCard />
 
           <ThemedText type="heading" style={styles.section}>
             This week
@@ -128,6 +131,27 @@ export default function TrainScreen() {
   );
 }
 
+/** Opens the weekly plan, and says what it has for today. */
+function WeeklyPlanCard() {
+  const plan = useQuery(planQuery);
+  const text = plan.data ? todayText(plan.data, dayKey(new Date())) : plan.isError ? plan.error.message : 'Loading…';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Weekly plan, ${text}`}
+      accessibilityHint="Opens your weekly plan"
+      onPress={() => router.push('/weekly-plan')}
+      style={({ pressed }) => (pressed ? styles.pressed : null)}>
+      <ThemedView type="backgroundElement" style={styles.card}>
+        <ThemedText type="heading">Weekly plan</ThemedText>
+        <ThemedText type="small" themeColor={!plan.data && plan.isError ? 'danger' : 'textSecondary'}>
+          {text}
+        </ThemedText>
+      </ThemedView>
+    </Pressable>
+  );
+}
+
 function ResumeButton({ startedAt }: { startedAt: string }) {
   const now = useNow();
   return <Button label={`Resume workout · ${elapsedText(startedAt, now)}`} icon="play.fill" kind="energy" onPress={() => router.push('/workout')} />;
@@ -140,4 +164,6 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   // A little more room above each section than between the items in it.
   section: { marginTop: Spacing.two },
+  card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.one },
+  pressed: { opacity: 0.7 },
 });

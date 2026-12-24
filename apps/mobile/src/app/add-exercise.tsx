@@ -35,6 +35,7 @@ import { editWorkout } from '@/lib/edit-workout';
 import { equipmentValues, NO_EQUIPMENT_FILTER, type EquipmentFilter } from '@/lib/equipment';
 import { createExercise, recentExercises, searchExercises } from '@/lib/exercises';
 import { prepareImage } from '@/lib/image';
+import { planPicker } from '@/lib/plan-picker';
 import { useDebounced } from '@/lib/use-debounced';
 import { lastSets } from '@/lib/workouts';
 
@@ -58,7 +59,7 @@ export default function AddExerciseScreen() {
   const theme = useTheme();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ target?: string; exerciseKey?: string }>();
-  const target = params.target === 'edit' ? 'edit' : 'live';
+  const target = params.target === 'edit' || params.target === 'plan' ? params.target : 'live';
   const exerciseKey = typeof params.exerciseKey === 'string' && params.exerciseKey.length > 0 ? params.exerciseKey : undefined;
   const { workout, session: workoutSession, dispatch } = useWorkout();
   const liveRef = useRef(workout);
@@ -160,8 +161,23 @@ export default function AddExerciseScreen() {
     setWaiting(false);
   }
 
+  /** Hands the exercise to the plan day being edited. It has no last time, and no sets to keep. */
+  function commitToPlan(exercise: Exercise) {
+    // A second tap while the screen is closing must not add it twice.
+    if (abandoned.current) return;
+    const picker = planPicker();
+    if (!picker) {
+      setCaptureIsError(true);
+      setCaptureMessage('That day is no longer open.');
+      return;
+    }
+    picker(ExerciseSchema.parse(exercise));
+    close();
+  }
+
   /** `choose` only resolves an exercise that is still choosing. Change exercise keeps the logged sets. */
   async function commit(exercise: Exercise) {
+    if (target === 'plan') return commitToPlan(exercise);
     cancelCapture();
     const before = currentState();
     if (!before) {
@@ -379,24 +395,28 @@ export default function AddExerciseScreen() {
             <ThemedText themeColor="textSecondary">No recent exercises yet.</ThemedText>
           ) : null}
 
-          <ThemedText type="smallBold">Type what you did</ThemedText>
-          <TextInput
-            style={[styles.input, styles.note, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-            value={text}
-            onChangeText={setText}
-            placeholder="e.g. bench 3x8 at 155, then pull-ups"
-            placeholderTextColor={theme.textSecondary}
-            accessibilityLabel="What you did"
-            multiline
-          />
-          <ThemedText type="small" themeColor="textSecondary">
-            Tip: tap the mic on your keyboard to say it instead of typing.
-          </ThemedText>
-          <Button label="Add" disabled={text.trim() === '' || busy} onPress={addText} />
+          {target === 'plan' ? null : (
+            <>
+              <ThemedText type="smallBold">Type what you did</ThemedText>
+              <TextInput
+                style={[styles.input, styles.note, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+                value={text}
+                onChangeText={setText}
+                placeholder="e.g. bench 3x8 at 155, then pull-ups"
+                placeholderTextColor={theme.textSecondary}
+                accessibilityLabel="What you did"
+                multiline
+              />
+              <ThemedText type="small" themeColor="textSecondary">
+                Tip: tap the mic on your keyboard to say it instead of typing.
+              </ThemedText>
+              <Button label="Add" disabled={text.trim() === '' || busy} onPress={addText} />
 
-          <ThemedText type="smallBold">Photo of machine</ThemedText>
-          <Button label="Take a photo" kind="secondary" disabled={busy} onPress={() => void captureFrom('camera')} />
-          <Button label="Choose a photo" kind="secondary" disabled={busy} onPress={() => void captureFrom('library')} />
+              <ThemedText type="smallBold">Photo of machine</ThemedText>
+              <Button label="Take a photo" kind="secondary" disabled={busy} onPress={() => void captureFrom('camera')} />
+              <Button label="Choose a photo" kind="secondary" disabled={busy} onPress={() => void captureFrom('library')} />
+            </>
+          )}
 
           {waiting ? (
             <>

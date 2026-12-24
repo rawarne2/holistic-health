@@ -73,6 +73,8 @@ function RootNavigator() {
         <Stack.Screen name="workout-edit" options={{ presentation: 'modal' }} />
         <Stack.Screen name="history" options={{ presentation: 'modal' }} />
         <Stack.Screen name="targets" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="weekly-plan" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="plan-day" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={session === null}>
         <Stack.Screen name="sign-in" />

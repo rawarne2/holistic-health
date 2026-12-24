@@ -5,10 +5,11 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { displayName, ExerciseChoices, ExerciseOption, TextLink } from '@/components/workout/exercise-choices';
+import { ExerciseChoices, ExerciseOption, TextLink } from '@/components/workout/exercise-choices';
 import { NextSetRow } from '@/components/workout/next-set-row';
 import { SetRow, setLabel } from '@/components/workout/set-row';
 import { Radius, Spacing } from '@/constants/theme';
+import { displayName } from '@/lib/exercise-name';
 
 /** The exercise's name: the library's, or the AI's for one not picked or not in the library. */
 export const exerciseName = (exercise: SessionExercise): string =>
