@@ -1,4 +1,7 @@
 export * from "./capture";
+export * from "./coach";
+export * from "./coach-check";
+export * from "./coach-safety";
 export * from "./label";
 export * from "./modify";
 export * from "./pricing";
@@ -9,5 +12,6 @@ export * from "./providers/gemini-json";
 export * from "./providers/gemini-label";
 export * from "./providers/gemini-modify";
 export * from "./providers/gemini-rerank";
+export * from "./providers/ollama-coach";
 export * from "./muscles";
 export * from "./providers/gemini-muscles";
