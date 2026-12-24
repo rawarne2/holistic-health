@@ -1,18 +1,15 @@
-import type { PlanChange, PlanVersion, TrainingPlan } from '@hh/shared';
+import { TRAINING_PLAN_COLUMNS, toTrainingPlan, type PlanChange, type PlanVersion, type TrainingPlan } from '@hh/shared';
 
 import { signedInUserId } from '@/lib/foods';
-import { toSessionRows, toTrainingPlan } from '@/lib/plan-logic';
+import { toSessionRows } from '@/lib/plan-logic';
 import { supabase } from '@/lib/supabase';
 
 export { loggedForPlan } from '@/lib/plan-logic';
 
-const VERSION_COLUMNS =
-  'effective_from, training_plan_sessions(weekday, position, session_key, kind, name, distance, distance_unit, training_plan_exercises(position, sets, reps_min, reps_max, exercises(id, owner_id, name, kind, equipment, body_part, main_muscle, secondary_muscles)))';
-
 /** Every version of your week, newest first, and every one-off change. `sessionsForDay` picks what a day shows. */
 async function savedPlan(): Promise<TrainingPlan> {
   const [versions, changes] = await Promise.all([
-    supabase.from('training_plans').select(VERSION_COLUMNS).order('effective_from', { ascending: false }),
+    supabase.from('training_plans').select(TRAINING_PLAN_COLUMNS).order('effective_from', { ascending: false }),
     supabase.from('training_plan_changes').select('date, session_key, moved_to').order('date', { ascending: false }),
   ]);
   if (versions.error) throw new Error(versions.error.message);
