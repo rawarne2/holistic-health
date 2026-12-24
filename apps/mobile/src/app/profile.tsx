@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
 import { useSession } from '@/ctx/session';
+import { aiConsentQuery } from '@/lib/ai-consent';
 import { dayKey } from '@/lib/day';
 import { supabase } from '@/lib/supabase';
 import { grouped } from '@/lib/target-text';
@@ -20,6 +21,8 @@ export default function ProfileScreen() {
   const target = targets.data && targetForDay(targets.data, dayKey(new Date()));
   // Nothing until the targets load, or if they cannot: "Not set" would be a guess.
   const targetText = target ? `${grouped(target.kcal)} kcal` : targets.data ? 'Not set' : '';
+  const consent = useQuery(aiConsentQuery);
+  const consentText = consent.data === undefined ? '' : consent.data ? 'On' : 'Off';
 
   return (
     <ThemedView style={styles.container}>
@@ -39,6 +42,16 @@ export default function ProfileScreen() {
           <ThemedView type="backgroundElement" style={[styles.card, styles.row]}>
             <ThemedText>Daily targets</ThemedText>
             <ThemedText themeColor="textSecondary">{targetText}</ThemedText>
+          </ThemedView>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={consentText ? `AI features, ${consentText}` : 'AI features'}
+          accessibilityHint="Opens what the AI is sent, and lets you turn it on or off"
+          onPress={() => router.navigate('/ai-consent')}>
+          <ThemedView type="backgroundElement" style={[styles.card, styles.row]}>
+            <ThemedText>AI features</ThemedText>
+            <ThemedText themeColor="textSecondary">{consentText}</ThemedText>
           </ThemedView>
         </Pressable>
         <Button label="Sign out" kind="destructive" onPress={() => supabase.auth.signOut()} />
