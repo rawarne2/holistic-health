@@ -204,15 +204,19 @@ function DayEditor({ weekday, plan, units }: EditorProps) {
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets>
         <ThemedText type="subtitle">{WEEKDAY_NAMES[weekday - 1]}</ThemedText>
-        {form.map((session) => (
-          <SessionEditor
-            key={session.key}
-            session={session}
-            onChange={(update) => changeSession(session.key, update)}
-            onRemove={() => remove(session.key)}
-            onAddExercise={() => pickExercise(session.key)}
-          />
-        ))}
+        {form.length > 0 ? (
+          <View pointerEvents={locked ? 'none' : 'auto'} style={[styles.sessions, locked ? styles.disabled : null]}>
+            {form.map((session) => (
+              <SessionEditor
+                key={session.key}
+                session={session}
+                onChange={(update) => changeSession(session.key, update)}
+                onRemove={() => remove(session.key)}
+                onAddExercise={() => pickExercise(session.key)}
+              />
+            ))}
+          </View>
+        ) : null}
         {form.length === 0 ? <View style={styles.kinds}>{kindButtons(FIRST_KINDS)}</View> : null}
         {canAddSecond ? (
           addingSecond ? (
@@ -243,6 +247,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', paddingHorizontal: Spacing.four, paddingTop: Spacing.three },
   content: { padding: Spacing.four, gap: Spacing.four },
+  sessions: { gap: Spacing.four },
   kinds: { gap: Spacing.two },
   disabled: { opacity: 0.5 },
 });

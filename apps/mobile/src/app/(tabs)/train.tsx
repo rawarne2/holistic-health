@@ -140,7 +140,8 @@ function WeeklyPlanCard() {
       accessibilityRole="button"
       accessibilityLabel={`Weekly plan, ${text}`}
       accessibilityHint="Opens your weekly plan"
-      onPress={() => router.push('/weekly-plan')}
+      // Not push: a quick double tap would open it twice.
+      onPress={() => router.navigate('/weekly-plan')}
       style={({ pressed }) => (pressed ? styles.pressed : null)}>
       <ThemedView type="backgroundElement" style={styles.card}>
         <ThemedText type="heading">Weekly plan</ThemedText>

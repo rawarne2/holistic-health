@@ -3,7 +3,6 @@ import {
   PLAN_LIMITS,
   planFromWorkout,
   sessionsForDay,
-  sessionSummary,
   weekdayOf,
   type DistanceUnit,
   type Exercise,
@@ -146,10 +145,17 @@ function readReps(from: string, to: string): RepRange | 'unreadable' {
   return range.reps_min >= 1 && range.reps_max <= PLAN_LIMITS.reps ? range : 'unreadable';
 }
 
-/** What Train says about `day` (today), after one-off changes: "Today: Push day". */
+/** "Push day", "Push day and Easy run", "Push day, Easy run and Pull day". */
+const listed = (names: string[]): string =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+/** What Train says about `day` (today), after one-off changes: "Today: Push day". Names only, to stay one short line. */
 export function todayText(plan: TrainingPlan, day: string): string {
   const { sessions } = sessionsForDay(plan, day);
-  if (sessions.length > 0) return `Today: ${sessions.map(({ session }) => sessionSummary(session)).join(' and ')}`;
+  if (sessions.length > 0) {
+    const names = sessions.map(({ session }) => (session.kind === 'rest' ? DEFAULT_NAMES.rest : session.name));
+    return `Today: ${listed(names)}`;
+  }
   return currentWeek(plan).every((planned) => planned.length === 0) ? 'Not set' : 'Nothing planned today';
 }
 

@@ -80,6 +80,7 @@ export function SessionEditor({ session, onChange, onRemove, onAddExercise }: Pr
             onChangeText={(text) => set({ distance: text })}
             decimal
             fill="backgroundSelected"
+            selectTextOnFocus
           />
           <View style={styles.units}>
             {DISTANCE_UNITS.map((unit) => (

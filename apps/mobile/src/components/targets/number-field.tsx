@@ -16,6 +16,8 @@ type Props = {
   decimal?: boolean;
   /** "backgroundSelected" when the field sits on a card. */
   fill?: ThemeColor;
+  /** Selects what is there on focus, so typing replaces it. */
+  selectTextOnFocus?: boolean;
 };
 
 /** A labelled number typed on the number pad. */
@@ -28,6 +30,7 @@ export function NumberField({
   onBlur,
   decimal = false,
   fill = 'backgroundElement',
+  selectTextOnFocus = false,
 }: Props) {
   const theme = useTheme();
   return (
@@ -45,6 +48,7 @@ export function NumberField({
         onBlur={onBlur}
         keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
         accessibilityLabel={spokenLabel}
+        selectTextOnFocus={selectTextOnFocus}
       />
     </View>
   );

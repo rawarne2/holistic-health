@@ -65,6 +65,7 @@ export function PlanExerciseRow({ planned, onChange, onRemove }: Props) {
               value={repsFrom}
               onChangeText={(text) => onChange({ repsFrom: text })}
               fill="backgroundSelected"
+              selectTextOnFocus
             />
             <NumberField
               label="to"
@@ -72,6 +73,7 @@ export function PlanExerciseRow({ planned, onChange, onRemove }: Props) {
               value={repsTo}
               onChangeText={(text) => onChange({ repsTo: text })}
               fill="backgroundSelected"
+              selectTextOnFocus
             />
           </>
         ) : null}

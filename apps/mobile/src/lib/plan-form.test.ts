@@ -169,10 +169,16 @@ describe('todayText', () => {
   });
 
   it('says what today is', () => {
-    const push = session('push', { name: 'Push day' });
+    const exercises = [{ exercise: exercise('bench press'), sets: 3, reps_min: 8, reps_max: 12 }];
+    const push = session('push', { name: 'Push day', exercises });
     const easy = session('easy', { kind: 'run', name: 'Easy run', distance: 5 });
+    const pull = session('pull', { name: 'Pull day', exercises });
     expect(todayText(planWith(3, [push]), wednesday)).toBe('Today: Push day');
-    expect(todayText(planWith(3, [push, easy]), wednesday)).toBe('Today: Push day and Easy run · 5 mi');
+    expect(todayText(planWith(3, [push, easy]), wednesday)).toBe('Today: Push day and Easy run');
+    const pullMovedHere = [{ date: '2026-12-22', session_key: 'pull', moved_to: wednesday }];
+    const three = planWith(3, [push, easy], pullMovedHere);
+    three.versions[0].days[1] = [pull];
+    expect(todayText(three, wednesday)).toBe('Today: Push day, Easy run and Pull day');
     expect(todayText(planWith(3, [session('r', { kind: 'rest', name: 'Rest day' })]), wednesday)).toBe('Today: Rest day');
     expect(todayText(planWith(4, [push]), wednesday)).toBe('Nothing planned today');
   });

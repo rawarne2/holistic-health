@@ -57,7 +57,8 @@ function DayRow({ weekday, sessions, isToday }: { weekday: number; sessions: Pla
       accessibilityRole="button"
       accessibilityLabel={[name, ...(isToday ? ['Today'] : []), ...lines].join(', ')}
       accessibilityHint="Opens this day to edit it"
-      onPress={() => router.push({ pathname: '/plan-day', params: { weekday: String(weekday) } })}
+      // Not push: a quick double tap would open the day twice.
+      onPress={() => router.navigate({ pathname: '/plan-day', params: { weekday: String(weekday) } })}
       style={({ pressed }) => (pressed ? styles.pressed : null)}>
       <ThemedView type="backgroundElement" style={styles.row}>
         <View style={styles.rowHeader}>
