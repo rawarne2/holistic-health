@@ -15,8 +15,9 @@ import { ThemedView } from '@/components/themed-view';
 import { useTrayBarBottom } from '@/components/tray-bar';
 import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
 import { Spacing } from '@/constants/theme';
+import { useClearChat } from '@/hooks/use-clear-chat';
 import { aiConsentQuery } from '@/lib/ai-consent';
-import { askCoach, clearCoach, coachQuery, newMessageId } from '@/lib/coach';
+import { askCoach, coachQuery, newMessageId } from '@/lib/coach';
 import {
   arrivals,
   attemptFor,
@@ -150,7 +151,7 @@ function Chat({ bottom }: { bottom: number }) {
       asking.current = false;
     },
   });
-  const clear = useMutation({ mutationFn: clearCoach });
+  const { clear, confirmClear } = useClearChat();
 
   /** The server has the message: show it, and leave only what was typed since in the field. */
   async function accepted(message: OutgoingMessage) {
@@ -195,30 +196,18 @@ function Chat({ bottom }: { bottom: number }) {
     send(question);
   }
 
-  function confirmClear() {
-    Alert.alert('Clear this chat?', 'Your food, workouts and plan stay.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Clear chat',
-        style: 'destructive',
-        onPress: () => {
-          ask.reset();
-          clear.mutate(undefined, {
-            onSuccess: async () => {
-              attempt.current = null;
-              await queryClient.cancelQueries({ queryKey });
-              queryClient.setQueryData<CoachMessage[]>(queryKey, []);
-              void queryClient.invalidateQueries({ queryKey });
-            },
-          });
-        },
+  function clearChat() {
+    confirmClear({
+      onConfirm: () => ask.reset(),
+      onCleared: () => {
+        attempt.current = null;
       },
-    ]);
+    });
   }
 
   function openMenu() {
     Alert.alert('Coach', undefined, [
-      { text: 'Clear chat', style: 'destructive', onPress: confirmClear },
+      { text: 'Clear chat', style: 'destructive', onPress: clearChat },
       { text: 'Cancel', style: 'cancel' },
     ]);
   }

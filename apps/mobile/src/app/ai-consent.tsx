@@ -8,12 +8,18 @@ import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
+import { useClearChat } from '@/hooks/use-clear-chat';
 import { AI_CONSENT_TEXT, aiConsentQuery, saveAiConsent } from '@/lib/ai-consent';
+import { coachQuery } from '@/lib/coach';
 
 /** Asked before any AI feature is used, and opened from Profile to turn AI features on or off. */
 export default function AiConsentScreen() {
   const queryClient = useQueryClient();
   const consent = useQuery(aiConsentQuery);
+
+  // With AI off the Coach tab hides the chat, so a saved one is cleared from here: no need to allow AI to delete it.
+  const chat = useQuery({ ...coachQuery, enabled: consent.data === null });
+  const { clear, confirmClear } = useClearChat();
 
   // Set synchronously on tap, so a quick double tap saves (and closes) once.
   const saving = useRef(false);
@@ -37,6 +43,7 @@ export default function AiConsentScreen() {
 
   const loaded = consent.data !== undefined;
   const on = Boolean(consent.data);
+  const busy = save.isPending || clear.isPending;
 
   return (
     <ThemedView style={styles.container}>
@@ -73,8 +80,19 @@ export default function AiConsentScreen() {
             <Button label="Turn off" kind="destructive" disabled={save.isPending} onPress={() => saveNow(false)} />
           ) : (
             <>
-              <Button label="Allow" disabled={save.isPending} onPress={() => saveNow(true)} />
+              <Button label="Allow" disabled={busy} onPress={() => saveNow(true)} />
               <Button label="Not now" kind="secondary" disabled={save.isPending} onPress={() => router.back()} />
+              {clear.error ? <ThemedText themeColor="danger">{clear.error.message}</ThemedText> : null}
+              {chat.data && chat.data.length > 0 ? (
+                <Button
+                  label={clear.isPending ? 'Clearing…' : 'Clear chat'}
+                  kind="destructive"
+                  disabled={busy}
+                  onPress={() => confirmClear()}
+                />
+              ) : !chat.data && chat.isError ? (
+                <ThemedText themeColor="danger">Could not check for a saved chat: {chat.error.message}</ThemedText>
+              ) : null}
             </>
           )}
         </ScrollView>

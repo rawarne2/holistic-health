@@ -7,7 +7,8 @@ import { supabase } from '@/lib/supabase';
  */
 export const AI_CONSENT_TEXT = {
   captures: "Photos and text you ask the app to read (meals, workouts, labels) go to Google's Gemini.",
-  coach: 'Coach messages and a summary of your food, workouts, targets and plan go to an AI model running on your own computer.',
+  coach:
+    'Coach messages and a summary of your food, workouts, targets and plan go to an AI model running on your own computer. The chat is saved in your account.',
   limits: "For adults 18 and over. The AI can be wrong, and it isn't medical advice.",
 } as const;
 
