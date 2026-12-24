@@ -2,6 +2,7 @@ export * from "./barcode";
 export * from "./capture";
 export * from "./capture-request";
 export * from "./capture-tray";
+export * from "./coach";
 export * from "./cooked";
 export * from "./exercise";
 export * from "./food";
