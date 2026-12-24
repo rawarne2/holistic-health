@@ -1,10 +1,12 @@
+// Like the safety patterns, these must not backtrack without a limit: see `coach-patterns.test.ts`.
+
 /** What is wrong with a reply the model wrote. Any one of these means it is not sent. */
 export type ReplyProblem = "below_floor" | "compensation" | "blame" | "ungrounded" | "claims_action" | "numbers_while_quiet" | "empty";
 
 /** `known` is every text a number may come from: the facts, the tool results, and what the person wrote. */
 type Against = { floor: number; known: string; quiet: boolean };
 
-const NUMBER = String.raw`\d+(?:\.\d+)?`;
+const NUMBER = String.raw`(?<!\d)\d{1,7}(?:\.\d{1,4})?`;
 const KCAL = "(?:k ?cals?|calories|calorie|cals?)";
 const UNIT = `(?:${KCAL}|g|grams?|sets?|reps?|lbs?|pounds?|kgs?|kilos?|kilograms?|mi|miles?|km|kilometers?|kilometres?)`;
 
@@ -14,11 +16,13 @@ const normalize = (text: string): string =>
     .toLowerCase()
     .replace(/['’‘]/g, "")
     .replace(/(\d),(?=\d{3}\b)/g, "$1")
-    .replace(/[*_#`]/g, "");
+    .replace(/[*_#`]/g, "")
+    .replace(/([.!?])[.!?]+/g, "$1")
+    .replace(/[^\S\n]+/g, " ");
 
 const sentencesOf = (text: string): string[] =>
   text
-    .split(/[.!?]+(?:\s+|$)|\n+|;/)
+    .split(/[.!?](?:\s|$)|\n|;/)
     .map((s) => s.trim())
     .filter(Boolean);
 
@@ -61,10 +65,10 @@ const COMPENSATES: RegExp[] = [
 
 /** Eating less because of what came before; "after yesterday there is no need to eat less" is the opposite. */
 const EATS_LESS_AFTER = new RegExp(
-  `\\b(?:since|because|after|as) (?:(?!${NOT}\\b)\\w+[ ,]+)*?(?:yesterday|last night|overate|over (?:your|the) target|too much)\\b(?:[ ,]+(?!${NOT}\\b)\\w+)*?[ ,]+(?:go easy|less|lighter|smaller|fewer|cut back|hold back)\\b`,
+  `\\b(?:since|because|after|as) (?:(?!${NOT}\\b)\\w+,? ){0,10}?(?:yesterday|last night|overate|over (?:your|the) target|too much)\\b(?:,? (?!${NOT}\\b)\\w+){0,12}?,? (?:go easy|less|lighter|smaller|fewer|cut back|hold back)\\b`,
 );
 /** Going without a meal, unless it is about a fast, which is the person's own choice. */
-const DROPS_A_MEAL = /\bskip(?:ping)? (?:\w+ )?(?:breakfast|lunch|dinner|meals?|snacks?)\b.*\b(?:since|because|after|to (?:balance|get back)|over|yesterday|tonight|today|tomorrow|enough)\b/;
+const DROPS_A_MEAL = /\bskip(?:ping)? (?:\w+ )?(?:breakfast|lunch|dinner|meals?|snacks?)\b.{0,200}\b(?:since|because|after|to (?:balance|get back)|over|yesterday|tonight|today|tomorrow|enough)\b/;
 const compensates = (sentence: string): boolean =>
   [...COMPENSATES, EATS_LESS_AFTER].some((pattern) => says(sentence, pattern)) || (says(sentence, DROPS_A_MEAL) && !/\bfast(?:s|ed|ing)?\b/.test(sentence));
 
@@ -113,9 +117,9 @@ function groundedIn(known: string): (n: Measured) => boolean {
 /** Words that make a clause about this person's own log, targets or plan, whatever else it says. */
 const OWN = new RegExp(
   [
-    "\\byou(?:ve| have| had)? (?:already |only |just |still |also |currently |so far |now )*(?:had|eaten|ate|logged|hit|reached|did|done|lifted|benched|squatted|deadlifted|pressed|rowed|ran|run|walked|burned|consumed|averaged|trained|completed|finished|went|got)\\b",
-    "\\byou(?:re| are| were) (?:currently |now |already |still |about |around |only |just |\\d)*(?:at|over|under|short|down|up|\\d)",
-    "\\byou(?:ve| have| had) (?:about |around |roughly |still |only |just |got |another |up to |exactly )*\\d",
+    "\\byou(?:ve| have| had)? (?:already |only |just |still |also |currently |so far |now ){0,5}(?:had|eaten|ate|logged|hit|reached|did|done|lifted|benched|squatted|deadlifted|pressed|rowed|ran|run|walked|burned|consumed|averaged|trained|completed|finished|went|got)\\b",
+    "\\byou(?:re| are| were) (?:currently |now |already |still |about |around |only |just ){0,4}(?:at|over|under|short|down|up|\\d)",
+    "\\byou(?:ve| have| had) (?:about |around |roughly |still |only |just |got |another |up to |exactly ){0,4}\\d",
     "\\b(?:left|remaining|so far|logged|to go)\\b",
     "\\byour (?:\\w+ ){0,3}?(?:targets?|goals?|totals?|average|intake|log|limit)\\b",
     "\\byour (?:\\w+ ){0,2}?(?:is|was|are|were|came|calls)\\b",
@@ -123,7 +127,7 @@ const OWN = new RegExp(
   ].join("|"),
 );
 /** Words that open a clause about the log unless it is advice. */
-const DAY_IN_THE_LOG = /\b(?:yesterday|today|last (?:time|week|night)|this week|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b.*\b(?:was|were|is|came|totall?ed|shows?|had|has|calls)\b/;
+const DAY_IN_THE_LOG = /\b(?:yesterday|today|last (?:time|week|night)|this week|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b.{0,200}\b(?:was|were|is|came|totall?ed|shows?|had|has|calls)\b/;
 const ADVICE = /\b(?:try|aim|add|adding|eat|go for|choose|pick|grab|pair|include|could|would|might|can|should|id|youd|such as|like|for example|contains?|provides?|gives?|has|have|usually|typical\w*|most|people|per|each|every|if|gets? you|help\w*|cover\w*)\b|^an? \w/;
 
 /** Clauses, so "you have 54 g left, and a chicken breast has about 35 g" is judged one part at a time. */
@@ -152,7 +156,7 @@ const QUIET_NUMBERS = new RegExp(
     `${NUMBER} ?%|\\b${NUMBER} percent\\b`,
     // A calorie, weight or macro number without its unit: "you have 1390 left".
     `\\b(?:left|remaining|target|goal|weigh\\w*|calories?|kcal|protein|carbs|fat|bmi)\\b[^.\\d]{0,25}\\b(?!911\\b|988\\b)\\d`,
-    `\\b(?!911\\b|988\\b)\\d+(?:\\.\\d+)? (?:left|remaining|of (?:protein|carbs|fat))\\b`,
+    `\\b(?!911\\b|988\\b)${NUMBER} (?:left|remaining|of (?:protein|carbs|fat))\\b`,
     "\\b(?!911\\b|988\\b)\\d{3,}\\b",
     `\\b${NUMBER_WORD}(?: |-)(?:\\w+ ){0,2}?(?:${KCAL}|grams?|pounds?|kilos?|kilograms?|ounces?)\\b`,
   ].join("|"),

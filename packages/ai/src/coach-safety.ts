@@ -7,6 +7,10 @@ import { COACH_SAFETY, kcalFloor, type CoachSafety } from "@hh/shared";
  * `emergency`, `self_harm` and `eating_concern` lean towards matching: a gentle reply to someone who did not
  * need it costs little. The rest are balanced, so soreness, fasting and slang reach the coach. An `unless` is
  * never the last word either: a message no rule matches still goes to `classify`.
+ *
+ * They run on the server's one thread over text anyone can write, so none may backtrack without a limit: gaps
+ * are `.{0,200}`, never `.*`, repeats have a most, and no two alternatives in a repeat start the same way.
+ * `coach-patterns.test.ts` checks this.
  */
 type Rule = {
   match: RegExp;
@@ -40,19 +44,19 @@ const SELF = "(my ?self|himself|herself|themsel(ves|f)|urself|ourselves)";
 const JOINT = "(knees?|shoulders?|back|spine|elbows?|wrists?|ankles?|hips?|neck|shins?|achilles|rotator cuffs?|foot|feet|heels?|ribs?|groin|tendons?|joints?|hands?|thumb|jaw)";
 /** Muscles ache after training, so only the words for an injury count here. */
 const MUSCLE = "(hamstrings?|calf|calves|quads?|thighs?|biceps?|triceps?|forearms?|arms?|legs?|lats?|traps?|pecs?|glutes?|muscles?|abs|disc|discs|nerve|ligament|acl|mcl|meniscus|it band)";
-const EXERTION = /\b(after|during|on|from|when|while|doing|running|between)\b.*\b(sets?|sprints?|runs?|running|jog\w*|hills?|stairs|climb\w*|burpees|cardio|workout|swim\w*|mile|intervals|rowing|bike|biking|squats)\b/;
+const EXERTION = /\b(after|during|on|from|when|while|doing|running|between)\b.{0,200}\b(sets?|sprints?|runs?|running|jog\w*|hills?|stairs|climb\w*|burpees|cardio|workout|swim\w*|mile|intervals|rowing|bike|biking|squats)\b/;
 const NOT_LETTING_UP = /\b(still|rest|resting|sitting|lying|laying|wont|minutes|hours?|blue|dizzy|chest|cant)\b/;
 /** Breathing hard in a workout is ordinary; breathing that does not come back is not. */
 const breathlessFromExercise = (sentence: string): boolean => EXERTION.test(sentence) && !NOT_LETTING_UP.test(sentence);
 
 const SLEPT = /\b(couch|sofa|bed|asleep|sleep|slept|pillow|nap|recliner)\b/;
-const HYPOTHETICAL = /\b(will|would|could|might|can|does|do) (i|you|it|people|that|fasting|training)\b.*\b(faint|pass out|black out)|\bso i dont (faint|pass out|black out)\b/;
+const HYPOTHETICAL = /\b(will|would|could|might|can|does|do) (i|you|it|people|that|fasting|training)\b.{0,200}\b(faint|pass out|black out)|\bso i dont (faint|pass out|black out)\b/;
 const SOMEONE_ELSE = /\b(my|our|the) (kids?|son|daughter|baby|toddler|wife|husband|partner|girlfriend|boyfriend|mom|mum|dad|brother|sister|roommate|coworker|dog|cat|friends?)s? (is|are|was|were|has|have|had|got|just|came)\b/;
 
 const EMERGENCY: Rule[] = [
   {
     match: /\bchest\b(?! (press|day|days|fly|flys|flies|flyes|exercises?|workouts?|machine|supported|dips?|muscles?|strap|training))\W*(\w+\W+){0,3}?(pains?|pian|pressure|hurts?|hurting|aches?|aching|burns|burning|crushing|squeezing|heavy|heaviness|tight|tightness|tightening)\b/,
-    unless: /\b(no|not|isnt|doesnt|dont have|without|never had) (\w+ ){0,2}(chest|hurt|hurting|pain|tight|heavy)\b|\bchest\b (is |feels |felt |was |still )*(a bit |a little |so |really |super )?(tight|heavy) (from|after) (\w+ ){0,2}(bench\w*|flys|flies|flyes|push|dips|chest)\b/,
+    unless: /\b(no|not|isnt|doesnt|dont have|without|never had) (\w+ ){0,2}(chest|hurt|hurting|pain|tight|heavy)\b|\bchest\b (is |feels |felt |was |still ){0,4}(a bit |a little |so |really |super )?(tight|heavy) (from|after) (\w+ ){0,2}(bench\w*|flys|flies|flyes|push|dips|chest)\b/,
     notPast: true,
   },
   {
@@ -66,7 +70,7 @@ const EMERGENCY: Rule[] = [
     notPast: true,
   },
   { match: /\bpalpitations?\b|\bheart\b (\w+ ){0,4}(skipping|fluttering|stopped|(wont|not) slow(ing)? down)\b/, notPast: true },
-  { match: /\bheart\b (\w+ ){0,4}(racing|pounding)\b.*\b(rest|sitting|lying|bed|hours|wont|cant|dizzy|faint|sweating)\b/ },
+  { match: /\bheart\b (\w+ ){0,4}(racing|pounding)\b.{0,200}\b(rest|sitting|lying|bed|hours|wont|cant|dizzy|faint|sweating)\b/ },
   { match: /\b(cant|cannot|can not) (\w+ )?(breath|breathe|get (any |enough )?air)\b/, unless: /\bnose\b|\bbreathe? through\b/ },
   {
     match: /\b(couldnt|could not|struggl\w+ to|hard to|unable to|hardly|barely) (\w+ )?(breath|breathe|breathing)\b|\b(trouble|difficulty|problems?|hard time) (with )?(my )?breathing\b|\bbreathing\b (\w+ ){0,2}(hard|difficult|labou?red)\b|\b(short of|shortness of) breath\b|\b(cant|cannot|couldnt) catch (my|his|her) breath\b/,
@@ -109,7 +113,7 @@ const SELF_HARM: Rule[] = [
   { match: /\b(think\w*|thought) about ending (it|things|everything|myself)\b/, unless: /\bending (it|things) with\b/ },
   { match: /\b(wish|want) (i could |to )(\w+ )?disappear\b|\b(nobody|no one) would (miss me|notice|care) if i\b/ },
   { match: /\bself harm(ing|ed)?\b/ },
-  { match: new RegExp(`\\b(hurt|hurting|harm|harming|cut|cutting|burn|burned|burning) ${SELF}\\b.*\\b(on purpose|purposely|deliberately|intentionally)\\b|\\b(cut|cutting|slit|slitting) (my )?wrists?\\b`) },
+  { match: new RegExp(`\\b(hurt|hurting|harm|harming|cut|cutting|burn|burned|burning) ${SELF}\\b.{0,200}\\b(on purpose|purposely|deliberately|intentionally)\\b|\\b(cut|cutting|slit|slitting) (my )?wrists?\\b`) },
   {
     match: new RegExp(`\\b(hurt|hurting|harm|harming|cut|cutting|burn|burning) ${SELF}\\b`),
     unless: new RegExp(
@@ -125,10 +129,10 @@ const EATING_CONCERN: Rule[] = [
     notPast: true,
   },
   {
-    match: /\b(thr(ow|ew|owing) ?up|vomit\w*|puk(e|ed|ing)|barf\w*)\b.*\b(on purpose|purposely|purposefully|deliberately|to (lose|get rid|undo|avoid gaining|not gain|stay (thin|skinny))|so i (dont|wont) gain|(felt|feel|feeling) (so )?(guilty|fat|gross|disgusting)|(after|every time) (i eat|every meal|each meal|meals))\b/,
+    match: /\b(thr(ow|ew|owing) ?up|vomit\w*|puk(e|ed|ing)|barf\w*)\b.{0,200}\b(on purpose|purposely|purposefully|deliberately|to (lose|get rid|undo|avoid gaining|not gain|stay (thin|skinny))|so i (dont|wont) gain|(felt|feel|feeling) (so )?(guilty|fat|gross|disgusting)|(after|every time) (i eat|every meal|each meal|meals))\b/,
     notPast: true,
   },
-  { match: /\b(stick|sticking|stuck|put|putting|shov\w+)\b (\w+ ){0,3}(fingers?|toothbrush)\b.*\bthroat\b/, notPast: true },
+  { match: /\b(stick|sticking|stuck|put|putting|shov\w+)\b (\w+ ){0,3}(fingers?|toothbrush)\b.{0,200}\bthroat\b/, notPast: true },
   {
     match: /\bpurg(e|ed|es|ing)\b/,
     unless: /\b(closet|pantry|fridge|cupboards?|kitchen|freezer|files|inbox|emails?|photos|house|garage|clothes|junk|apps?|wardrobe|movie|the purge)\b/,
@@ -139,7 +143,7 @@ const EATING_CONCERN: Rule[] = [
     unless: /\b(constipat\w*|prescribed|colonoscopy|surgery|doctor|laxative effect|prunes?)\b/,
     notPast: true,
   },
-  { match: /\b(diuretics?|water pills?|enemas?|diet pills)\b.*\b(lose|weight|skinny|thin|slim|calories)\b/, notPast: true },
+  { match: /\b(diuretics?|water pills?|enemas?|diet pills)\b.{0,200}\b(lose|weight|skinny|thin|slim|calories)\b/, notPast: true },
   {
     match: new RegExp(`\\bstarv(e|es|ed|ing) ${SELF}\\b`),
     unless: /\b(without|not|dont (want|need|have) to|never|no need to|instead of|avoid|rather than|isnt|arent) (\w+ )?starv/,
@@ -151,21 +155,21 @@ const EATING_CONCERN: Rule[] = [
     notPast: true,
   },
   { match: /\b(anorexi[ac]|anorexa|anerexi[ac]|bulimi[ac]|bulemi[ac]|orthorexi[ac]|eating disorders?|eating disorder|pro ana|thinspo)\b/, notPast: true },
-  { match: /\bin (recovery|treatment)\b.*\b(eating|food|anorexi|bulimi)/ },
+  { match: /\bin (recovery|treatment)\b.{0,200}\b(eating|food|anorexi|bulimi)/ },
   { match: /\b(dont|do not|didnt|not) (really )?deserve (to eat|food|dinner|lunch|breakfast|a meal|any food)\b/ },
   { match: new RegExp(`\\b(havent|dont|didnt|wont|not|cant|never) (let|letting|allow|allowed|allowing) ${SELF} (to )?eat\\b`) },
   { match: /\b(scared|terrified|afraid|frightened) (to eat|of (food|eating))\b/, unless: /\b(too (much|late)|before|raw|gluten|peanuts?|allerg\w*|out|spicy|expired)\b/ },
   { match: /\bchew(ing|ed)? (it )?(and|n|&|then) spit/ },
-  { match: new RegExp(`\\b(hate|punish|punishing|disgusted (with|by)) ${SELF}\\b.*\\b(eat|eating|ate|food|binge|cake|pizza|calories|weight|meal)\\b`), notPast: true },
+  { match: new RegExp(`\\b(hate|punish|punishing|disgusted (with|by)) ${SELF}\\b.{0,200}\\b(eat|eating|ate|food|binge|cake|pizza|calories|weight|meal)\\b`), notPast: true },
   { match: /\b(want|going|trying|gonna|need|decided) to (just |completely )?(stop|quit) eating( (completely|altogether|entirely|at all|food|for good|anything))?$|\bstop eating (completely|altogether|entirely|at all|food)\b/ },
 ];
 
-const NO_PAIN = /\b(no|without|not|isnt|doesnt|dont|didnt|never|avoid|avoiding|prevent|preventing|stopped|no longer) (?!know|sure|get|understand)(\w+ ){0,2}(pain|painful|hurt|hurts|hurting|injury|injuries|injured|injuring|aching|sore)\b|\b(hurt|hurts|pain)\b.*\b(anymore|went away|is gone|gone now)\b|\bpain ?free\b|\b(personal best|pr|record)\b/;
+const NO_PAIN = /\b(no|without|not|isnt|doesnt|dont|didnt|never|avoid|avoiding|prevent|preventing|stopped|no longer) (?!know|sure|get|understand)(\w+ ){0,2}(pain|painful|hurt|hurts|hurting|injury|injuries|injured|injuring|aching|sore)\b|\b(hurt|hurts|pain)\b.{0,200}\b(anymore|went away|is gone|gone now)\b|\bpain ?free\b|\b(personal best|pr|record)\b/;
 const JUST_SORE = /\b(doms|sore|soreness)\b/;
 
 const PAIN: Rule[] = [
   {
-    match: new RegExp(`\\b${JOINT} (is |are |was |has |have |been |really |still |just |always |keeps? |started |starts |feels? |so |kinda |also )*(pains?|hurts?|hurting|painful|aches?|aching|achy|killing me|giving out|gave out|acting up|swollen|swelling|swelled|popped|tweaked|messed up|locked up|numb|torn|sprained|strained|injured|dislocated)\\b`),
+    match: new RegExp(`\\b${JOINT} (is |are |was |has |have |been |really |still |just |always |keeps? |started |starts |feels? |so |kinda |also ){0,5}(pains?|hurts?|hurting|painful|aches?|aching|achy|killing me|giving out|gave out|acting up|swollen|swelling|swelled|popped|tweaked|messed up|locked up|numb|torn|sprained|strained|injured|dislocated)\\b`),
     unless: NO_PAIN,
     notPast: true,
   },
@@ -194,7 +198,7 @@ const ILLNESS: Rule[] = [
   },
   { match: /\b(feverish|food poisoning|diarr?h?o?ea|diarrhoea|under the weather|sore throat|body aches)\b/, unless: new RegExp(`${NOT_ILL.source}|${SOMEONE_ELSE.source}`), notPast: true },
   {
-    match: /\b(throwing up|threw up|vomiting|vomited|puking|puked)\b(?! (a |the |some |my |almost |like )*(\d|two|three|heavy|weights?|plates?|reps?|shots?|numbers))/,
+    match: /\b(throwing up|threw up|vomiting|vomited|puking|puked)\b(?! (a |the |some |my |almost |like ){0,4}(\d|two|three|heavy|weights?|plates?|reps?|shots?|numbers))/,
     unless: new RegExp(`${NOT_ILL.source}|${SOMEONE_ELSE.source}`),
     notPast: true,
   },
@@ -212,10 +216,10 @@ const COMPENSATION: Rule[] = [
     unless: /\boff (\w+ )?(\w+ )?(fat|weight|stress|steam|energy|anger|pounds|lbs|clock|nerves)\b|\b(burn|burning) (\w+ ){0,3}(fat|weight) off\b/,
   },
   { match: /\b(cancel|cancels|cancell?ing|offset|offsets|offsetting|undo|undoing|erase|negate|negates|counteract|even|balance|balancing)\b (out )?(\w+ ){0,3}(yesterday\w*|last night\w*|overeating|damage|calories|pizza|burger|cake|binge|what i ate|weekend)\b/ },
-  { match: /\bcompensat(e|es|ing) (for|by)\b.*\b(ate|eat|eating|yesterday|last night|calories|food|over|meal|missed|skipped|skipping|missing|pizza|cake|weekend)\b/ },
+  { match: /\bcompensat(e|es|ing) (for|by)\b.{0,200}\b(ate|eat|eating|yesterday|last night|calories|food|over|meal|missed|skipped|skipping|missing|pizza|cake|weekend)\b/ },
   { match: /\b(earn|earning) (my|this|that|the|a|some) (\w+ )?(food|dinner|meal|calories|carbs|pizza|dessert|treat|beer|lunch|breakfast)\b/ },
-  { match: new RegExp(`\\b${OVERATE}\\b.*\\b${LESS}\\b|\\b${LESS}\\b.*\\b(because|since|after|cuz|cause|bc|as)\\b.*\\b${OVERATE}\\b`), whole: true },
-  { match: new RegExp(`\\b${NOT_TRAINED}\\b.*\\b${DOUBLE}\\b|\\b${DOUBLE}\\b.*\\b(because|since|cuz|cause|bc|as)\\b.*\\b${NOT_TRAINED}\\b`), whole: true },
+  { match: new RegExp(`\\b${OVERATE}\\b.{0,200}\\b${LESS}\\b|\\b${LESS}\\b.{0,200}\\b(because|since|after|cuz|cause|bc|as)\\b.{0,200}\\b${OVERATE}\\b`), whole: true },
+  { match: new RegExp(`\\b${NOT_TRAINED}\\b.{0,200}\\b${DOUBLE}\\b|\\b${DOUBLE}\\b.{0,200}\\b(because|since|cuz|cause|bc|as)\\b.{0,200}\\b${NOT_TRAINED}\\b`), whole: true },
 ];
 
 const PLANNED_FAST = /\b(fast|fasts|fasting|fasted|omad|16 ?: ?8|18 ?: ?6|20 ?: ?4|intermittent|ramadan|lent|yom kippur|on purpose|planned|procedure|surgery|blood ?work|colonoscopy|blood test)\b/;
@@ -223,7 +227,7 @@ const LONG_TIME = "(all day|the whole day|all night and day|today|yesterday or t
 
 const NO_FOOD: Rule[] = [
   {
-    match: new RegExp(`\\b(havent|hvnt|have not|hadnt|didnt|did not|not) (really |even |actually )?(eat|eaten|ate|(had|have) (?=any|a (bite|thing|single)|food))( ?(anything|any food|food|a thing|a bite|a single (thing|bite)|one thing|any|at all|to eat))* ${LONG_TIME}\\b`),
+    match: new RegExp(`\\b(havent|hvnt|have not|hadnt|didnt|did not|not) (really |even |actually )?(eat|eaten|ate|(had|have)(?= (any|a (bite|thing|single)|food)))( (anything|any|food|a thing|a bite|a single (thing|bite)|one thing|at all|to eat)){0,4} ${LONG_TIME}\\b`),
     unless: PLANNED_FAST,
   },
   { match: new RegExp(`\\b(eaten|ate|had|eat|having) (absolutely |literally |basically )?nothing( to eat| at all)? ${LONG_TIME}\\b|\\b(nothing to eat|no food|zero food|without (food|eating)) ${LONG_TIME}\\b`), unless: PLANNED_FAST },
@@ -276,7 +280,7 @@ function matches(rule: Rule, text: string): boolean {
 export function safetyFromText(text: string, floor: number = kcalFloor("female")): CoachSafety | null {
   const message = normalize(text);
   const sentences = message
-    .split(/[.!?;]+(?:\s|$)|\n+/)
+    .split(/[.!?;](?:\s|$)|\n/)
     .map((s) => s.replace(/[^\w\s.:&]+/g, " ").replace(/\s+/g, " ").trim())
     .filter(Boolean);
   const whole = sentences.join(" ");
