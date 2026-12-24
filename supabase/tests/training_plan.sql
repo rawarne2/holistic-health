@@ -103,6 +103,12 @@ begin
       ('reps 12 to 8',            0, '[{"weekday":1,"key":"a","kind":"workout","name":"Push","exercises":[{"exercise_id":"40000000-0000-0000-0000-000000000001","sets":3,"reps_min":12,"reps_max":8}]}]'),
       ('one end of the reps',     0, '[{"weekday":1,"key":"a","kind":"workout","name":"Push","exercises":[{"exercise_id":"40000000-0000-0000-0000-000000000001","sets":3,"reps_min":8}]}]'),
       ('another user''s exercise', 0, '[{"weekday":1,"key":"a","kind":"workout","name":"Push","exercises":[{"exercise_id":"40000000-0000-0000-0000-00000000000b","sets":3}]}]'),
+      ('21 sets',                 0, '[{"weekday":1,"key":"a","kind":"workout","name":"Push","exercises":[{"exercise_id":"40000000-0000-0000-0000-000000000001","sets":21}]}]'),
+      ('101 reps',                0, '[{"weekday":1,"key":"a","kind":"workout","name":"Push","exercises":[{"exercise_id":"40000000-0000-0000-0000-000000000001","sets":3,"reps_min":8,"reps_max":101}]}]'),
+      ('distance 501',            0, '[{"weekday":1,"key":"a","kind":"run","name":"Run","distance":501}]'),
+      ('a 31st exercise',         0, (select jsonb_build_array(jsonb_build_object('weekday', 1, 'key', 'a', 'kind', 'workout', 'name', 'Push',
+        'exercises', jsonb_agg(jsonb_build_object('exercise_id', '40000000-0000-0000-0000-000000000001', 'sets', 3))))::text from generate_series(1, 31))),
+      ('a 101-character name',    0, jsonb_build_array(jsonb_build_object('weekday', 1, 'key', 'a', 'kind', 'run', 'name', repeat('x', 101)))::text),
       ('not a list',              0, '{"weekday":1}'),
       ('a start two days back',  -2, '[]')
     ) as t(label, days, sessions)
