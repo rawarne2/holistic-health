@@ -1,0 +1,251 @@
+import {
+  isActive,
+  moveDays,
+  openSessions,
+  sessionsForDay,
+  sessionSummary,
+  type DaySession,
+  type LoggedSet,
+  type PlanChange,
+  type TrainingPlan,
+} from '@hh/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+
+import { Button } from '@/components/button';
+import { Chip } from '@/components/chip';
+import { IconButton } from '@/components/icon-button';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { TextLink } from '@/components/workout/exercise-choices';
+import { Radius, Spacing } from '@/constants/theme';
+import { newWorkoutKey, useWorkout } from '@/ctx/workout';
+import { dayFromKey, dayName } from '@/lib/day';
+import { loggedForPlan, planQuery, removePlanChange, savePlanChange } from '@/lib/plan';
+import { awayFrom, findChange, sessionDetail, withChange, type ChangeId } from '@/lib/plan-logic';
+import { lastSets, type LoggedWorkout } from '@/lib/workouts';
+
+const nameOf = (day: string) => dayName(dayFromKey(day));
+/** Unique within a day: a moved session keeps the date it was planned for. */
+const idOf = ({ plannedFor, session }: DaySession) => `${plannedFor} ${session.key}`;
+
+type Props = {
+  /** The day shown, "YYYY-MM-DD". Give the component this as its `key` too: what it remembers belongs to one day. */
+  day: string;
+  plan: TrainingPlan;
+  /** The day's workouts, in start order. */
+  logged: LoggedWorkout[];
+  /** `day` is today: cards with Start, move and skip. Otherwise one quiet line for each session not logged. */
+  today: boolean;
+};
+
+/** The sessions the weekly plan has for a day that no logged workout has closed yet. */
+export function PlanCards({ day, plan, logged, today }: Props) {
+  const open = openSessions(sessionsForDay(plan, day).sessions, logged.map(loggedForPlan));
+  if (today) return <TodayCards day={day} plan={plan} open={open} />;
+  return open.map((planned) => (
+    <ThemedText key={idOf(planned)} type="small" themeColor="textSecondary">
+      Planned: {sessionSummary(planned.session)}
+    </ThemedText>
+  ));
+}
+
+function TodayCards({ day, plan, open }: { day: string; plan: TrainingPlan; open: DaySession[] }) {
+  const start = useStart();
+  const change = useChangePlan();
+  // Sessions moved here from another day, then moved on or skipped: their quiet line needs remembering.
+  const [leftHere, setLeftHere] = useState<DaySession[]>([]);
+
+  function changeSession(planned: DaySession, movedTo: string | null) {
+    if (planned.plannedFor !== day) {
+      setLeftHere((current) => [...current.filter((left) => idOf(left) !== idOf(planned)), planned]);
+    }
+    const id = { date: planned.plannedFor, session_key: planned.session.key };
+    change.mutate({ id, change: { ...id, moved_to: movedTo } });
+  }
+
+  return (
+    <>
+      {open.map((planned) => (
+        <SessionCard
+          key={idOf(planned)}
+          planned={planned}
+          day={day}
+          starting={start.starting}
+          onStart={() => void start.start(planned)}
+          onChange={(movedTo) => changeSession(planned, movedTo)}
+        />
+      ))}
+      {awayFrom(plan, day, leftHere).map((away) => {
+        const text = `${away.session.name} ${away.movedTo ? `moved to ${nameOf(away.movedTo)}` : 'skipped'}`;
+        return (
+          <View key={idOf(away)} style={styles.away}>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.grow}>
+              {text}
+            </ThemedText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Undo, ${text}`}
+              hitSlop={Spacing.two}
+              onPress={() => change.mutate({ id: { date: away.plannedFor, session_key: away.session.key }, change: null })}>
+              <ThemedText type="linkPrimary">Undo</ThemedText>
+            </Pressable>
+          </View>
+        );
+      })}
+      {change.isError ? <ThemedText themeColor="danger">{change.error.message}</ThemedText> : null}
+    </>
+  );
+}
+
+type CardProps = {
+  planned: DaySession;
+  day: string;
+  /** A workout is being set up: Start waits. */
+  starting: boolean;
+  onStart: () => void;
+  /** Move to another day, or skip (null). */
+  onChange: (movedTo: string | null) => void;
+};
+
+function SessionCard({ planned, day, starting, onStart, onChange }: CardProps) {
+  const [moving, setMoving] = useState(false);
+  const { session, plannedFor } = planned;
+  const rest = session.kind === 'rest';
+  const name = rest ? sessionSummary(session) : session.name;
+  const detail = sessionDetail(session);
+  const days = moveDays(plannedFor, day);
+
+  function openMenu() {
+    Alert.alert(name, undefined, [
+      ...(days.length > 0 ? [{ text: 'Move to another day', onPress: () => setMoving(true) }] : []),
+      { text: 'Skip', onPress: () => onChange(null) },
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  }
+
+  return (
+    <ThemedView type="backgroundElement" style={styles.card}>
+      <View style={rest ? null : styles.besideMenu}>
+        <ThemedText type="heading">{name}</ThemedText>
+        {detail ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {detail}
+          </ThemedText>
+        ) : null}
+        {plannedFor !== day ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Moved from {nameOf(plannedFor)}
+          </ThemedText>
+        ) : null}
+      </View>
+      {moving ? (
+        <View style={styles.move}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Move to
+          </ThemedText>
+          <View style={styles.days}>
+            {days.map((to) => (
+              <Chip key={to} label={nameOf(to)} selected={false} onPress={() => onChange(to)} />
+            ))}
+          </View>
+          <TextLink label="Cancel" onPress={() => setMoving(false)} />
+        </View>
+      ) : session.kind === 'workout' ? (
+        <Button label="Start" icon="play.fill" kind="energy" disabled={starting} onPress={onStart} />
+      ) : null}
+      {rest ? null : (
+        <View style={styles.more}>
+          <IconButton
+            icon={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
+            label={`More for ${name}`}
+            onPress={openMenu}
+          />
+        </View>
+      )}
+    </ThemedView>
+  );
+}
+
+/** Sets up a planned workout, ready to start, and opens it. */
+function useStart() {
+  const { workout, dispatch } = useWorkout();
+  const active = isActive(workout);
+  // False once a workout is running or ready, or the cards are gone (another day): a start still loading is dropped.
+  const canStart = useRef(false);
+  useEffect(() => {
+    canStart.current = !active;
+    return () => {
+      canStart.current = false;
+    };
+  }, [active]);
+
+  // Set synchronously on tap, so a quick double tap starts once.
+  const startingRef = useRef(false);
+  const [starting, setStarting] = useState(false);
+
+  async function start({ session }: DaySession) {
+    if (startingRef.current || !canStart.current) return;
+    startingRef.current = true;
+    setStarting(true);
+    let last = new Map<string, LoggedSet[]>();
+    try {
+      last = await lastSets(session.exercises.map(({ exercise }) => exercise.id));
+    } catch {
+      // Last time is only a prefill: start without it rather than not at all.
+    }
+    startingRef.current = false;
+    setStarting(false);
+    if (!canStart.current) return;
+    canStart.current = false;
+    dispatch({
+      type: 'planFrom',
+      name: session.name,
+      exercises: session.exercises.map(({ exercise, ...plan }) => ({ exercise, lastTime: last.get(exercise.id) ?? [], plan })),
+      newKey: newWorkoutKey,
+    });
+    router.push('/workout');
+  }
+
+  return { start, starting };
+}
+
+const CHANGE_KEY = ['plan-change'];
+
+/** Moves, skips or (with a null change) undoes. Shown at once, and put back as it was if saving fails. */
+function useChangePlan() {
+  const queryClient = useQueryClient();
+  const { queryKey } = planQuery;
+  return useMutation({
+    mutationKey: CHANGE_KEY,
+    // One at a time, so a quick Undo reaches the server after the change it undoes.
+    scope: { id: 'plan-change' },
+    mutationFn: ({ id, change }: { id: ChangeId; change: PlanChange | null }) =>
+      change ? savePlanChange(change) : removePlanChange(id.date, id.session_key),
+    onMutate: async ({ id, change }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const plan = queryClient.getQueryData<TrainingPlan>(queryKey);
+      if (plan) queryClient.setQueryData(queryKey, withChange(plan, id, change));
+      return { before: plan ? findChange(plan, id) : null };
+    },
+    onError: (_error, { id }, context) => {
+      queryClient.setQueryData<TrainingPlan>(queryKey, (plan) => plan && withChange(plan, id, context?.before ?? null));
+    },
+    onSettled: () => {
+      // Only after the last one: a refresh in between would briefly show the plan without a change still waiting.
+      if (queryClient.isMutating({ mutationKey: CHANGE_KEY }) === 1) void queryClient.invalidateQueries({ queryKey });
+    },
+  });
+}
+
+const styles = StyleSheet.create({
+  card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.three },
+  besideMenu: { paddingRight: Spacing.five },
+  more: { position: 'absolute', top: Spacing.two, right: Spacing.two },
+  move: { gap: Spacing.two, alignItems: 'flex-start' },
+  days: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  away: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three },
+  grow: { flex: 1 },
+});

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { AddToDay } from '@/components/day/add-to-day';
+import { PlanCards } from '@/components/day/plan-cards';
 import { TotalsCard } from '@/components/day/totals-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -20,6 +21,7 @@ import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { useTheme } from '@/hooks/use-theme';
 import { addDays, clampToToday, dayFromKey, dayKey, dayName, dayRange, isToday } from '@/lib/day';
 import { deleteMeal, mealsForDay, type Meal } from '@/lib/meals';
+import { planQuery } from '@/lib/plan';
 import { targetsQuery } from '@/lib/targets';
 import { deleteWorkout, workoutsBetween, type LoggedWorkout } from '@/lib/workouts';
 
@@ -52,7 +54,7 @@ type Props = {
   onChangeDate: (date: Date) => void;
   /**
    * The Today tab's extras, shown only while the day is today: the running or ready workout card,
-   * Same as last time, Log food and Start workout in the empty state, and Set daily targets before you have any.
+   * the plan's cards, Same as last time, Log food and Start workout in the empty state, and Set daily targets before you have any.
    */
   showTodayExtras: boolean;
   /** Runs before a past day's Add to sends you to the Food tab, e.g. to close the history screen. */
@@ -81,6 +83,14 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
   const workouts = useQuery(workoutsQuery(date));
   // Not loaded, or failed: the card shows plain totals. Targets never hide the day.
   const targets = useQuery(targetsQuery);
+  // The same for the plan: without it the day just shows no planned sessions.
+  const plan = useQuery(planQuery);
+
+  // Finishing a workout clears it before the day's workouts have reloaded. Hold today's plan back until they
+  // have, or the session just done would flash up again.
+  const [holdPlan, setHoldPlan] = useState(active);
+  if (active && !holdPlan) setHoldPlan(true);
+  else if (!active && holdPlan && !workouts.isFetching) setHoldPlan(false);
 
   // The day before is the likeliest next stop (a swipe right), so load it ahead.
   // Keyed by the day, so a new Date for the same day loads nothing.
@@ -261,6 +271,10 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
                 </ThemedText>
               </ThemedView>
             </Pressable>
+          ) : null}
+
+          {plan.data && workouts.data && (!onToday || (todayExtras && !holdPlan)) ? (
+            <PlanCards key={key} day={key} plan={plan.data} logged={visibleWorkouts} today={onToday} />
           ) : null}
 
           {meals.isPending || workouts.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}

@@ -1,4 +1,4 @@
-import { kindOf, type Exercise, type SessionExercise, type SetValues } from '@hh/shared';
+import { kindOf, plannedSetsText, type Exercise, type SessionExercise, type SetValues } from '@hh/shared';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
@@ -42,7 +42,7 @@ type Props = {
   onOpenPicker: () => void;
 };
 
-/** One exercise of the workout: last time, its logged sets, and the next set to log. */
+/** One exercise of the workout: its plan, last time, its logged sets, and the next set to log. */
 export function ExerciseCard({
   exercise,
   busy,
@@ -95,6 +95,11 @@ export function ExerciseCard({
         />
       ) : (
         <>
+          {exercise.plan ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Plan: {plannedSetsText(exercise.plan, kindOf(exercise))}
+            </ThemedText>
+          ) : null}
           <ThemedText type="small" themeColor="textSecondary">
             Last time: {lastTimeText(exercise)}
           </ThemedText>
