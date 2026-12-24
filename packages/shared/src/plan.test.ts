@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Exercise, ExerciseKind } from "./exercise";
 import {
   addDaysToKey,
+  currentWeek,
   emptyWeek,
   moveDays,
   openSessions,
@@ -134,6 +135,14 @@ describe("sessionsForDay", () => {
     expect(sessionsForDay(skipped, "2026-12-30").sessions.map((s) => s.session.key)).toEqual(["l"]);
   });
 
+  it("ignores a move or a skip of rest", () => {
+    for (const moved_to of ["2026-12-25", null]) {
+      const changed = plan({ changes: [{ date: "2026-12-17", session_key: "r", moved_to }] });
+      expect(sessionsForDay(changed, "2026-12-17")).toEqual({ sessions: [own(rest, "2026-12-17")], away: [] });
+      expect(sessionsForDay(changed, "2026-12-25")).toEqual({ sessions: [], away: [] });
+    }
+  });
+
   describe("the day is edited after its session was moved", () => {
     const changes = [{ date: "2026-12-23", session_key: "l", moved_to: "2026-12-25" }];
 
@@ -194,7 +203,8 @@ describe("openSessions", () => {
 
   it("gives every name its match before anything closes by type", () => {
     const core = own(session("c", "Core"), day);
-    expect(openSessions([lift, core], [lifted(), lifted("Push day")])).toEqual([]);
+    // Taken one workout at a time, the unnamed lift would close Push day and leave Core open.
+    expect(openSessions([lift, core], [lifted(), ran("Push day")])).toEqual([]);
   });
 
   it("lets two lifts close one workout only, leaving the run", () => {
@@ -229,15 +239,29 @@ describe("moveDays", () => {
   });
 });
 
-describe("weekWithDay", () => {
-  it("is six empty days and the new one with no plan", () => {
-    expect(weekWithDay({ versions: [], changes: [] }, "2026-12-23", 3, [pull])).toEqual(week({ 3: [pull] }));
+describe("currentWeek", () => {
+  it("is seven empty days with no plan", () => {
+    expect(currentWeek({ versions: [], changes: [] })).toEqual(emptyWeek());
   });
 
-  it("keeps the other days of the version that applies today", () => {
-    expect(weekWithDay(plan(), "2026-12-23", 1, [easyRun, push])).toEqual(week({ 1: [easyRun, push], 3: [pull], 4: [rest] }));
-    expect(weekWithDay(plan(), "2026-12-24", 1, [])).toEqual(week({ 3: second.days[2], 4: [rest] }));
-    expect(first.days[0]).toEqual([push]);
+  it("is the newest version, even one that starts after today, in any order", () => {
+    // Saved as "tomorrow", then seen from a time zone further west.
+    const ahead: PlanVersion = { effective_from: "2099-01-01", days: week({ 5: [yoga] }) };
+    expect(currentWeek({ versions: [first, ahead, second], changes: [] })).toEqual(ahead.days);
+    expect(currentWeek({ versions: [first, second], changes: [] })).toEqual(second.days);
+  });
+});
+
+describe("weekWithDay", () => {
+  it("is six empty days and the new one with no plan", () => {
+    expect(weekWithDay({ versions: [], changes: [] }, 3, [pull])).toEqual(week({ 3: [pull] }));
+  });
+
+  it("keeps the other days of the newest version", () => {
+    expect(weekWithDay(plan({ versions: [first, second] }), 1, [easyRun, push])).toEqual(
+      week({ 1: [easyRun, push], 3: second.days[2], 4: [rest] }),
+    );
+    expect(second.days[0]).toEqual([push]);
   });
 });
 

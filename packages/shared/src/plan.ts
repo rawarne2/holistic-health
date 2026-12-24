@@ -50,15 +50,16 @@ export type DaySession = { session: PlanSession; plannedFor: string };
 const plannedOn = (plan: TrainingPlan, day: string): PlanSession[] =>
   targetForDay(plan.versions, day)?.days[weekdayOf(day) - 1] ?? [];
 
-/** `sessions` are the day's; `away` are the ones planned for this day and then moved or skipped. */
-export function sessionsForDay(
-  plan: TrainingPlan,
-  day: string,
-): { sessions: DaySession[]; away: { session: PlanSession; movedTo: string | null }[] } {
+/** A session the plan has on a day that was then moved to `movedTo`, or skipped (null). */
+export type AwaySession = { session: PlanSession; movedTo: string | null };
+
+/** `sessions` are the day's; `away` are the ones planned for this day and then moved or skipped. Rest stays where it is. */
+export function sessionsForDay(plan: TrainingPlan, day: string): { sessions: DaySession[]; away: AwaySession[] } {
   const sessions: DaySession[] = [];
-  const away: { session: PlanSession; movedTo: string | null }[] = [];
+  const away: AwaySession[] = [];
   for (const session of plannedOn(plan, day)) {
-    const change = plan.changes.find((c) => c.date === day && c.session_key === session.key);
+    const change =
+      session.kind === "rest" ? undefined : plan.changes.find((c) => c.date === day && c.session_key === session.key);
     if (change) away.push({ session, movedTo: change.moved_to });
     else sessions.push({ session, plannedFor: day });
   }
@@ -66,7 +67,7 @@ export function sessionsForDay(
     .filter((c) => c.moved_to === day)
     .sort((a, b) => a.date.localeCompare(b.date))
     .flatMap((c): DaySession[] => {
-      const session = plannedOn(plan, c.date).find((s) => s.key === c.session_key);
+      const session = plannedOn(plan, c.date).find((s) => s.key === c.session_key && s.kind !== "rest");
       return session ? [{ session, plannedFor: c.date }] : [];
     });
   if (arrived.length === 0) return { sessions, away };
@@ -105,10 +106,20 @@ export function moveDays(plannedFor: string, today: string): string[] {
   return days;
 }
 
-/** The week to save when `weekday`'s sessions change: the version that applies on `today`, with that day replaced. */
-export function weekWithDay(plan: TrainingPlan, today: string, weekday: number, sessions: PlanSession[]): PlanSession[][] {
-  const week = targetForDay(plan.versions, today)?.days ?? emptyWeek();
-  return week.map((day, i) => (i === weekday - 1 ? sessions : day));
+/** A day after any version, so `targetForDay` picks the newest. */
+const LAST_DAY = "9999-12-31";
+
+/**
+ * The week being edited: the newest version's days, even if it starts after today (saved before flying west).
+ * Saving drops any later version, so building on an older one would lose it.
+ */
+export function currentWeek(plan: TrainingPlan): PlanSession[][] {
+  return targetForDay(plan.versions, LAST_DAY)?.days ?? emptyWeek();
+}
+
+/** The week to save when `weekday`'s sessions change: the current week with that day replaced. */
+export function weekWithDay(plan: TrainingPlan, weekday: number, sessions: PlanSession[]): PlanSession[][] {
+  return currentWeek(plan).map((day, i) => (i === weekday - 1 ? sessions : day));
 }
 
 /** The versions once `saved` is stored: it replaces its own day's version and any later one. Newest first. */
