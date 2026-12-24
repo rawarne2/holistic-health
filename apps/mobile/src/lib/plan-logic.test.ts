@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
-import type { Exercise, PlanSession, TrainingPlan } from '@hh/shared';
+import { sessionsForDay, type Exercise, type PlanSession, type TrainingPlan } from '@hh/shared';
 
-import { awayFrom, loggedForPlan, sessionDetail, toSessionRows, toTrainingPlan, withChange } from './plan-logic';
+import { awayFrom, loggedForPlan, sessionDetail, toSessionRows, toTrainingPlan, undoChange, withChange } from './plan-logic';
 
 const exerciseRow = (id: string, owner_id: string | null = null) => ({
   id,
@@ -158,12 +158,29 @@ describe('changes to one week', () => {
     expect(awayFrom(skipped, wed, [])).toEqual([{ session: days[2][0], plannedFor: wed, movedTo: null }]);
   });
 
-  it('lists a session moved here only once it has left again, and not after Undo', () => {
+  it('lists a session moved here only once it has left again', () => {
     const here = [{ session: days[2][0], plannedFor: wed }];
     const arrived = withChange(plan, push, { ...push, moved_to: fri });
     expect(awayFrom(arrived, fri, here)).toEqual([]);
     const skipped = withChange(arrived, push, { ...push, moved_to: null });
     expect(awayFrom(skipped, fri, here)).toEqual([{ session: days[2][0], plannedFor: wed, movedTo: null }]);
-    expect(awayFrom(withChange(skipped, push, null), fri, here)).toEqual([]);
+  });
+
+  it('undoes a change to a session planned for the day by removing it', () => {
+    const skipped = withChange(plan, push, { ...push, moved_to: null });
+    const [away] = awayFrom(skipped, wed, []);
+    expect(undoChange(away, wed)).toBeNull();
+  });
+
+  it('brings a session moved here back to this day, not to the day it was planned for', () => {
+    const here = [{ session: days[2][0], plannedFor: wed }];
+    for (const movedTo of [null, '2026-12-27']) {
+      const left = withChange(plan, push, { ...push, moved_to: movedTo });
+      const [away] = awayFrom(left, fri, here);
+      const undone = withChange(left, push, undoChange(away, fri));
+      expect(undone.changes).toEqual([{ ...push, moved_to: fri }]);
+      expect(sessionsForDay(undone, fri).sessions).toEqual(here);
+      expect(awayFrom(undone, fri, here)).toEqual([]);
+    }
   });
 });

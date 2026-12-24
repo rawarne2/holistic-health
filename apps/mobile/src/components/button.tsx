@@ -7,6 +7,8 @@ import { useTheme } from '@/hooks/use-theme';
 
 type Props = {
   label: string;
+  /** What VoiceOver says when the label alone is unclear, e.g. "Start Push day". */
+  accessibilityLabel?: string;
   onPress: () => void;
   disabled?: boolean;
   /**
@@ -25,13 +27,13 @@ const LOOK: Record<NonNullable<Props['kind']>, { fill: ThemeColor | null; text: 
   energy: { fill: 'energy', text: 'onEnergy' },
 };
 
-export function Button({ label, onPress, disabled = false, kind = 'primary', icon }: Props) {
+export function Button({ label, accessibilityLabel = label, onPress, disabled = false, kind = 'primary', icon }: Props) {
   const theme = useTheme();
   const look = LOOK[kind];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

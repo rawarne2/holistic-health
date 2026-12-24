@@ -37,7 +37,7 @@ export async function savePlanChange(change: PlanChange): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-/** Undoes a move or skip: the session is back on the day the plan has it. */
+/** Removes a move or skip: the session is back on the day the plan has it. */
 export async function removePlanChange(date: string, sessionKey: string): Promise<void> {
   const userId = await signedInUserId();
   const { error } = await supabase

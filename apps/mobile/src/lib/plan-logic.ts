@@ -102,17 +102,24 @@ export function withChange(plan: TrainingPlan, id: ChangeId, change: PlanChange 
   return { ...plan, changes: change ? [...others, change] : others };
 }
 
-export type AwaySession = DaySession & { movedTo: string | null };
+export type LeftSession = DaySession & { movedTo: string | null };
 
 /**
  * The sessions that left `day`: those planned for it, and any of `leftHere` (sessions that had been moved to
  * `day` and were moved on or skipped from there, which the plan itself no longer ties to `day`).
  */
-export function awayFrom(plan: TrainingPlan, day: string, leftHere: DaySession[]): AwaySession[] {
+export function awayFrom(plan: TrainingPlan, day: string, leftHere: DaySession[]): LeftSession[] {
   const own = sessionsForDay(plan, day).away.map(({ session, movedTo }) => ({ session, plannedFor: day, movedTo }));
-  const others = leftHere.flatMap((left): AwaySession[] => {
+  const others = leftHere.flatMap((left): LeftSession[] => {
     const change = findChange(plan, { date: left.plannedFor, session_key: left.session.key });
     return change && change.moved_to !== day ? [{ ...left, movedTo: change.moved_to }] : [];
   });
   return [...own, ...others];
 }
+
+/**
+ * What Undo puts in place of the change that sent `left` away from `day`: null (no change) when the plan has the
+ * session on `day`, or the move that had brought it here.
+ */
+export const undoChange = (left: LeftSession, day: string): PlanChange | null =>
+  left.plannedFor === day ? null : { date: left.plannedFor, session_key: left.session.key, moved_to: day };

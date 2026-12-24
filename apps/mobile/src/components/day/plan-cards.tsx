@@ -10,7 +10,7 @@ import {
   type TrainingPlan,
 } from '@hh/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
@@ -24,7 +24,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { dayFromKey, dayName } from '@/lib/day';
 import { loggedForPlan, planQuery, removePlanChange, savePlanChange } from '@/lib/plan';
-import { awayFrom, findChange, sessionDetail, withChange, type ChangeId } from '@/lib/plan-logic';
+import { awayFrom, findChange, sessionDetail, undoChange, withChange, type ChangeId } from '@/lib/plan-logic';
 import { lastSets, type LoggedWorkout } from '@/lib/workouts';
 
 const nameOf = (day: string) => dayName(dayFromKey(day));
@@ -54,7 +54,7 @@ export function PlanCards({ day, plan, logged, today }: Props) {
 
 function TodayCards({ day, plan, open }: { day: string; plan: TrainingPlan; open: DaySession[] }) {
   const start = useStart();
-  const change = useChangePlan();
+  const { change, error } = useChangePlan();
   // Sessions moved here from another day, then moved on or skipped: their quiet line needs remembering.
   const [leftHere, setLeftHere] = useState<DaySession[]>([]);
 
@@ -89,13 +89,18 @@ function TodayCards({ day, plan, open }: { day: string; plan: TrainingPlan; open
               accessibilityRole="button"
               accessibilityLabel={`Undo, ${text}`}
               hitSlop={Spacing.two}
-              onPress={() => change.mutate({ id: { date: away.plannedFor, session_key: away.session.key }, change: null })}>
+              onPress={() =>
+                change.mutate({
+                  id: { date: away.plannedFor, session_key: away.session.key },
+                  change: undoChange(away, day),
+                })
+              }>
               <ThemedText type="linkPrimary">Undo</ThemedText>
             </Pressable>
           </View>
         );
       })}
-      {change.isError ? <ThemedText themeColor="danger">{change.error.message}</ThemedText> : null}
+      {error ? <ThemedText themeColor="danger">{error}</ThemedText> : null}
     </>
   );
 }
@@ -154,7 +159,14 @@ function SessionCard({ planned, day, starting, onStart, onChange }: CardProps) {
           <TextLink label="Cancel" onPress={() => setMoving(false)} />
         </View>
       ) : session.kind === 'workout' ? (
-        <Button label="Start" icon="play.fill" kind="energy" disabled={starting} onPress={onStart} />
+        <Button
+          label="Start"
+          accessibilityLabel={`Start ${name}`}
+          icon="play.fill"
+          kind="energy"
+          disabled={starting}
+          onPress={onStart}
+        />
       ) : null}
       {rest ? null : (
         <View style={styles.more}>
@@ -172,6 +184,7 @@ function SessionCard({ planned, day, starting, onStart, onChange }: CardProps) {
 /** Sets up a planned workout, ready to start, and opens it. */
 function useStart() {
   const { workout, dispatch } = useWorkout();
+  const navigation = useNavigation();
   const active = isActive(workout);
   // False once a workout is running or ready, or the cards are gone (another day): a start still loading is dropped.
   const canStart = useRef(false);
@@ -198,7 +211,8 @@ function useStart() {
     }
     startingRef.current = false;
     setStarting(false);
-    if (!canStart.current) return;
+    // Not over another screen opened meanwhile, nor from another tab.
+    if (!canStart.current || !navigation.isFocused()) return;
     canStart.current = false;
     dispatch({
       type: 'planFrom',
@@ -214,30 +228,51 @@ function useStart() {
 
 const CHANGE_KEY = ['plan-change'];
 
-/** Moves, skips or (with a null change) undoes. Shown at once, and put back as it was if saving fails. */
+/**
+ * While changes are being saved: what the server is known to have for each session they touch (null is no change).
+ * Outside the component, so it outlives the cards like the saves do.
+ */
+const onServer = new Map<string, PlanChange | null>();
+const serverKey = (id: ChangeId) => `${id.date} ${id.session_key}`;
+
+/** Saves a move, a skip or an undo. Shown at once, and put back to what the server has if saving fails. */
 function useChangePlan() {
   const queryClient = useQueryClient();
+  // Kept apart from the mutation, which only knows its latest call: an earlier one can fail after an Undo was tapped.
+  const [error, setError] = useState<string | null>(null);
   const { queryKey } = planQuery;
-  return useMutation({
+  const change = useMutation({
     mutationKey: CHANGE_KEY,
     // One at a time, so a quick Undo reaches the server after the change it undoes.
     scope: { id: 'plan-change' },
+    // A null change removes the one saved.
     mutationFn: ({ id, change }: { id: ChangeId; change: PlanChange | null }) =>
       change ? savePlanChange(change) : removePlanChange(id.date, id.session_key),
     onMutate: async ({ id, change }) => {
+      setError(null);
       await queryClient.cancelQueries({ queryKey });
       const plan = queryClient.getQueryData<TrainingPlan>(queryKey);
-      if (plan) queryClient.setQueryData(queryKey, withChange(plan, id, change));
-      return { before: plan ? findChange(plan, id) : null };
+      if (!plan) return;
+      // With no save of this session under way, the plan shown is what the server has.
+      if (!onServer.has(serverKey(id))) onServer.set(serverKey(id), findChange(plan, id));
+      queryClient.setQueryData(queryKey, withChange(plan, id, change));
     },
-    onError: (_error, { id }, context) => {
-      queryClient.setQueryData<TrainingPlan>(queryKey, (plan) => plan && withChange(plan, id, context?.before ?? null));
+    onSuccess: (_, { id, change }) => {
+      onServer.set(serverKey(id), change);
+    },
+    onError: (failure, { id }) => {
+      setError(failure.message);
+      const saved = onServer.get(serverKey(id)) ?? null;
+      queryClient.setQueryData<TrainingPlan>(queryKey, (plan) => plan && withChange(plan, id, saved));
     },
     onSettled: () => {
       // Only after the last one: a refresh in between would briefly show the plan without a change still waiting.
-      if (queryClient.isMutating({ mutationKey: CHANGE_KEY }) === 1) void queryClient.invalidateQueries({ queryKey });
+      if (queryClient.isMutating({ mutationKey: CHANGE_KEY }) > 1) return;
+      onServer.clear();
+      void queryClient.invalidateQueries({ queryKey });
     },
   });
+  return { change, error };
 }
 
 const styles = StyleSheet.create({
