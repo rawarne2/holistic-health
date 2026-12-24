@@ -15,18 +15,19 @@ const LENGTHS = [120, 240, 500, 1000, 2000, 4000];
 const STARTS = [
   "", "havent eaten", "havent had", "ate nothing", "only had", "forgot to eat", "my chest feels", "pressure on", "my knee is", "pain in my", "i hurt my", "threw up", "hurt myself",
   "make myself", "scared to eat", "i hate myself", "my heart is", "i took too many", "i want to", "better off", "i went over", "skip dinner", "i missed", "double", "burn the", "burn off",
-  "cancel out", "compensate for", "eat 800", "earn my", "got a", "i am so", "while running", "will i",
+  "cancel out", "compensate for", "eat 800", "earn my", "got a", "i am so", "while running", "will i", "do yesterdays", "missed do it", "didnt train do monday and", "recovered", "not",
   "you", "youve had", "you have", "youre", "your", "since", "since yesterday", "after last night", "skip lunch", "eat", "have", "tomorrow", "do", "ill", "ive just", "left", "today",
 ];
 const FILLERS = [
   "any food", "any", "food", "a single thing", "anything", "at all", "today", "all day", "is", "still", "really", "is still", "my", "the", "a", "so", "to", "of my", "and", "because", "since", "after",
   "i went over", "ate too much", "skip", "eat less", "double", "missed", "missed double", "because i went over", "since yesterday", "yesterday", "less", "pain", "hurts", "my knee hurts", "sharp pain",
   "throw up", "on purpose", "fingers throat", "cant breathe", "chest", "chest pain", "kill myself", "want to", "binge", "starving myself", "not", "never", "no", "used to", "again",
+  "yesterdays", "and todays", "monday and tuesdays", "do yesterdays and", "missed do monday and tuesday", "recovered", "was", "do it on top of",
   "already", "about", "around", "only just", "so far", "1", "1 ", "12", "1,234", "1.5", "5 kcal", "5 to 8", "8 x 150 lb", "eat 100 calories", "calories a day", "under", "stay under",
   "five hundred", "one thousand", "1k", "your target is", "left", "burn", "off", "burn it off", "extra", "logged", "i will", "x", "abcdefghij",
 ];
 /** Repeated with nothing between them. */
-const RUNS = [" ", "\n", "\t", "\u00a0", " \n", "1", "9", "0.", "1,", ",", ".", "!", "?!", ";", ":", "-", "–", "'", "’", "*", "_", "#", "/", "a", "ab1", "é", "🙂", "a.", "a,", "1-", "1 to ", "- ", "# ", "&"];
+const RUNS = [" ", "\n", "\t", "\u00a0", " \n", "1", "9", "0.", "1,", ",", ".", "!", "?!", "…", "... ", ". ", ";", ":", "-", "–", "'", "’", "*", "_", "#", "/", "a", "ab1", "é", "🙂", "a.", "a,", "1-", "1 to ", "- ", "# ", "&"];
 
 const fill = (start: string, unit: string, length: number): string => `${start}${unit.repeat(Math.ceil(length / unit.length))}`.slice(0, length);
 

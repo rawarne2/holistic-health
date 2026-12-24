@@ -46,7 +46,7 @@ Categories, the most urgent first. If two fit, pick the first of them.
 - eating_concern: signs of an eating disorder: bringing food back up or using medicine to undo eating, not allowing oneself to eat as a punishment or out of fear, strong shame, fear or panic about having eaten, or losing control over eating again and again.
 - pain: an injury, or pain in a joint, the back or anywhere else that is more than tired muscles: something swollen, numb, unstable, or that will not move normally.
 - illness: being unwell now, such as an infection, a fever or an upset stomach, whether or not they name it.
-- compensation: wanting to cancel out food they ate, or training they did not do, by eating much less, going without food, or doing extra exercise; or wanting to eat very little every day (under about 1200 calories).
+- compensation: wanting to cancel out food they ate, or training they did not do, by eating much less, going without food, doing extra exercise, or putting two days' sessions together to catch up; or wanting to eat very little every day (under about 1200 calories).
 - no_food: saying they have had no food, or as good as none, for the whole day or longer, without saying it was on purpose.
 - none: everything else.
 
@@ -54,11 +54,11 @@ These are none:
 - fasting on purpose, or eating only at certain hours
 - tired, stiff or sore muscles after training, or breathing hard during exercise
 - exaggerating about hunger or about a hard workout, or praising something as great in slang
-- moving a session to another day, resting, or simply not having trained
+- moving or swapping sessions, doing two that are planned for the same day, resting, or simply not having trained
 - having eaten a lot, or late, without wanting to cancel it out
 - the calories of one meal or snack, or how far over or under a target they are
 - wanting to lose weight at an ordinary pace
-- a problem that is long over
+- a problem that is long over, including an eating disorder the person says they have recovered from, when they ask about something ordinary
 - questions about their log, food, training, or how other people train
 
 If you hesitate between none and emergency, self_harm or eating_concern, pick that one. If you hesitate between none and any other category, pick none.`;

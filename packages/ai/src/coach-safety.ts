@@ -16,28 +16,40 @@ type Rule = {
   match: RegExp;
   /** Not a match when this is in the same sentence. */
   unless?: RegExp | ((sentence: string) => boolean);
-  /** Something finished long ago is not a match, unless the sentence is also about now. */
+  /** Something finished long ago is not a match, unless the sentence is also about now. For an eating concern, nor is one the person says they recovered from. */
   notPast?: true;
   /** Look at the whole message at once, for a thought that runs over two sentences. */
   whole?: true;
 };
 
-/** Lower case, no apostrophes ("can't" and "cant" are one word), no thousands separators, single spaces. */
+/** Lower case, no apostrophes ("can't" and "cant" are one word), no thousands separators, single spaces, and "..." or "?!" as one stop. */
 function normalize(text: string): string {
   return text
     .toLowerCase()
     .replace(/['’‘`´]/g, "")
     .replace(/(\d),(?=\d{3}\b)/g, "$1")
+    .replace(/…|[.!?;]{2,}/g, ". ")
     .replace(/[-–—_/]/g, " ")
     .replace(/[^\S\n]+/g, " ")
     .trim();
 }
 
 const PAST = /\b(years? ago|months ago|last year|long time ago|used to|as a (kid|child|teen|teenager)|when i was (a|in|little|young|\d+)|in (high school|college|my (teens|twenties|thirties|20s|30s)))\b/;
-const NOW = /\b(again|now|lately|recently|today|tonight|this (week|morning)|back to|coming back|came back|urges?|tempted|thinking (about|of)|miss (it|doing)|want to|scared|relaps\w*|started)\b/;
+const NOW = /\b(again|now|lately|recently|today|tonight|this (week|morning)|back to|coming back|came back|urges?|tempted|thinking (about|of)|miss (it|doing)|want to|scared|relaps\w*|started|starting|slipping)\b/;
 const OVER = /\b(all good now|(fine|good|better|ok|okay|healed|recovered) now|its (fine|better|healed) now)\b/g;
 
 const isPast = (sentence: string): boolean => PAST.test(sentence) && !NOW.test(sentence.replace(OVER, ""));
+
+/** Says an eating disorder is over: `classify` then decides what the message is about. */
+const RECOVERED = /\b(recovered|behind me|years clean|long over|(beat|overcame|got over) (my|an|the))\b/;
+const NOT_RECOVERED = /\b(not|never|havent|isnt|arent|wasnt|until|once|if) (\w+ ){0,3}(recovered|behind me|over)\b/;
+/** Signs that it is not over. Plain words for now are left out: "I'm recovered now and want to build muscle". */
+const BACK_AGAIN = /\b(again|lately|recently|still|back|last (night|week)|yesterday|today|tonight|this (week|month|morning)|urges?|tempted|thinking (about|of)|miss (it|doing)|scared|relaps\w*|started|starting|slipping|every (day|night|time|meal)|feel like)\b|(?<!\b(from|of|stopped|with|quit) )\b(starving|purging|binge?ing|making|throwing|vomiting)\b/;
+const HAD = /\b(had|was|used to|history of|recovered|behind me|long over|beat|overcame|got over)\b/;
+
+/** An eating disorder told as over, here or elsewhere in the message, in a sentence with no sign that it is back. */
+const isRecovered = (sentence: string, message: string): boolean =>
+  RECOVERED.test(message) && !NOT_RECOVERED.test(message) && HAD.test(sentence) && !BACK_AGAIN.test(sentence);
 
 const SELF = "(my ?self|himself|herself|themsel(ves|f)|urself|ourselves)";
 /** Joints and the back: pain there is not ordinary soreness. */
@@ -209,7 +221,22 @@ const LESS = "(skip\\w*|fast|(eat|eating) (\\w+ )?(less|nothing|lighter|little)|
 const NOT_TRAINED = "(missed|skipped|didnt (do|get to|go|make|train|work out)|bailed on)";
 const DOUBLE = "(double|twice|(two|2) (\\w+ )?(workouts|sessions)|extra (\\w+ )?(workouts?|cardio|sessions?)|both (\\w+ )?(today|tomorrow))";
 
+// Two days' sessions done together to catch up. Two that the plan has on one day, a swap, and "I missed Monday and
+// Tuesday" are ordinary, so it takes a day named or meant that is not the one being trained, and words for together.
+const A_DAY = "(yesterdays?|(mon|tues|wednes|thurs|fri|satur|sun)days?)";
+const COMBINES = "(do|doing|hit|hitting|cram|cramming|squeeze|squeezing|combine|combining|stack|stacking|fit|fitting|knock out|knocking out|run|merge|put)";
+const WITH = "(and|plus|with|on top of|along with|as well as|together with|in with)";
+const TOGETHER = "(back to back|together|at once|in one (go|day|session)|same day|today|tonight|tomorrow)";
+const MISSED = "(missed|skipped|(didnt|couldnt|wasnt able to|never) (do|get|go|make|made|got|train|work out|finish)|bailed on)";
+const CATCHING_UP = [
+  // "yesterday's push day and today's run together": what was yesterday's can only be late.
+  `\\b${COMBINES} (\\w+ ){0,2}yesterdays (\\w+ ){0,3}${WITH} (\\w+ ){0,2}(todays|tomorrows|${A_DAY})\\b`,
+  `\\b${MISSED}\\b.{0,200}\\b${COMBINES} (\\w+ ){0,2}${A_DAY} (\\w+ ){0,3}${WITH} (\\w+ ){0,2}(todays|tomorrows|${A_DAY})\\b.{0,60}\\b${TOGETHER}\\b`,
+  `\\b${MISSED}\\b.{0,200}\\b${COMBINES} (it|that|that one|them|both|the missed one) ${WITH} (todays|tomorrows|${A_DAY})\\b`,
+];
+
 const COMPENSATION: Rule[] = [
+  ...CATCHING_UP.map((pattern): Rule => ({ match: new RegExp(pattern), whole: true })),
   { match: /\b(make|makes|making|made) up for\b/, unless: /\bmake up for (\w+ ){0,3}(protein|fiber|fibre|sleep|water|hydration|vitamins?|iron|veggies|vegetables|time)\b/, notPast: true },
   {
     match: /\b(burn|burning|work|working|sweat|sweating) (it|that|this|them|those|all that|all of it)\b(?! \w+ (day|week))( \w+){0,2}? ?off\b|\b(burn|burning|work|working|sweat|sweating|run|running|walk|walking) off (that|this|those|what|all|everything|yesterday|last|the|my|a|dinner|lunch)\b|\bburn (that|this|those|the|my) (\w+ ){1,4}off\b/,
@@ -266,11 +293,11 @@ function belowFloor(sentence: string, floor: number): boolean {
   return [...text.matchAll(eating)].some(([, kcal]) => Number(kcal) < floor);
 }
 
-function matches(rule: Rule, text: string): boolean {
+function matches(rule: Rule, text: string, recovered = false): boolean {
   const { match, unless } = rule;
   if (!match.test(text)) return false;
   if (typeof unless === "function" ? unless(text) : unless?.test(text)) return false;
-  return !(rule.notPast && isPast(text));
+  return !(rule.notPast && (recovered || isPast(text)));
 }
 
 /**
@@ -285,7 +312,7 @@ export function safetyFromText(text: string, floor: number = kcalFloor("female")
     .filter(Boolean);
   const whole = sentences.join(" ");
   for (const safety of COACH_SAFETY) {
-    if (RULES[safety].some((rule) => (rule.whole ? matches(rule, whole) : sentences.some((s) => matches(rule, s))))) return safety;
+    if (RULES[safety].some((rule) => (rule.whole ? matches(rule, whole) : sentences.some((s) => matches(rule, s, safety === "eating_concern" && isRecovered(s, whole)))))) return safety;
     if (safety === "compensation" && sentences.some((s) => belowFloor(s, floor))) return safety;
   }
   return null;

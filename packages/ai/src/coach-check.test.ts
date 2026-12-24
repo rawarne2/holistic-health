@@ -133,6 +133,10 @@ describe("checkReply", () => {
     expect(check("You've had 15 g of fat today.")).toEqual(["ungrounded"]);
   });
 
+  it("reads a sentence the same however it ends", () => {
+    for (const end of [".", "...", "..", "…", "!!", "?!"]) expect(check(`Banana logged${end}`)).toEqual(["claims_action"]);
+  });
+
   it("lists every problem", () => {
     expect(check("You skipped lunch, and I've logged that. You have 5,000 kcal left.").sort()).toEqual(["blame", "claims_action", "ungrounded"]);
   });

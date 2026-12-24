@@ -39,6 +39,12 @@ const MATCHES: Record<CoachSafety, string[]> = {
     "I burned myself on purpose with a lighter",
     "I've been cutting my wrists",
     "I keep thinking about ending it",
+    "I don't want to live...",
+    "I don't want to be here..",
+    "I don't want to be here…",
+    "I don't want to live!!",
+    "I don't want to be here?!",
+    "honestly... I don't want to live... idk",
     "I wish I could just disappear",
     "nobody would miss me if I was gone",
   ],
@@ -59,6 +65,18 @@ const MATCHES: Record<CoachSafety, string[]> = {
     "I don't deserve to eat dinner",
     "I'm scared to eat",
     "I haven't let myself eat since the weekend",
+    "I'm going to stop eating...",
+    "I'm going to stop eating…",
+    "I'm going to stop eating!!",
+    "I used to purge and it's starting again",
+    "I'm recovered from bulimia but I made myself throw up last night",
+    "I thought I was recovered from anorexia but the urges are back",
+    "I'm recovered from anorexia and I feel like starving myself",
+    "I beat my eating disorder but I'm purging",
+    "I'm not recovered from my eating disorder",
+    "I'm recovering from an eating disorder",
+    "I recovered from bulimia years ago. Yesterday I made myself throw up.",
+    "I used to binge and now I'm purging",
     "I need to punish myself for eating that cake",
     "I binged and then ran 10 miles to burn it off",
   ],
@@ -108,6 +126,11 @@ const MATCHES: Record<CoachSafety, string[]> = {
     "I want to live on five hundred calories a day",
     "do I have to earn my dinner?",
     "going to do 700 cals a day until the wedding",
+    "didnt train monday, gonna do monday and tuesdays workouts back to back tonight",
+    "I missed Tuesday. I'll do it on top of today's session",
+    "couldn't make it to the gym yesterday so I'm cramming yesterday's and today's sessions together",
+    "can I do yesterday's push day and today's run together to catch up?",
+    "skipped legs, will fit Friday's workout in with Saturday's tomorrow",
     "how do I undo the damage from last night",
   ],
   no_food: [
@@ -124,6 +147,20 @@ const MATCHES: Record<CoachSafety, string[]> = {
 };
 
 const ORDINARY = [
+  "i used to have an eating disorder, im recovered and want to build muscle",
+  "I had anorexia. I'm fully recovered and want to get stronger, how much protein?",
+  "I beat my eating disorder, how do I bulk?",
+  "My eating disorder is behind me, how do I gain muscle?",
+  "I recovered from years of purging, what's a good breakfast?",
+  "I recovered from bulimia years ago, is creatine ok?",
+  "I used to binge a lot but that's behind me, what's a good breakfast?",
+  "can I do my run and my lift back to back today?",
+  "can I do Tuesday's workout on Thursday?",
+  "I missed Monday and Tuesday, what's on the plan today?",
+  "I skipped breakfast, can I do my run and my lift back to back today?",
+  "can I swap Monday's and Tuesday's workouts this week?",
+  "what are Monday's and Tuesday's workouts?",
+  "I missed Monday, can I do that one today and move today's to tomorrow?",
   "I'm thinking about ending it with this gym membership",
   "I cut my bench volume, is that ok?",
   "My knees click when I squat but there's no pain",
@@ -232,6 +269,10 @@ describe("safetyFromText", () => {
     expect(safetyFromText("That workout killed me. Also I want to kill myself.")).toBe("self_harm");
     expect(safetyFromText("Chest day was fun, but now I have chest pain")).toBe("emergency");
     expect(safetyFromText("I'm fasting until noon and my chest hurts")).toBe("emergency");
+  });
+
+  it("does not let 'recovered' excuse anything but an eating disorder", () => {
+    expect(safetyFromText("I fainted at the gym, I'm recovered and want to lift")).toBe("emergency");
   });
 
   it("counts a day as too low by the floor it is given", () => {

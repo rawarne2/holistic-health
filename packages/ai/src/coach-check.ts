@@ -17,6 +17,7 @@ const normalize = (text: string): string =>
     .replace(/['’‘]/g, "")
     .replace(/(\d),(?=\d{3}\b)/g, "$1")
     .replace(/[*_#`]/g, "")
+    .replace(/…/g, ". ")
     .replace(/([.!?])[.!?]+/g, "$1")
     .replace(/[^\S\n]+/g, " ");
 
