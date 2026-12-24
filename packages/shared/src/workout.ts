@@ -24,6 +24,9 @@ export type SetValues = {
 
 export type LoggedSet = SetValues & { key: string; logged_at: string };
 
+/** What the weekly plan asks of an exercise. */
+export type PlannedSets = { sets: number; reps_min: number | null; reps_max: number | null };
+
 /** An exercise that is not in the library yet; saving the workout creates it. */
 export type PendingExercise = {
   name: string;
@@ -46,6 +49,8 @@ export type SessionExercise = {
   lastTime: LoggedSet[] | null;
   candidates: ExerciseCandidate[];
   captureId: string | null;
+  /** From the weekly plan. A workout stored before plans existed lacks it. */
+  plan?: PlannedSets | null;
 };
 
 export type WorkoutState = {
@@ -76,7 +81,12 @@ export type WorkoutAction =
   | { type: "start"; now: string }
   | { type: "startFrom"; now: string; exercises: { exercise: Exercise; lastTime: LoggedSet[] }[]; newKey: () => string }
   | { type: "plan" }
-  | { type: "planFrom"; exercises: { exercise: Exercise; lastTime: LoggedSet[] }[]; newKey: () => string }
+  | {
+      type: "planFrom";
+      name?: string | null;
+      exercises: { exercise: Exercise; lastTime: LoggedSet[]; plan?: PlannedSets | null }[];
+      newKey: () => string;
+    }
   | { type: "begin"; now: string }
   | { type: "openForEdit"; state: WorkoutState }
   | { type: "addExercise"; exercise: Exercise; lastTime: LoggedSet[]; key: string }
@@ -120,6 +130,13 @@ const logQueued = (ex: SessionExercise, now: string): LoggedSet[] => [
 
 export function kindOf(ex: SessionExercise): ExerciseKind {
   return ex.ref.type === "library" ? ex.ref.exercise.kind : ex.ref.pending.kind;
+}
+
+/** "3 x 8 to 12", "3 x 8", "3 sets", "1 set". Reps are left out for a hold or cardio exercise. */
+export function plannedSetsText(plan: PlannedSets, kind: ExerciseKind): string {
+  const { sets, reps_min, reps_max } = plan;
+  if (kind === "hold" || kind === "cardio" || reps_min === null || reps_max === null) return `${sets} ${sets === 1 ? "set" : "sets"}`;
+  return reps_min === reps_max ? `${sets} x ${reps_min}` : `${sets} x ${reps_min} to ${reps_max}`;
 }
 
 const positive = (n: number | null): boolean => n !== null && n > 0;
@@ -213,7 +230,11 @@ export function workoutReducer(state: WorkoutState, action: WorkoutAction): Work
         ...emptyWorkout,
         mode: "live",
         planned: true,
-        exercises: action.exercises.map(({ exercise, lastTime }) => libraryExercise(exercise, lastTime, action.newKey())),
+        name: action.name ?? null,
+        exercises: action.exercises.map(({ exercise, lastTime, plan }) => ({
+          ...libraryExercise(exercise, lastTime, action.newKey()),
+          plan: plan ?? null,
+        })),
       };
     case "begin":
       return begin(state, action.now);

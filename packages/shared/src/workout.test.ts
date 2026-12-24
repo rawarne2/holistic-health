@@ -13,6 +13,7 @@ import {
   isRunning,
   kindOf,
   nextSetPrefill,
+  plannedSetsText,
   restSecondsLeft,
   saveWorkoutPayload,
   savedWorkoutByCapture,
@@ -91,6 +92,59 @@ describe("workoutReducer", () => {
     expect(state.exercises.map((e) => e.key)).toEqual(["key-1", "key-2"]);
     expect(state.exercises[0]!.lastTime).toEqual(last);
     expect(state.exercises.every((e) => e.sets.length === 0 && e.ref.type === "library")).toBe(true);
+  });
+
+  describe("planFrom", () => {
+    const bench = exercise();
+    const fly = exercise({ id: "ex-2", name: "Fly" });
+    const last = [logged({ key: "a" })];
+    const threeByEight = { sets: 3, reps_min: 8, reps_max: 12 };
+    const keys = () => {
+      let n = 0;
+      return () => `key-${++n}`;
+    };
+
+    it("sets up a planned workout with the session's name and each exercise's plan", () => {
+      const state = workoutReducer(emptyWorkout, {
+        type: "planFrom",
+        name: "Push day",
+        exercises: [
+          { exercise: bench, lastTime: last, plan: threeByEight },
+          { exercise: fly, lastTime: [] },
+        ],
+        newKey: keys(),
+      });
+      expect(state).toMatchObject({ mode: "live", planned: true, startedAt: null, name: "Push day" });
+      expect(state.exercises.map((e) => [e.key, e.lastTime, e.plan])).toEqual([
+        ["key-1", last, threeByEight],
+        ["key-2", [], null],
+      ]);
+    });
+
+    it("has no name and no plan when neither is given", () => {
+      const state = workoutReducer(emptyWorkout, { type: "planFrom", exercises: [{ exercise: bench, lastTime: [] }], newKey: keys() });
+      expect(state.name).toBeNull();
+      expect(state.exercises[0]!.plan).toBeNull();
+    });
+
+    it("keeps the plan when the exercise is changed", () => {
+      const base = workoutReducer(emptyWorkout, {
+        type: "planFrom",
+        exercises: [{ exercise: bench, lastTime: [], plan: threeByEight }],
+        newKey: keys(),
+      });
+      const state = run(base, { type: "replaceExercise", exerciseKey: "key-1", exercise: fly, lastTime: [] });
+      expect(state.exercises[0]!.ref).toEqual({ type: "library", exercise: fly });
+      expect(state.exercises[0]!.plan).toEqual(threeByEight);
+    });
+
+    it("restores a workout stored before exercises had a plan", () => {
+      const stored = liveWithBench();
+      expect(stored.exercises[0]).not.toHaveProperty("plan");
+      const state = run(emptyWorkout, { type: "restore", state: stored });
+      expect(state).toEqual(stored);
+      expect(state.exercises[0]!.plan).toBeUndefined();
+    });
   });
 
   it("logSet appends the set and starts a 120 s rest in live mode", () => {
@@ -215,6 +269,21 @@ describe("workoutReducer", () => {
       expect(ex.queued).toEqual([]);
       expect(ex.sets).toHaveLength(2);
     });
+  });
+});
+
+describe("plannedSetsText", () => {
+  it("gives the sets and the rep range", () => {
+    expect(plannedSetsText({ sets: 3, reps_min: 8, reps_max: 12 }, "weight_reps")).toBe("3 x 8 to 12");
+    expect(plannedSetsText({ sets: 3, reps_min: 8, reps_max: 8 }, "bodyweight")).toBe("3 x 8");
+    expect(plannedSetsText({ sets: 1, reps_min: 5, reps_max: 5 }, "weight_reps")).toBe("1 x 5");
+  });
+
+  it("gives sets alone without reps, and for a hold or cardio", () => {
+    expect(plannedSetsText({ sets: 3, reps_min: null, reps_max: null }, "weight_reps")).toBe("3 sets");
+    expect(plannedSetsText({ sets: 1, reps_min: null, reps_max: null }, "bodyweight")).toBe("1 set");
+    expect(plannedSetsText({ sets: 3, reps_min: 8, reps_max: 12 }, "hold")).toBe("3 sets");
+    expect(plannedSetsText({ sets: 1, reps_min: 8, reps_max: 12 }, "cardio")).toBe("1 set");
   });
 });
 

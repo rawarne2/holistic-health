@@ -9,6 +9,7 @@ export * from "./label";
 export * from "./match";
 export * from "./modify";
 export * from "./muscles";
+export * from "./plan";
 export * from "./targets";
 export * from "./tray";
 export * from "./workout";

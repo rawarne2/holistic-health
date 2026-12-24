@@ -1,0 +1,145 @@
+import type { Exercise } from "./exercise";
+import { targetForDay } from "./targets";
+import type { DistanceUnit, PlannedSets, SetValues } from "./workout";
+
+export const PLAN_LIMITS = { sessionsPerDay: 2, exercises: 30, sets: 20, reps: 100, name: 100, distance: 500 } as const;
+
+export const SESSION_KINDS = ["workout", "run", "activity", "rest"] as const;
+export type SessionKind = (typeof SESSION_KINDS)[number];
+
+export type PlanExercise = PlannedSets & { exercise: Exercise };
+
+export type PlanSession = {
+  key: string;
+  kind: SessionKind;
+  name: string;
+  distance: number | null;
+  distance_unit: DistanceUnit;
+  exercises: PlanExercise[];
+};
+
+/** One version of the week. `days[0]` is Monday; each day lists its sessions in order. */
+export type PlanVersion = { effective_from: string; days: PlanSession[][] };
+
+/** A one-off change to the session planned for `date`: moved to another day, or skipped (`moved_to` null). */
+export type PlanChange = { date: string; session_key: string; moved_to: string | null };
+
+export type TrainingPlan = { versions: PlanVersion[]; changes: PlanChange[] };
+
+export const emptyWeek = (): PlanSession[][] => Array.from({ length: 7 }, () => []);
+
+/** A day key as UTC midnight plus `days`, so no time zone or clock change is involved. */
+const utcDay = (day: string, days = 0): Date => {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Date.UTC(year!, month! - 1, date! + days));
+};
+
+/** 1 Monday to 7 Sunday. */
+export function weekdayOf(day: string): number {
+  return ((utcDay(day).getUTCDay() + 6) % 7) + 1;
+}
+
+export function addDaysToKey(day: string, days: number): string {
+  return utcDay(day, days).toISOString().slice(0, 10);
+}
+
+/** A session as a day shows it. `plannedFor` is the day the plan has it on; it differs from the day when moved. */
+export type DaySession = { session: PlanSession; plannedFor: string };
+
+/** The sessions the plan has on `day`, before any one-off change. */
+const plannedOn = (plan: TrainingPlan, day: string): PlanSession[] =>
+  targetForDay(plan.versions, day)?.days[weekdayOf(day) - 1] ?? [];
+
+/** `sessions` are the day's; `away` are the ones planned for this day and then moved or skipped. */
+export function sessionsForDay(
+  plan: TrainingPlan,
+  day: string,
+): { sessions: DaySession[]; away: { session: PlanSession; movedTo: string | null }[] } {
+  const sessions: DaySession[] = [];
+  const away: { session: PlanSession; movedTo: string | null }[] = [];
+  for (const session of plannedOn(plan, day)) {
+    const change = plan.changes.find((c) => c.date === day && c.session_key === session.key);
+    if (change) away.push({ session, movedTo: change.moved_to });
+    else sessions.push({ session, plannedFor: day });
+  }
+  const arrived = plan.changes
+    .filter((c) => c.moved_to === day)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .flatMap((c): DaySession[] => {
+      const session = plannedOn(plan, c.date).find((s) => s.key === c.session_key);
+      return session ? [{ session, plannedFor: c.date }] : [];
+    });
+  if (arrived.length === 0) return { sessions, away };
+  return { sessions: [...sessions.filter((s) => s.session.kind !== "rest"), ...arrived], away };
+}
+
+export type LoggedForPlan = { name: string | null; cardioOnly: boolean };
+
+const sameName = (a: string | null, b: string): boolean => a?.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The day's sessions that no logged workout closes yet, in order. `logged` is in start order. */
+export function openSessions(sessions: DaySession[], logged: LoggedForPlan[]): DaySession[] {
+  if (sessions.length <= 1) return logged.length > 0 ? [] : sessions;
+  let open = sessions;
+  let unused = logged;
+  /** Each unused workout closes the first open session it matches, if any. */
+  const pass = (matches: (session: PlanSession, workout: LoggedForPlan) => boolean): void => {
+    unused = unused.filter((workout) => {
+      const closed = open.find(({ session }) => matches(session, workout));
+      if (!closed) return true;
+      open = open.filter((s) => s !== closed);
+      return false;
+    });
+  };
+  pass((session, workout) => sameName(workout.name, session.name));
+  pass((session, workout) => session.kind === (workout.cardioOnly ? "run" : "workout"));
+  pass((session) => session.kind === "activity");
+  return open;
+}
+
+/** The days a session can move to from `today`: after today, before it comes round again. */
+export function moveDays(plannedFor: string, today: string): string[] {
+  const last = addDaysToKey(plannedFor, 6);
+  const days: string[] = [];
+  for (let day = addDaysToKey(today, 1); day <= last; day = addDaysToKey(day, 1)) days.push(day);
+  return days;
+}
+
+/** The week to save when `weekday`'s sessions change: the version that applies on `today`, with that day replaced. */
+export function weekWithDay(plan: TrainingPlan, today: string, weekday: number, sessions: PlanSession[]): PlanSession[][] {
+  const week = targetForDay(plan.versions, today)?.days ?? emptyWeek();
+  return week.map((day, i) => (i === weekday - 1 ? sessions : day));
+}
+
+/** The versions once `saved` is stored: it replaces its own day's version and any later one. Newest first. */
+export function versionsAfterSave(versions: PlanVersion[], saved: PlanVersion): PlanVersion[] {
+  const older = versions.filter((v) => v.effective_from < saved.effective_from);
+  return [saved, ...older.sort((a, b) => b.effective_from.localeCompare(a.effective_from))];
+}
+
+/** A logged workout's exercises as a plan: working sets counted, and the rep range done. */
+export function planFromWorkout(exercises: { exercise: Exercise; sets: SetValues[] }[]): PlanExercise[] {
+  return exercises.slice(0, PLAN_LIMITS.exercises).map(({ exercise, sets }) => {
+    const working = sets.filter((set) => !set.is_warmup);
+    const reps = working.flatMap((set) => (set.reps !== null && set.reps >= 1 ? [Math.min(set.reps, PLAN_LIMITS.reps)] : []));
+    const counted = exercise.kind === "weight_reps" || exercise.kind === "bodyweight";
+    const ranged = counted && reps.length > 0 && reps.length === working.length;
+    return {
+      exercise,
+      sets: Math.min(PLAN_LIMITS.sets, Math.max(1, working.length)),
+      reps_min: ranged ? Math.min(...reps) : null,
+      reps_max: ranged ? Math.max(...reps) : null,
+    };
+  });
+}
+
+/** "Push day · 5 exercises", "Easy run · 5 mi", "Yoga", "Rest day". */
+export function sessionSummary(session: PlanSession): string {
+  const { kind, name, distance, distance_unit, exercises } = session;
+  if (kind === "rest") return "Rest day";
+  if (kind === "run" && distance !== null) return `${name} · ${Math.round(distance * 100) / 100} ${distance_unit}`;
+  if (kind === "workout" && exercises.length > 0) {
+    return `${name} · ${exercises.length} ${exercises.length === 1 ? "exercise" : "exercises"}`;
+  }
+  return name;
+}
