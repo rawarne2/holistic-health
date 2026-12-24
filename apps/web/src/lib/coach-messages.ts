@@ -21,7 +21,7 @@ const pendingReply = (messageId: string, replyId: string, created_at: string, up
   updated_at,
 });
 
-/** Inserts rows, all or none. False when another request saved the same message or reply first. */
+/** Inserts rows, all or none. False when the message or its reply is already there, or another reply is pending. */
 async function insertNew(user: AuthedUser, rows: object[]): Promise<boolean> {
   const { error } = await user.supabase.from("coach_messages").insert(rows);
   if (error?.code === UNIQUE_VIOLATION) return false;
@@ -57,7 +57,7 @@ export const coachMessages = {
     return data.length > 0;
   },
 
-  /** Saves a message and its pending reply together. False when that message is already there. */
+  /** Saves a message and its pending reply together. False when it is already there, or another reply is pending. */
   add(user: AuthedUser, { id, text }: { id: string; text: string }, replyId: string, at: string): Promise<boolean> {
     const justAfter = new Date(Date.parse(at) + 1).toISOString();
     return insertNew(user, [
@@ -66,12 +66,26 @@ export const coachMessages = {
     ]);
   },
 
-  /** A pending reply for a saved message that has none. False when it has one after all. */
+  /** A pending reply for a saved message that has none. False when it has one after all, or another is pending. */
   addReply(user: AuthedUser, messageId: string, replyId: string, at: string): Promise<boolean> {
     return insertNew(user, [pendingReply(messageId, replyId, at, at)]);
   },
 
-  /** Sets a reply back to pending for another try. False when it is no longer as `seen`: another request has it. */
+  /**
+   * Fails replies to messages other than `id` that have been pending since `cutoff` or before. The database allows
+   * one pending reply, so a lost one would block every later message.
+   */
+  async failLost(user: AuthedUser, id: string, cutoff: string, at: string): Promise<void> {
+    const { error } = await user.supabase
+      .from("coach_messages")
+      .update({ status: "failed", updated_at: at })
+      .eq("status", "pending")
+      .neq("reply_to", id)
+      .lte("updated_at", cutoff);
+    if (error) throw new DbError(error);
+  },
+
+  /** Sets a reply back to pending for another try. False when it is no longer as `seen`, or another reply is pending. */
   async claim(user: AuthedUser, seen: SavedReply, at: string): Promise<boolean> {
     const { data, error } = await user.supabase
       .from("coach_messages")
@@ -80,6 +94,7 @@ export const coachMessages = {
       .eq("status", seen.status)
       .eq("updated_at", seen.updated_at)
       .select("id");
+    if (error?.code === UNIQUE_VIOLATION) return false;
     if (error) throw new DbError(error);
     return data.length > 0;
   },

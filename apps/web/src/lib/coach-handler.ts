@@ -9,15 +9,20 @@ import { errorKind } from "@/lib/db-error";
 const REPLY_LENGTH = 4000;
 /** After an eating concern, the coach gives no numbers for this long. */
 const QUIET_MS = 24 * 60 * 60_000;
+/** The longest a whole answer may take. Under `stuckMs`, so work stops before the app offers Try again. */
+const ANSWER_MS = 170_000;
 /** Each try starts again from what is saved, after another request changed it first. */
 const SAVE_TRIES = 3;
+
+type AnswerInput = { turns: CoachTurn[]; facts: CoachFacts; tools: CoachTools; quiet: boolean };
 
 export type CoachDeps = AiRouteDeps & {
   hasConsent: (user: AuthedUser) => Promise<boolean>;
   messages: CoachMessages;
   loadFacts: (user: AuthedUser, timeZone: string, now: Date) => Promise<CoachFacts>;
   tools: (user: AuthedUser, timeZone: string, facts: CoachFacts) => CoachTools;
-  answer: (input: { turns: CoachTurn[]; facts: CoachFacts; tools: CoachTools; quiet: boolean }) => Promise<CoachAnswer>;
+  /** `deadline` aborts when the whole answer has taken too long. */
+  answer: (input: AnswerInput, deadline: AbortSignal) => Promise<CoachAnswer>;
   /** Runs work once the response has been sent. */
   after: (work: () => Promise<void>) => void;
   now: () => Date;
@@ -30,7 +35,8 @@ const ago = (now: Date, ms: number): string => new Date(now.getTime() - ms).toIS
 
 /**
  * Saves the message with a pending reply, or sets a failed or lost reply back to pending.
- * "nothing" when its reply is there or being written; "busy" when another message's is being written.
+ * "nothing" when its reply is there or being written; "busy" when another message's is being written. The database
+ * settles requests made at once: it refuses a second pending reply, and the next try sees why.
  */
 async function saveMessage(
   { messages, now }: CoachDeps,
@@ -41,9 +47,11 @@ async function saveMessage(
     const { message, reply } = await messages.find(user, id);
     const time = now();
     const startedAt = time.toISOString();
-    const lost = reply?.status === "pending" && time.getTime() - Date.parse(reply.updated_at) >= COACH_LIMITS.stuckMs;
+    const cutoff = ago(time, COACH_LIMITS.stuckMs);
+    const lost = reply?.status === "pending" && Date.parse(reply.updated_at) <= Date.parse(cutoff);
     if (reply && reply.status !== "failed" && !lost) return "nothing";
-    if (await messages.answeringOther(user, id, ago(time, COACH_LIMITS.stuckMs))) return "busy";
+    if (await messages.answeringOther(user, id, cutoff)) return "busy";
+    await messages.failLost(user, id, cutoff, startedAt);
 
     const replyId = reply?.id ?? crypto.randomUUID();
     const saved = reply
@@ -56,21 +64,46 @@ async function saveMessage(
       return { attempt: { replyId, startedAt }, message: { id, content, created_at } };
     }
   }
+  if (await messages.answeringOther(user, id, ago(now(), COACH_LIMITS.stuckMs))) return "busy";
   throw new Error("The message kept changing while it was being saved");
 }
 
-/** Works out the reply and saves it. Never throws: whatever goes wrong, the reply ends as failed. */
-async function writeReply(deps: CoachDeps, user: AuthedUser, { attempt, message, timeZone }: Job): Promise<void> {
-  const { messages, now } = deps;
+/** Runs `work` for at most `ms`, then aborts its signal and fails, whether or not the work stops. */
+async function within<T>(ms: number, work: (deadline: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new DOMException("The answer took too long", "TimeoutError"));
+      controller.abort();
+    }, ms);
+  });
   try {
-    const time = now();
-    const [facts, earlier, quiet] = await Promise.all([
-      deps.loadFacts(user, timeZone, time),
-      messages.before(user, message.created_at, COACH_LIMITS.history - 1),
-      messages.eatingConcernSince(user, ago(time, QUIET_MS)),
-    ]);
-    const turns: CoachTurn[] = [...earlier, { role: "user", content: message.content }];
-    const { text, safety, model, usage } = await deps.answer({ turns, facts, tools: deps.tools(user, timeZone, facts), quiet });
+    return await Promise.race([work(controller.signal), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Everything the coach needs, read as the user, and then its answer. */
+async function findAnswer(deps: CoachDeps, user: AuthedUser, { message, timeZone }: Job, deadline: AbortSignal): Promise<CoachAnswer> {
+  const { messages } = deps;
+  const time = deps.now();
+  const [facts, earlier, quiet] = await Promise.all([
+    deps.loadFacts(user, timeZone, time),
+    messages.before(user, message.created_at, COACH_LIMITS.history - 1),
+    messages.eatingConcernSince(user, ago(time, QUIET_MS)),
+  ]);
+  const turns: CoachTurn[] = [...earlier, { role: "user", content: message.content }];
+  return deps.answer({ turns, facts, tools: deps.tools(user, timeZone, facts), quiet }, deadline);
+}
+
+/** Works out the reply and saves it. Never throws: whatever goes wrong, the reply ends as failed. */
+async function writeReply(deps: CoachDeps, user: AuthedUser, job: Job): Promise<void> {
+  const { messages, now } = deps;
+  const { attempt, message } = job;
+  try {
+    const { text, safety, model, usage } = await within(ANSWER_MS, (deadline) => findAnswer(deps, user, job, deadline));
     for (const call of usage) await recordAiUsage(deps, user, call.route, { model, usage: call.usage });
 
     // By characters, as the database counts them, so an emoji is never cut in half.

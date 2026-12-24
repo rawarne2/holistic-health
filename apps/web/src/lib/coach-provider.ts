@@ -2,16 +2,19 @@ import { ollamaCoach, type CoachModel } from "@hh/ai";
 import { Ollama } from "ollama";
 
 const DEFAULT_HOST = "http://localhost:11434";
-// One call to the model. When Ollama hangs, the safety check and the reply both run out inside the 3 minutes
-// after which the app offers Try again.
+// One call to the model, so a hung safety check still leaves time for the reply within the answer's deadline.
 const CALL_TIMEOUT_MS = 85_000;
 
 export type CoachEnv = { OLLAMA_HOST?: string; OLLAMA_COACH_MODEL?: string };
 
-const fetchWithTimeout: typeof fetch = (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
-
-/** The coach's model, on Ollama. OLLAMA_COACH_MODEL overrides the default model. */
-export function createCoachModel(env: CoachEnv): CoachModel {
-  const client = new Ollama({ host: env.OLLAMA_HOST || DEFAULT_HOST, fetch: fetchWithTimeout });
+/**
+ * The coach's model for one answer, on Ollama: `deadline` stops every call the answer makes. The client holds no
+ * connection, so making one each time costs nothing. OLLAMA_COACH_MODEL overrides the default model.
+ */
+export function createCoachModel(env: CoachEnv, deadline: AbortSignal, callTimeoutMs = CALL_TIMEOUT_MS): CoachModel {
+  const client = new Ollama({
+    host: env.OLLAMA_HOST || DEFAULT_HOST,
+    fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.any([deadline, AbortSignal.timeout(callTimeoutMs)]) }),
+  });
   return ollamaCoach(client, env.OLLAMA_COACH_MODEL || undefined);
 }

@@ -61,6 +61,20 @@ describe("coachMessages", () => {
     expect(url.searchParams.get("updated_at")).toBe("eq.2026-12-23T13:00:00.123456+00:00");
     expect(body).toEqual({ status: "pending", content: "", safety: null, updated_at: AT });
     expect(await coachMessages.claim(store([]).user, seen, AT)).toBe(false);
+    // Another reply is pending: the database allows one.
+    expect(await coachMessages.claim(store({ message: "duplicate", code: "23505" }, 409).user, seen, AT)).toBe(false);
+    await expect(coachMessages.claim(store({ message: "no", code: "42501" }, 403).user, seen, AT)).rejects.toMatchObject({ code: "42501" });
+  });
+
+  it("fails the lost replies to other messages, and only those", async () => {
+    const db = store(null);
+    await coachMessages.failLost(db.user, ID, "2026-12-23T13:57:00.000Z", AT);
+    const { url, method, body } = db.requests[0]!;
+    expect(method).toBe("PATCH");
+    expect(url.searchParams.get("status")).toBe("eq.pending");
+    expect(url.searchParams.get("reply_to")).toBe(`neq.${ID}`);
+    expect(url.searchParams.get("updated_at")).toBe("lte.2026-12-23T13:57:00.000Z");
+    expect(body).toEqual({ status: "failed", updated_at: AT });
   });
 
   it("fills in a reply only while this attempt is the current one", async () => {

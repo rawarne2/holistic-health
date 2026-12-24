@@ -41,8 +41,9 @@ type Row = {
   updated_at: string;
 };
 
-/** `coach_messages` in memory, with the table's unique constraints. */
+/** `coach_messages` in memory, with the table's unique constraints: one id, one reply a message, one pending reply. */
 function table(rows: Row[] = []) {
+  const onePending = (replyId: string) => !rows.some((r) => r.status === "pending" && r.id !== replyId);
   const messages: CoachMessages = {
     // Copies, as from a database: a later change to the row does not show in what was read.
     find: async (_, id) =>
@@ -52,18 +53,24 @@ function table(rows: Row[] = []) {
       }),
     answeringOther: async (_, id, since) => rows.some((r) => r.status === "pending" && r.reply_to !== id && r.updated_at > since),
     add: async (_, { id, text }, replyId, at) => {
-      if (rows.some((r) => r.id === id)) return false;
+      if (rows.some((r) => r.id === id) || !onePending(replyId)) return false;
       const base = { safety: null, created_at: at, updated_at: at };
       rows.push({ ...base, id, role: "user", content: text, status: "done", reply_to: null });
       rows.push({ ...base, id: replyId, role: "coach", content: "", status: "pending", reply_to: id });
       return true;
     },
     addReply: async (_, id, replyId, at) => {
-      if (rows.some((r) => r.reply_to === id)) return false;
+      if (rows.some((r) => r.reply_to === id) || !onePending(replyId)) return false;
       rows.push({ id: replyId, role: "coach", content: "", status: "pending", reply_to: id, safety: null, created_at: at, updated_at: at });
       return true;
     },
+    failLost: async (_, id, cutoff, at) => {
+      for (const row of rows) {
+        if (row.status === "pending" && row.reply_to !== id && row.updated_at <= cutoff) Object.assign(row, { status: "failed", updated_at: at });
+      }
+    },
     claim: async (_, seen, at) => {
+      if (!onePending(seen.id)) return false;
       const row = rows.find((r) => r.id === seen.id && r.status === seen.status && r.updated_at === seen.updated_at);
       if (row) Object.assign(row, { status: "pending", content: "", safety: null, updated_at: at });
       return row !== undefined;
@@ -193,7 +200,7 @@ describe("handleCoach, a new message", () => {
     expect(t.replyTo(A)).toMatchObject({ status: "done", content: "You have 1,110 kcal left.", safety: null, updated_at: new Date(START + 9000).toISOString() });
     expect(t.deps.loadFacts).toHaveBeenCalledWith(user, "America/New_York", expect.any(Date));
     expect(t.deps.tools).toHaveBeenCalledWith(user, "America/New_York", facts);
-    expect(t.deps.answer).toHaveBeenCalledWith({ turns: [{ role: "user", content: "How am I doing?" }], facts, tools, quiet: false });
+    expect(t.deps.answer).toHaveBeenCalledWith({ turns: [{ role: "user", content: "How am I doing?" }], facts, tools, quiet: false }, expect.any(AbortSignal));
     expect(vi.mocked(t.deps.recordUsage).mock.calls.map(([, row]) => row)).toEqual([
       { route: "coach_safety", model: "gemma4:12b-mlx", input_tokens: 200, output_tokens: 5, cache_read_tokens: 0, cost_usd: null },
       { route: "coach", model: "gemma4:12b-mlx", input_tokens: 1500, output_tokens: 60, cache_read_tokens: 0, cost_usd: null },
@@ -235,14 +242,14 @@ describe("handleCoach, safety", () => {
     const t = setup({}, saved(B, hours * 60, { safety: "eating_concern" }));
     await t.send();
     await t.finish();
-    expect(t.deps.answer).toHaveBeenCalledWith(expect.objectContaining({ quiet, facts }));
+    expect(t.deps.answer).toHaveBeenCalledWith(expect.objectContaining({ quiet, facts }), expect.any(AbortSignal));
   });
 
   it("is not quiet after another kind of match", async () => {
     const t = setup({}, saved(B, 60, { safety: "pain" }));
     await t.send();
     await t.finish();
-    expect(t.deps.answer).toHaveBeenCalledWith(expect.objectContaining({ quiet: false }));
+    expect(t.deps.answer).toHaveBeenCalledWith(expect.objectContaining({ quiet: false }), expect.any(AbortSignal));
   });
 });
 
@@ -308,8 +315,50 @@ describe("handleCoach, another message while a reply is being written", () => {
   });
 
   it("takes the message when the other reply has been lost", async () => {
-    const t = setup({}, saved(B, 4, { status: "pending", content: "" }));
+    const t = setup({}, saved(B, 3, { status: "pending", content: "" }));
     expect((await t.send()).status).toBe(202);
+    expect(t.replyTo(B)!.status).toBe("failed");
+    expect(t.replyTo(A)!.status).toBe("pending");
+  });
+
+  it("asks again for a failed reply when another has been lost", async () => {
+    const t = setup({}, [...saved(A, 9, { status: "failed", content: "" }), ...saved(B, 4, { status: "pending", content: "" })]);
+    expect((await t.send()).status).toBe(202);
+    expect([t.replyTo(A)!.status, t.replyTo(B)!.status]).toEqual(["pending", "failed"]);
+  });
+
+  it("takes one of two different messages sent at once, and answers the other 409", async () => {
+    const t = setup();
+    const responses = await Promise.all([t.send(A), t.send(B)]);
+    expect(responses.map((r) => r.status).sort()).toEqual([202, 409]);
+    expect(t.rows).toHaveLength(2);
+    expect(t.work).toHaveLength(1);
+  });
+
+  it("asks again for one of two failed replies at once, and answers the other 409", async () => {
+    const failed = { status: "failed" as const, content: "" };
+    const t = setup({}, [...saved(A, 5, failed), ...saved(B, 4, failed)]);
+    const responses = await Promise.all([t.send(A), t.send(B)]);
+    expect(responses.map((r) => r.status).sort()).toEqual([202, 409]);
+    expect(t.work).toHaveLength(1);
+  });
+
+  it("answers 409, not 502, when others keep getting in first", async () => {
+    const t = setup();
+    let tries = 0;
+    t.messages.add = async () => {
+      tries++;
+      return false;
+    };
+    // Seen only once the tries have run out.
+    t.messages.answeringOther = async () => tries >= 3;
+    expect((await t.send()).status).toBe(409);
+  });
+
+  it("answers 502 when the message cannot be saved for another reason", async () => {
+    const t = setup();
+    t.messages.add = async () => false;
+    expect((await t.send()).status).toBe(502);
   });
 });
 
@@ -351,6 +400,45 @@ describe("handleCoach, when it goes wrong after the 202", () => {
     await t.send();
     await t.finish();
     expect(t.replyTo(A)!.status).toBe("done");
+  });
+});
+
+describe("handleCoach, the deadline for a whole answer", () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
+  afterEach(() => void vi.useRealTimers());
+
+  const never = () => new Promise<never>(() => {});
+
+  it("stops the work and ends as failed before the app offers Try again", async () => {
+    const work = vi.fn<CoachDeps["answer"]>().mockImplementation(never);
+    const t = setup({ answer: work });
+    await t.send();
+    const finished = t.finish();
+    await vi.advanceTimersByTimeAsync(169_000);
+    const signal = work.mock.calls[0]![1];
+    expect(signal.aborted).toBe(false);
+    expect(t.replyTo(A)!.status).toBe("pending");
+    await vi.advanceTimersByTimeAsync(1000);
+    await finished;
+    expect(signal.aborted).toBe(true);
+    expect(t.replyTo(A)!.status).toBe("failed");
+  });
+
+  it("covers reading the log too", async () => {
+    const t = setup({ loadFacts: vi.fn().mockImplementation(never) });
+    await t.send();
+    const finished = t.finish();
+    await vi.advanceTimersByTimeAsync(170_000);
+    await finished;
+    expect(t.replyTo(A)!.status).toBe("failed");
+  });
+
+  it("leaves no timer behind after an answer", async () => {
+    const t = setup();
+    await t.send();
+    await t.finish();
+    expect(t.replyTo(A)!.status).toBe("done");
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
