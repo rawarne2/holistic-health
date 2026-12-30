@@ -38,8 +38,11 @@ export default function PrivacyPage() {
             If you set daily targets: your sex, birth date, height, weight, activity, goal and pace, and the targets worked
             out from them. Also what you decided about suggested changes to them.
           </li>
-          <li>Your answers to check-ins.</li>
-          <li>Your chat with the coach.</li>
+          <li>The check-in questions the app asked you, and your answers.</li>
+          <li>
+            Your chat with the coach. A message that got a fixed safety reply is marked with the reason, such as pain, illness
+            or a worry about eating. Clearing the chat deletes this too.
+          </li>
           <li>
             If you tell the coach something that sounds like a worry about eating, the time of it, so the app stays quiet
             about food and weight for 24 hours. This time stays when you clear the chat, and goes when you delete your
@@ -54,8 +57,9 @@ export default function PrivacyPage() {
           <li>For each AI request: its kind, the model, its size and its cost. Not what you wrote.</li>
         </List>
         <p>
-          Your phone also keeps your sign-in (encrypted), a meal or workout you have not finished, and copies of label photos
-          it has shown. The app does not ask for your location, contacts, microphone or Apple Health.
+          Your phone also keeps your sign-in (encrypted), a meal or workout you have not finished, copies of label photos it
+          has shown, and copies of photos you took or chose in the app, until the phone clears them. The app does not ask for
+          your location, contacts, microphone or Apple Health.
         </p>
       </Section>
 
