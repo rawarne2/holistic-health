@@ -12,21 +12,24 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { MatchSheet } from '@/components/match-sheet';
+import { NutrientSummary } from '@/components/nutrient-summary';
 import { ItemEditSheet } from '@/components/portion-sheet';
 import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TrayItemRow } from '@/components/tray-item-row';
 import { TextLink } from '@/components/workout/exercise-choices';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useEarlier } from '@/ctx/earlier';
 import { useTray } from '@/ctx/tray';
+import { useLargeText } from '@/hooks/use-large-text';
+import { useTheme } from '@/hooks/use-theme';
 import { recordCaptureSaved } from '@/lib/captures';
 import { rematch } from '@/lib/match';
 import { deleteMeal, isMealNotFound, saveMeal } from '@/lib/meals';
@@ -38,6 +41,10 @@ export default function TrayScreen() {
   const queryClient = useQueryClient();
   const { tray, dispatch } = useTray();
   const { offer } = useEarlier();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const largeText = useLargeText();
+  const { fontScale } = useWindowDimensions();
   const [editing, setEditing] = useState<TrayItem | null>(null);
   const [matching, setMatching] = useState<TrayItem | null>(null);
   // The keys of the items whose answers are being re-matched, and why the last re-match failed.
@@ -163,7 +170,7 @@ export default function TrayScreen() {
             <TextLink label="Clear" onPress={() => dispatch({ type: 'clear' })} />
           ) : null}
         </SheetHeader>
-        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={styles.content}>
           <ThemedText type="subtitle">{title}</ThemedText>
 
           {tray.items.length === 0 ? (
@@ -185,22 +192,24 @@ export default function TrayScreen() {
           ))}
           {answerError ? <ThemedText themeColor="danger">{answerError}</ThemedText> : null}
 
-          <View style={styles.block}>
-            <ThemedText type="smallBold">Time eaten</ThemedText>
+          {count > 0 ? <NutrientSummary nutrients={totals} /> : null}
+
+          <ThemedView type="backgroundElement" style={[styles.time, largeText ? styles.timeStacked : null]}>
+            <ThemedText>Time eaten</ThemedText>
             {/* iOS only for now: Android needs DateTimePickerAndroid.open before Android ships. */}
             <DateTimePicker
+              // It measures itself once, so a new text size needs a new one.
+              key={fontScale}
               value={eatenAt}
               mode="datetime"
               display="compact"
               maximumDate={now}
-              onChange={(_, date) => {
-                if (date) dispatch({ type: 'setEatenAt', eatenAt: date.toISOString() });
-              }}
+              onValueChange={(_, date) => dispatch({ type: 'setEatenAt', eatenAt: date.toISOString() })}
             />
-          </View>
+          </ThemedView>
 
           <View style={styles.block}>
-            <ThemedText type="smallBold">Label</ThemedText>
+            <ThemedText type="smallBold">Log as</ThemedText>
             <View style={styles.chips}>
               {MEAL_TYPES.map((type) => (
                 <Chip
@@ -213,34 +222,30 @@ export default function TrayScreen() {
             </View>
           </View>
 
-          <ThemedView type="backgroundElement" style={styles.summary}>
-            <ThemedText type="smallBold">{Math.round(totals.kcal)} kcal</ThemedText>
-            <ThemedText themeColor="textSecondary">
-              {totals.protein_g} g protein · {totals.carbs_g} g carbs · {totals.fat_g} g fat
-            </ThemedText>
-          </ThemedView>
-
-          {/* A deleted entry gets an alert instead. */}
-          {save.isError && !isMealNotFound(save.error) ? (
-            <ThemedText themeColor="danger">{save.error.message}</ThemedText>
-          ) : null}
-          {remove.isError ? <ThemedText themeColor="danger">{remove.error.message}</ThemedText> : null}
-
-          <Button
-            label={save.isPending ? 'Saving…' : isEdit ? 'Save changes' : 'Log'}
-            // Not while an answer is re-matched, so a meal is never saved halfway through one.
-            disabled={tray.items.length === 0 || busy || answering.size > 0}
-            onPress={() => startSave(tray.editingMealId)}
-          />
           {isEdit ? (
             <Button
-              label={remove.isPending ? 'Deleting…' : 'Delete'}
-              kind="secondary"
+              label={remove.isPending ? 'Deleting…' : 'Delete entry'}
+              kind="destructive"
               disabled={busy}
               onPress={confirmDelete}
             />
           ) : null}
         </ScrollView>
+
+        {/* Below the scrolling content, so Log is in sight however many items there are. */}
+        <View style={[styles.footer, { borderTopColor: theme.separator, paddingBottom: insets.bottom + Spacing.two }]}>
+          {/* A deleted entry gets an alert instead. */}
+          {save.isError && !isMealNotFound(save.error) ? (
+            <ThemedText themeColor="danger">{save.error.message}</ThemedText>
+          ) : null}
+          {remove.isError ? <ThemedText themeColor="danger">{remove.error.message}</ThemedText> : null}
+          <Button
+            label={save.isPending ? 'Saving…' : isEdit ? 'Save changes' : 'Log'}
+            // Not while an answer is re-matched, so a meal is never saved halfway through one.
+            disabled={count === 0 || busy || answering.size > 0}
+            onPress={() => startSave(tray.editingMealId)}
+          />
+        </View>
       </SafeAreaView>
 
       <ItemEditSheet
@@ -269,7 +274,21 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
   content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three },
-  block: { gap: Spacing.two, alignItems: 'flex-start' },
+  time: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Radius.card,
+  },
+  timeStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: Spacing.two, paddingVertical: Spacing.three },
+  block: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  summary: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
+  footer: {
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.two,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
 });

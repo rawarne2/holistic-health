@@ -18,7 +18,7 @@ export function QuestionRow({ question, answer, busy, onAnswer }: Props) {
   const labels = [...question.answers.map((choice) => choice.label), NOT_SURE];
   return (
     <View style={styles.block}>
-      <ThemedText type="small" themeColor="textSecondary">
+      <ThemedText type="small">
         {question.text}
       </ThemedText>
       <View style={styles.chips}>
