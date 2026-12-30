@@ -28,7 +28,7 @@ export function AddToDay({ date, beforeOpenFood }: Props) {
       kind="secondary"
       onPress={() =>
         Alert.alert(`Add to ${name}`, undefined, [
-          { text: 'Food', onPress: () => addFoodTo(date, beforeOpenFood) },
+          { text: 'Food', onPress: () => addFoodTo(date, { beforeOpen: beforeOpenFood }) },
           { text: 'Workout', onPress: addWorkout },
           { text: 'Cancel', style: 'cancel' },
         ])

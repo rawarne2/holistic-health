@@ -8,9 +8,13 @@ import { atClockTime, dayName } from '@/lib/day';
 export function useAddFoodTo() {
   const { tray, dispatch } = useTray();
 
-  /** `date`: only its calendar day counts. `beforeOpen` runs before going to the Food tab, e.g. to close a screen. */
-  return function addFoodTo(date: Date, beforeOpen?: () => void) {
-    const eatenAt = atClockTime(date, new Date()).toISOString();
+  /**
+   * `date`: only its calendar day counts. The time is the time of day now, or `hour` o'clock when given.
+   * `beforeOpen` runs before going to the Food tab, e.g. to close a screen.
+   */
+  return function addFoodTo(date: Date, { hour, beforeOpen }: { hour?: number; beforeOpen?: () => void } = {}) {
+    const time = hour === undefined ? atClockTime(date, new Date()) : new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour);
+    const eatenAt = time.toISOString();
     // Dated, not labelled: with no meal type chosen, the tray guesses it from this time.
     const dateTrayAndOpen = () => {
       dispatch({ type: 'setEatenAt', eatenAt });

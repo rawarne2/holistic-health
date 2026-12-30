@@ -64,7 +64,7 @@ describe("weekReview", () => {
 describe("suggestionFor", () => {
   const answers: TargetAnswers = { sex: "male", birthDate: "1996-01-01", heightCm: 178, weightKg: 80, activity: "moderate", goal: "maintain", weeklyLb: 0 };
   const suggest = (days: ReviewDay[], over: Partial<Parameters<typeof suggestionFor>[0]> = {}) =>
-    suggestionFor({ review: weekReview(days, plan), today: "2026-12-30", targets: { ...TARGET, effective_from: "2026-12-14" }, answers, quiet: false, ...over });
+    suggestionFor({ days, today: "2026-12-30", targets: { ...TARGET, effective_from: "2026-12-14" }, answers, quiet: false, ...over });
 
   it("suggests a nearer protein target, halfway, with the calories kept", () => {
     expect(suggest(same(2000, 100))).toEqual({ kind: "protein", before: TARGET, after: { kcal: 2000, protein_g: 130, carbs_g: 220, fat_g: 65 } });
@@ -94,6 +94,25 @@ describe("suggestionFor", () => {
     expect(suggest(same(3200, 160), { ...losing, targets })!.after.kcal).toBe(2740);
     // Nothing worth asking about is left between the target and maintenance.
     expect(suggest(same(3200, 160), { ...losing, targets: { ...targets, kcal: 2700 } })).toBeNull();
+  });
+
+  it("never goes past 10%, by even part of a calorie: the database refuses that", () => {
+    for (let kcal = 1500; kcal <= 2400; kcal++) {
+      const targets = { ...TARGET, kcal, effective_from: "2026-12-14" };
+      const after = suggest(same(3200, 160), { ...losing, targets })!.after.kcal;
+      // In whole numbers, as the database's exact decimals are.
+      expect(after * 100, `from ${kcal}`).toBeLessThanOrEqual(kcal * 110);
+    }
+  });
+
+  it("does not count a day that is not over", () => {
+    // Six days at 88% of the protein target, and a Sunday with only breakfast logged at 5 pm.
+    const days = week([[2000, 141], [2000, 141], [2000, 141], [2000, 141], [2000, 141], [2000, 141], [400, 20]]);
+    expect(suggest(days, { today: "2026-12-27" })).toBeNull();
+    // Five logged days, but only four are over.
+    expect(suggest(week([[2000, 100], [2000, 100], [2000, 100], [2000, 100], null, null, [400, 20]]), { today: "2026-12-27" })).toBeNull();
+    // The finished days alone can still suggest something that evening.
+    expect(suggest(same(2000, 100), { today: "2026-12-27" })).toMatchObject({ kind: "protein" });
   });
 
   it("puts the pace first: one suggestion a week", () => {

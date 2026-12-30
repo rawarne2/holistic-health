@@ -6,13 +6,15 @@ import { Pressable, StyleSheet } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { reviewSeenQuery } from '@/lib/review';
 import { isReviewNew } from '@/lib/review-text';
 
 /** One line on Today from Sunday evening to Tuesday, until the review is opened. `today` is "YYYY-MM-DD". */
 export function ReviewReady({ today }: { today: string }) {
+  const now = useNow();
   const seen = useQuery(reviewSeenQuery);
-  if (seen.data === undefined || !isReviewNew(today, newestWeek(today, new Date().getHours()), seen.data)) return null;
+  if (seen.data === undefined || !isReviewNew(today, newestWeek(today, now.getHours()), seen.data)) return null;
   return (
     <Pressable accessibilityRole="button" onPress={() => router.navigate('/progress')}>
       <ThemedView type="backgroundElement" style={styles.card}>

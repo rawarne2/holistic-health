@@ -9,6 +9,8 @@ import { addDaysToKey, openSessions, sessionsForDay, type DaySession, type Logge
 export const CHECK_IN_HOURS = { opens: 8, evening: 20, quiet: 21 } as const;
 /** A day with an entry from this hour on is taken as logged. */
 const AFTERNOON = 14;
+/** The hour food added from the question is dated to: late enough to close it, and about dinner. You can change it. */
+export const LATE_ENTRY_HOUR = 18;
 /** Food is only asked about when it was logged on this many of the seven days before. */
 const FOOD_DAYS = 3;
 

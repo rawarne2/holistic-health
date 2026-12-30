@@ -92,7 +92,8 @@ export type SuggestionKind = (typeof SUGGESTION_KINDS)[number];
 export type TargetSuggestion = { kind: SuggestionKind; before: TargetNumbers; after: TargetNumbers };
 
 type SuggestionInput = {
-  review: WeekReview;
+  /** The week's seven days, Monday first. */
+  days: ReviewDay[];
   today: string;
   /** The targets in use now, and since when. */
   targets: (TargetNumbers & { effective_from: string }) | null;
@@ -103,13 +104,16 @@ type SuggestionInput = {
 };
 
 /** The one change worth suggesting after a week, or null. */
-export function suggestionFor({ review, today, targets, answers, quiet }: SuggestionInput): TargetSuggestion | null {
-  if (quiet || !targets || !answers || !review.average) return null;
+export function suggestionFor({ days, today, targets, answers, quiet }: SuggestionInput): TargetSuggestion | null {
+  if (quiet || !targets || !answers) return null;
+  // The week shows from Sunday 5 pm, with that Sunday's dinner still to come: only days that are over count here.
+  const eaten = days.filter(({ day }) => day < today).flatMap((day) => (day.eaten ? [day.eaten] : []));
+  const average = averageOf(eaten);
   // Targets newer than the week have not had a week yet. This also ends the suggestion once it is approved.
-  if (review.daysLogged < REVIEW_LIMITS.loggedDays || targets.effective_from > review.start) return null;
+  if (!average || eaten.length < REVIEW_LIMITS.loggedDays || targets.effective_from > days[0]!.day) return null;
   const { kcal, protein_g, carbs_g, fat_g } = targets;
   const before: TargetNumbers = { kcal, protein_g, carbs_g, fat_g };
-  return gentlerPace(before, review.average, answers, today) ?? nearerProtein(before, review.average, answers);
+  return gentlerPace(before, average, answers, today) ?? nearerProtein(before, average, answers);
 }
 
 /** Losing, and well over: a slower pace is easier to keep than a target that is never met. */
@@ -117,8 +121,9 @@ function gentlerPace(before: TargetNumbers, average: Eaten, answers: TargetAnswe
   if (answers.goal !== "lose" || average.kcal <= before.kcal * (1 + REVIEW_LIMITS.kcalShare)) return null;
   const { maintenanceKcal } = calculateTargets(answers, today);
   const most = Math.min(before.kcal * (1 + REVIEW_LIMITS.kcalShare), maintenanceKcal);
-  // Rounded first, so 2000 x 1.1 is not lost to 2199.99.
-  const kcal = Math.floor(Math.round(most) / 10) * 10;
+  // To the hundredth first, so a whole number is not lost to 2199.9999; never up past the limit, which the database
+  // refuses: 10% more than 1509 is 1659.9, so 1650 and not 1660.
+  const kcal = Math.floor(Math.round(most * 100) / 1000) * 10;
   if (kcal < before.kcal + REVIEW_LIMITS.leastKcal) return null;
   return { kind: "pace", before, after: { ...before, kcal, carbs_g: before.carbs_g + Math.round((kcal - before.kcal) / 4) } };
 }

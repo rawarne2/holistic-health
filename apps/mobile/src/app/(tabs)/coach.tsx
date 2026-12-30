@@ -15,12 +15,14 @@ import { ThemedView } from '@/components/themed-view';
 import { useTrayBarBottom } from '@/components/tray-bar';
 import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
 import { Spacing } from '@/constants/theme';
+import { useEarlier } from '@/ctx/earlier';
 import { useClearChat } from '@/hooks/use-clear-chat';
 import { aiConsentQuery } from '@/lib/ai-consent';
 import { askCoach, coachQuery, newMessageId } from '@/lib/coach';
 import {
   arrivals,
   attemptFor,
+  hasSafetyReply,
   isWaiting,
   joinThread,
   sendableText,
@@ -32,6 +34,8 @@ import {
 
 /** How often to look for a reply that is being written. */
 const POLL_MS = 2000;
+/** What asks or suggests something about food only outside the quiet hours: check-ins, and the weekly suggestion. */
+const QUIET_QUERIES = [['meals', 'check-in'], ['target-suggestion']];
 
 /** One ongoing conversation with the coach, once you have allowed AI features. */
 export default function CoachScreen() {
@@ -125,18 +129,25 @@ function Chat({ bottom }: { bottom: number }) {
     }, [queryClient, queryKey]),
   );
 
-  // VoiceOver reads a reply out when it arrives.
+  const { checkQuiet } = useEarlier();
+  // VoiceOver reads a reply out when it arrives. A fixed safety reply may have started the quiet hours: what the other
+  // tabs were about to ask or suggest about food is dropped, and worked out again.
   const lastThread = useRef<ThreadItem[]>([]);
   useEffect(() => {
     if (!thread) return;
     const arrived = arrivals(lastThread.current, thread);
     lastThread.current = thread;
+    if (rows && hasSafetyReply(arrived, rows)) {
+      void checkQuiet();
+      // Reset, not refreshed: if they cannot be read again, nothing is asked.
+      for (const quieted of QUIET_QUERIES) void queryClient.resetQueries({ queryKey: quieted });
+    }
     if (!focused) return;
     for (const item of arrived) {
       const spoken = item.kind === 'reply' ? `Coach: ${item.text}` : failedText(item.stuck);
       AccessibilityInfo.announceForAccessibilityWithOptions(spoken, { queue: true });
     }
-  }, [thread, focused]);
+  }, [thread, rows, focused, checkQuiet, queryClient]);
 
   const list = useRef<FlatListInstance>(null);
   const [text, setText] = useState('');
