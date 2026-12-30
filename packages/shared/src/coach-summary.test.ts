@@ -297,6 +297,24 @@ describe("daySummary", () => {
   });
 });
 
+describe("what they said when asked", () => {
+  const known = { plan: plan(), targets: null, today: "2026-12-23" };
+  // A Friday with Leg day planned.
+  const friday = (said: CoachDay["said"], over: Partial<CoachDay> = {}) => daySummary(day("2026-12-18", { ...over, said }), known);
+
+  it("tells nothing to add from nothing logged", () => {
+    expect(line(friday({ food: "nothing_to_add", training: null }), "Eaten")).toBe("Eaten: nothing logged (they said there is nothing to add)");
+    expect(line(friday({ food: null, training: null }), "Eaten")).toBe("Eaten: nothing logged");
+  });
+
+  it("tells what became of a session that is not logged, in neutral words", () => {
+    expect(line(friday({ food: null, training: "not_this_time" }), "Planned")).toBe("Planned training: Leg day (planned, not done, as they said)");
+    expect(line(friday({ food: null, training: "still_planned" }), "Planned")).toContain("they still plan to do it");
+    // Logged after all: the log wins.
+    expect(line(friday({ food: null, training: "not_this_time" }, { workouts: [workout("Leg day")] }), "Planned")).toBe("Planned training: Leg day (logged)");
+  });
+});
+
 describe("plannedNames", () => {
   it("names the sessions of today and the next six days, with no numbers", () => {
     const names = plannedNames(facts({ plan: plan(WEEK, [{ date: "2026-12-25", session_key: "legs", moved_to: "2026-12-26" }]) }));

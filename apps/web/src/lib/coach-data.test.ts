@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { CoachFacts, SetValues } from "@hh/shared";
 import { describe, expect, it } from "vitest";
 import type { AuthedUser } from "@/lib/auth";
-import { clockIn, coachTools, groupDays, loadFacts, setsText, type MealRow, type WorkoutRow } from "./coach-data";
+import { clockIn, coachTools, groupDays, loadFacts, setsText, withAnswers, type MealRow, type WorkoutRow } from "./coach-data";
 
 const NEW_YORK = "America/New_York";
 
@@ -144,6 +144,21 @@ describe("groupDays", () => {
     const empty: WorkoutRow = { ...at, workout_sets: [] };
     const { workouts } = groupDays(["2026-12-23"], [], [lift, run, empty], clockIn(NEW_YORK))[0]!;
     expect(workouts.map((w) => [w.name, w.cardioOnly])).toEqual([["Chest", false], ["Chest", true], ["Workout", false]]);
+  });
+});
+
+describe("withAnswers", () => {
+  it("joins the two halves of a day asked about on two days, and leaves other days alone", () => {
+    const day = (key: string) => ({ day: key, meals: [], workouts: [] });
+    const rows = [
+      { day: "2026-12-22", food_answer: "nothing_to_add" as const, training_answer: null },
+      { day: "2026-12-22", food_answer: null, training_answer: "not_this_time" as const },
+      { day: "2026-12-23", food_answer: null, training_answer: null },
+    ];
+    expect(withAnswers([day("2026-12-22"), day("2026-12-23")], rows)).toEqual([
+      { ...day("2026-12-22"), said: { food: "nothing_to_add", training: "not_this_time" } },
+      day("2026-12-23"),
+    ]);
   });
 });
 

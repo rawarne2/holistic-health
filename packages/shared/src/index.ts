@@ -16,3 +16,4 @@ export * from "./plan-rows";
 export * from "./targets";
 export * from "./tray";
 export * from "./workout";
+export * from "./check-ins";

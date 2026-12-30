@@ -2,6 +2,7 @@
  * The facts the coach answers from, as text. A small local model reads it, so everything it might otherwise
  * calculate is worked out here, targets, eaten and left are always named, and the order is fixed.
  */
+import type { TrainingAnswer } from "./check-ins";
 import type { CoachDay, CoachFacts, CoachWorkout } from "./coach";
 import { sumNutrients, type Nutrients } from "./food";
 import { addDaysToKey, openSessions, sessionsForDay, sessionSummary, weekdayOf, type PlanSession } from "./plan";
@@ -61,7 +62,7 @@ const amounts = (values: TargetNumbers): string => MACROS.map(([key, unit]) => `
 
 const eatenText = (day: CoachDay): string => {
   const eaten = eatenOn(day);
-  return eaten ? amounts(eaten) : "nothing logged";
+  return `${eaten ? amounts(eaten) : "nothing logged"}${day.said?.food === "nothing_to_add" ? " (they said there is nothing to add)" : ""}`;
 };
 
 /** One line for what is still under the targets and one for what is over, each only when there is something. */
@@ -83,7 +84,14 @@ const targetsText = (targets: Known["targets"], label: string): string =>
   targets ? `${label}: ${amounts(targets)} per day` : "Targets: not set";
 
 /** A session the plan ties to a day, and what became of it. `from` is set when it was moved here. */
-type Planned = { session: PlanSession; from: string | null; to: string | null; state: "rest" | "logged" | "open" | "moved" | "off" };
+type Planned = {
+  session: PlanSession;
+  from: string | null;
+  to: string | null;
+  state: "rest" | "logged" | "open" | "moved" | "off";
+  /** What they said about the day's open sessions. */
+  said: TrainingAnswer | null;
+};
 
 function plannedOn({ plan }: Known, day: CoachDay): Planned[] {
   const { sessions, away } = sessionsForDay(plan, day.day);
@@ -94,15 +102,21 @@ function plannedOn({ plan }: Known, day: CoachDay): Planned[] {
       const { session, plannedFor } = entry;
       const from = plannedFor === day.day ? null : plannedFor;
       const state = session.kind === "rest" ? "rest" : open.includes(entry) ? "open" : "logged";
-      return { session, from, to: null, state };
+      return { session, from, to: null, state, said: day.said?.training ?? null };
     }),
     ...away.map(
-      ({ session, movedTo }): Planned => ({ session, from: null, to: movedTo, state: movedTo === null ? "off" : "moved" }),
+      ({ session, movedTo }): Planned => ({ session, from: null, to: movedTo, state: movedTo === null ? "off" : "moved", said: null }),
     ),
   ];
 }
 
-function plannedText({ session, from, to, state }: Planned, future: boolean): string {
+/** A planned session with nothing logged for it, and what they said about it. */
+const OPEN_TEXT: Record<TrainingAnswer, string> = {
+  not_this_time: "planned, not done, as they said",
+  still_planned: "planned, not logged; they said they still plan to do it",
+};
+
+function plannedText({ session, from, to, state, said }: Planned, future: boolean): string {
   if (state === "rest") return "rest day (planned)";
   const status =
     state === "moved"
@@ -113,7 +127,9 @@ function plannedText({ session, from, to, state }: Planned, future: boolean): st
           ? "logged"
           : future
             ? "planned"
-            : "planned, not logged";
+            : said
+              ? OPEN_TEXT[said]
+              : "planned, not logged";
   return `${oneLine(sessionSummary(session))} (${from ? `moved from ${shortDay(from)}, ` : ""}${status})`;
 }
 

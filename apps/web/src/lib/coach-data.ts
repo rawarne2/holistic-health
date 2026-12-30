@@ -5,11 +5,13 @@ import {
   countMuscles,
   daySummary,
   ExerciseSchema,
+  FOOD_ANSWERS,
   isCoachRange,
   rangeSummary,
   SexSchema,
   targetForDay,
   toTrainingPlan,
+  TRAINING_ANSWERS,
   TRAINING_PLAN_COLUMNS,
   workoutDisplayName,
   type CoachDay,
@@ -187,21 +189,36 @@ export function groupDays(days: string[], meals: MealRow[], workouts: WorkoutRow
   return [...grouped.values()];
 }
 
+const CheckInAnswersSchema = z.object({ day: z.string(), food_answer: z.enum(FOOD_ANSWERS).nullable(), training_answer: z.enum(TRAINING_ANSWERS).nullable() });
+
+/** Adds what they answered when asked about a day. Food and training can have been asked about on two days. */
+export function withAnswers(days: CoachDay[], rows: z.infer<typeof CheckInAnswersSchema>[]): CoachDay[] {
+  return days.map((day) => {
+    const about = rows.filter((row) => row.day === day.day);
+    const food = about.find((row) => row.food_answer)?.food_answer ?? null;
+    const training = about.find((row) => row.training_answer)?.training_answer ?? null;
+    return food || training ? { ...day, said: { food, training } } : day;
+  });
+}
+
 /** Every local day from `first` to `last`, with what was logged on it. */
 async function loadDays({ supabase }: AuthedUser, clock: Clock, first: string, last: string): Promise<CoachDay[]> {
   // Local days start up to 14 hours before or 12 after UTC's, so read a day more on each side; groupDays drops the extra.
   const from = `${addDaysToKey(first, -1)}T00:00:00Z`;
   const to = `${addDaysToKey(last, 2)}T00:00:00Z`;
-  const [meals, workouts] = await Promise.all([
+  const [meals, workouts, checkIns] = await Promise.all([
     supabase.from("meal_logs").select(MEAL_COLUMNS).gte("eaten_at", from).lt("eaten_at", to),
     supabase.from("workouts").select(WORKOUT_COLUMNS).gte("started_at", from).lt("started_at", to),
+    supabase.from("check_ins").select("day, food_answer, training_answer").gte("day", first).lte("day", last),
   ]);
   if (meals.error) throw new DbError(meals.error);
   if (workouts.error) throw new DbError(workouts.error);
+  if (checkIns.error) throw new DbError(checkIns.error);
 
   const days: string[] = [];
   for (let day = first; day <= last; day = addDaysToKey(day, 1)) days.push(day);
-  return groupDays(days, MealRowSchema.array().parse(meals.data), WorkoutRowSchema.array().parse(workouts.data), clock);
+  const grouped = groupDays(days, MealRowSchema.array().parse(meals.data), WorkoutRowSchema.array().parse(workouts.data), clock);
+  return withAnswers(grouped, CheckInAnswersSchema.array().parse(checkIns.data));
 }
 
 async function loadTargets({ supabase }: AuthedUser, today: string): Promise<CoachFacts["targets"]> {

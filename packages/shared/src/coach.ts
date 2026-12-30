@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { FoodAnswer, TrainingAnswer } from "./check-ins";
 import { addDaysToKey, type TrainingPlan } from "./plan";
 import type { Sex, TargetNumbers } from "./targets";
 
@@ -75,7 +76,13 @@ export type CoachWorkout = {
 };
 
 /** One local day of the log. A day with nothing logged has empty lists. */
-export type CoachDay = { day: string; meals: CoachMeal[]; workouts: CoachWorkout[] };
+export type CoachDay = {
+  day: string;
+  meals: CoachMeal[];
+  workouts: CoachWorkout[];
+  /** What they answered when the app asked about this day. */
+  said?: { food: FoodAnswer | null; training: TrainingAnswer | null };
+};
 
 /** What the coach knows when it answers. */
 export type CoachFacts = {

@@ -1,7 +1,7 @@
 import { targetForDay } from '@hh/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
 import { useSession } from '@/ctx/session';
 import { aiConsentQuery } from '@/lib/ai-consent';
+import { checkInsOnQuery, saveCheckInsOn } from '@/lib/check-ins';
 import { dayKey } from '@/lib/day';
 import { supabase } from '@/lib/supabase';
 import { grouped } from '@/lib/target-text';
@@ -22,6 +23,12 @@ export default function ProfileScreen() {
   // Nothing until the targets load, or if they cannot: "Not set" would be a guess.
   const targetText = target ? `${grouped(target.kcal)} kcal` : targets.data ? 'Not set' : '';
   const consent = useQuery(aiConsentQuery);
+  const queryClient = useQueryClient();
+  const checkIns = useQuery(checkInsOnQuery);
+  const switchCheckIns = useMutation({
+    mutationFn: saveCheckInsOn,
+    onSuccess: (on) => queryClient.setQueryData(checkInsOnQuery.queryKey, on),
+  });
   const consentText = consent.data === undefined ? '' : consent.data ? 'On' : 'Off';
 
   return (
@@ -54,6 +61,24 @@ export default function ProfileScreen() {
             <ThemedText themeColor="textSecondary">{consentText}</ThemedText>
           </ThemedView>
         </Pressable>
+        {checkIns.data !== undefined ? (
+          <ThemedView type="backgroundElement" style={[styles.card, styles.row, styles.switchRow]}>
+            <View style={styles.grow}>
+              <ThemedText>Check-ins</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                A short question on Today about what may be missing from your log. Once a day at most.
+              </ThemedText>
+            </View>
+            <Switch
+              accessibilityLabel="Check-ins"
+              // Shows the choice at once while it saves, and goes back if it could not be saved.
+              value={switchCheckIns.isPending ? switchCheckIns.variables : checkIns.data}
+              disabled={switchCheckIns.isPending}
+              onValueChange={(on) => switchCheckIns.mutate(on)}
+            />
+          </ThemedView>
+        ) : null}
+        {switchCheckIns.error ? <ThemedText themeColor="danger">{switchCheckIns.error.message}</ThemedText> : null}
         <Button label="Sign out" kind="destructive" onPress={() => supabase.auth.signOut()} />
       </SafeAreaView>
     </ThemedView>
@@ -65,4 +90,6 @@ const styles = StyleSheet.create({
   content: { flex: 1, padding: Spacing.four, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.half },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
+  switchRow: { alignItems: 'center', gap: Spacing.three },
+  grow: { flex: 1 },
 });
