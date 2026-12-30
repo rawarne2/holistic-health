@@ -47,15 +47,17 @@ type Outcome = { problems: string[]; seconds: number; text: string; how: string;
 async function run(test: CoachCase): Promise<Outcome> {
   const { facts, turns, expect } = test;
   const used: string[] = [];
+  // The case's own days first, so a look-up never contradicts its facts.
+  const dayOf = (day: string) => facts.days.find((d) => d.day === day) ?? loggedDay(day);
   const tools: CoachTools = {
     get_day: async (day) => {
       used.push("get_day");
-      return daySummary(loggedDay(day), facts);
+      return daySummary(dayOf(day), facts);
     },
     get_range: async (from, to) => {
       used.push("get_range");
       const days = [];
-      for (let day = from; day <= to; day = addDaysToKey(day, 1)) days.push(loggedDay(day));
+      for (let day = from; day <= to; day = addDaysToKey(day, 1)) days.push(dayOf(day));
       return rangeSummary(days, facts);
     },
   };
