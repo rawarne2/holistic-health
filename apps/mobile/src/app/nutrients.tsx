@@ -15,7 +15,7 @@ import { useQuietHours } from '@/hooks/use-quiet-hours';
 import { clampToToday, dayFromKey, dayName } from '@/lib/day';
 import { foodNutrientsQuery } from '@/lib/food-nutrients';
 import { mealsQuery } from '@/lib/meals';
-import { amountText, percentText, sourceText, spokenTotal, unlistedText } from '@/lib/nutrient-text';
+import { amountText, incompleteText, percentText, sourceText, spokenTotal, unlistedText } from '@/lib/nutrient-text';
 
 const GROUPS: { group: Micronutrient['group']; title: string }[] = [
   { group: 'vitamins', title: 'Vitamins' },
@@ -67,6 +67,7 @@ export default function NutrientsScreen() {
 function Totals({ date, totals }: { date: Date; totals: MicronutrientTotal[] }) {
   const known = totals.filter(({ amount }) => amount !== null);
   const unlisted = unlistedText(totals);
+  const incomplete = incompleteText(known);
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View>
@@ -79,6 +80,7 @@ function Totals({ date, totals }: { date: Date; totals: MicronutrientTotal[] }) 
         <>
           <ThemedText themeColor="textSecondary">
             The percentages are of the Daily Values on US food labels, which are general figures for adults.
+            {incomplete ? ` ${incomplete}` : null}
           </ThemedText>
           {GROUPS.map(({ group, title }) => {
             const rows = known.filter(({ nutrient }) => nutrient.group === group);

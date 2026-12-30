@@ -87,7 +87,7 @@ it.each([
 
 it('shows totals, says which are incomplete, and names what is unknown instead of showing 0', async () => {
   await open(<NutrientsScreen />);
-  expect(text()).toContain("Iron3.6 mg · 20%From 1 of 2 foods; the other doesn't list this.");
+  expect(text()).toContain('Iron3.6 mg · 20%From 1 of 2 foods');
   expect(text()).toContain('Vitamin C0 mg · 0%');
   expect(text()).toContain('Fiber4 g · 14%');
   expect(text()).not.toMatch(/Calcium\d/);

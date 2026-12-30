@@ -2,7 +2,7 @@ import type { MicronutrientTotal } from '@hh/shared';
 import { MICRONUTRIENTS } from '@hh/shared';
 import { describe, expect, it } from '@jest/globals';
 
-import { amountText, percentText, sourceText, spokenTotal, unlistedText } from './nutrient-text';
+import { amountText, incompleteText, percentText, sourceText, spokenTotal, unlistedText } from './nutrient-text';
 
 const total = (key: string, amount: number | null, listed: number, of: number): MicronutrientTotal => ({
   nutrient: MICRONUTRIENTS.find((one) => one.key === key)!,
@@ -37,16 +37,25 @@ describe('percentText', () => {
 
 describe('sourceText', () => {
   it('says so when some foods do not list it', () => {
-    expect(sourceText(total('iron_mg', 4, 5, 7))).toBe("From 5 of 7 foods; the others don't list this.");
-    expect(sourceText(total('iron_mg', 4, 1, 2))).toBe("From 1 of 2 foods; the other doesn't list this.");
+    expect(sourceText(total('iron_mg', 4, 5, 7))).toBe('From 5 of 7 foods');
+    expect(sourceText(total('iron_mg', 4, 1, 2))).toBe('From 1 of 2 foods');
     expect(sourceText(total('iron_mg', 4, 7, 7))).toBeNull();
+  });
+});
+
+describe('incompleteText', () => {
+  it('says once that totals may be higher, only when a food leaves something out', () => {
+    expect(incompleteText([total('iron_mg', 4, 2, 2), total('calcium_mg', 4, 1, 2)])).toBe(
+      "Some foods don't list every vitamin and mineral, so the real totals may be higher.",
+    );
+    expect(incompleteText([total('iron_mg', 4, 2, 2)])).toBeNull();
   });
 });
 
 describe('spokenTotal', () => {
   it('reads as one sentence', () => {
     expect(spokenTotal(total('vitamin_b12_mcg', 1.2, 1, 2))).toBe(
-      "Vitamin B12, 1.2 micrograms, 50% of the Daily Value. From 1 of 2 foods; the other doesn't list this.",
+      'Vitamin B12, 1.2 micrograms, 50% of the Daily Value. From 1 of 2 foods.',
     );
     expect(spokenTotal(total('calcium_mg', 325, 2, 2))).toBe('Calcium, 325 milligrams, 25% of the Daily Value.');
   });

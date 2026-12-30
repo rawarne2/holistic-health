@@ -20,14 +20,21 @@ export function percentText({ nutrient, amount }: MicronutrientTotal): string {
 /** What an incomplete total is made of, or null when every food lists the nutrient. */
 export function sourceText({ listed, of }: MicronutrientTotal): string | null {
   if (listed >= of) return null;
-  return `From ${listed} of ${of} foods; ${of - listed === 1 ? "the other doesn't" : "the others don't"} list this.`;
+  return `From ${listed} of ${of} foods`;
+}
+
+/** Said once for all totals, or null when every food lists everything that is shown. */
+export function incompleteText(totals: readonly MicronutrientTotal[]): string | null {
+  return totals.some(({ listed, of }) => listed < of)
+    ? "Some foods don't list every vitamin and mineral, so the real totals may be higher."
+    : null;
 }
 
 /** One row for VoiceOver. */
 export function spokenTotal(total: MicronutrientTotal): string {
   const { label, unit } = total.nutrient;
   const source = sourceText(total);
-  return `${label}, ${amountText(total.amount ?? 0, UNIT_WORDS[unit])}, ${percentText(total)} of the Daily Value.${source ? ` ${source}` : ''}`;
+  return `${label}, ${amountText(total.amount ?? 0, UNIT_WORDS[unit])}, ${percentText(total)} of the Daily Value.${source ? ` ${source}.` : ''}`;
 }
 
 /** The nutrients none of the foods list, in one line, or null when there are none. */
