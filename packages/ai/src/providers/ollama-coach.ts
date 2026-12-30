@@ -162,8 +162,9 @@ export function ollamaCoach(client: OllamaClient, model: string = OLLAMA_COACH_M
       const toolText: string[] = [];
       const usage: TokenUsage = { input_tokens: 0, output_tokens: 0 };
 
+      let saidNothing = false;
       for (let round = 0; ; round++) {
-        const offered = tools && round < MAX_TOOL_ROUNDS ? tools : null;
+        const offered = tools && round < MAX_TOOL_ROUNDS && !saidNothing ? tools : null;
         const response = await chat(client, {
           model,
           messages,
@@ -175,6 +176,12 @@ export function ollamaCoach(client: OllamaClient, model: string = OLLAMA_COACH_M
         usage.output_tokens += used.output_tokens;
 
         const calls = response.message.tool_calls ?? [];
+        // With tools on offer, the model sometimes spends all its room on text it does not show. Without them it
+        // answers from the facts, which hold the last week.
+        if (offered && calls.length === 0 && response.message.content.trim() === "") {
+          saidNothing = true;
+          continue;
+        }
         if (!offered || calls.length === 0) {
           return { text: tidy(response.message.content, response.done_reason === "length"), toolText, usage };
         }

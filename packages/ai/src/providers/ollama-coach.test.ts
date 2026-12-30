@@ -113,6 +113,16 @@ describe("reply", () => {
     expect(used.get_day).toHaveBeenCalledTimes(3);
   });
 
+  it("asks again without tools when the model used up its room and said nothing", async () => {
+    const { client, requests } = fakeClient({ content: "", done_reason: "length" }, { content: "No run is logged for yesterday." });
+    await expect(ask(client)).resolves.toMatchObject({ text: "No run is logged for yesterday.", usage: { input_tokens: 200, output_tokens: 40 } });
+    expect(requests.map((r) => r.tools !== undefined)).toEqual([true, false]);
+    // Only once: still nothing is an empty reply, which the check turns down.
+    const silent = fakeClient({ content: "", done_reason: "length" });
+    await expect(ask(silent.client)).resolves.toMatchObject({ text: "" });
+    expect(silent.requests).toHaveLength(2);
+  });
+
   it("offers no tools when there are none", async () => {
     const { client, requests } = fakeClient({ content: "ok" });
     await ask(client, { tools: null });
