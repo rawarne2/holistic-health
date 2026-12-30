@@ -14,7 +14,7 @@ import type { ExportKind } from '@/lib/export-logic';
 
 const IN_THE_FILE = [
   'Your email and settings',
-  'Meals, and the foods you added',
+  'Meals, favorites, and the foods you added',
   'Workouts, and the exercises you added',
   'Body weights, daily targets and your weekly plan',
   'The chat with the coach, and your check-ins',
