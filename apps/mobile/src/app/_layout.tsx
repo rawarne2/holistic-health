@@ -83,7 +83,6 @@ function RootNavigator() {
         <Stack.Screen name="plan-day" options={{ presentation: 'modal' }} />
         <Stack.Screen name="ai-consent" options={{ presentation: 'modal' }} />
         <Stack.Screen name="about" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="delete-account" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={session === null}>
         <Stack.Screen name="sign-in" />

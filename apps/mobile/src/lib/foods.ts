@@ -14,8 +14,7 @@ import { z } from 'zod';
 import { base64ToBytes } from '@/lib/base64';
 import { supabase } from '@/lib/supabase';
 
-/** Label photos, at <user id>/<food id>.jpg. Deleting an account empties your folder. */
-export const LABEL_BUCKET = 'labels';
+const LABEL_BUCKET = 'labels';
 
 /** Foods matching what was typed: yours first, then foods you have logged, then the shared database. */
 export async function searchFoods(query: string): Promise<Food[]> {

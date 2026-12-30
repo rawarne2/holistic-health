@@ -17,7 +17,7 @@ export default function PrivacyPage() {
           <li>We keep what you log so the app can show it back to you.</li>
           <li>Photos and text go to an AI only after you allow AI features. You can turn them off at any time.</li>
           <li>We do not sell your data. Your health data is never used for advertising. The app has no ads and no tracking.</li>
-          <li>You can delete your account, and everything in it, in the app.</li>
+          <li>You can delete your entries in the app, and ask us to delete your account.</li>
         </List>
       </Section>
 
@@ -45,8 +45,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             If you tell the coach something that sounds like a worry about eating, the time of it, so the app stays quiet
-            about food and weight for 24 hours. This time stays when you clear the chat, and goes when you delete your
-            account.
+            about food and weight for 24 hours. This time stays when you clear the chat, and goes when your account is
+            deleted.
           </li>
           <li>
             When the AI reads a meal or workout: the text you typed, whether there was a photo, what the AI answered, and
@@ -108,8 +108,7 @@ export default function PrivacyPage() {
           <li>We keep your data for as long as you have an account.</li>
           <li>You can delete single meals, workouts and body weights, and clear the chat with the coach, in the app.</li>
           <li>
-            To delete everything, open Profile, then Delete account. Your account, all your entries and your label photos are
-            deleted at once and cannot be brought back.
+            To have your account and everything in it deleted, write to <Blank>contact email</Blank>. It cannot be brought back.
           </li>
           <li>
             Copies in backups and sign-in logs go after <Blank>how long Supabase keeps backups and logs on our plan</Blank>.

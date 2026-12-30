@@ -9,7 +9,7 @@ import { Button } from '@/components/button';
 import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useSession } from '@/ctx/session';
 import { useTheme } from '@/hooks/use-theme';
 import { aiConsentQuery } from '@/lib/ai-consent';
@@ -84,22 +84,16 @@ export default function ProfileScreen() {
             onPress={() => router.push('/about')}
           />
           <Button label="Sign out" kind="destructive" onPress={() => supabase.auth.signOut()} />
-          <OpenRow
-            title="Delete account"
-            color="danger"
-            hint="Opens what is deleted. Nothing is deleted yet."
-            onPress={() => router.push('/delete-account')}
-          />
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
 }
 
-type OpenRowProps = { title: string; value?: string; hint: string; color?: ThemeColor; onPress: () => void };
+type OpenRowProps = { title: string; value?: string; hint: string; onPress: () => void };
 
 /** A row that opens another screen. The chevron says so, next to rows that only show or switch something. */
-function OpenRow({ title, value = '', hint, color = 'text', onPress }: OpenRowProps) {
+function OpenRow({ title, value = '', hint, onPress }: OpenRowProps) {
   const theme = useTheme();
   return (
     <Pressable
@@ -110,7 +104,7 @@ function OpenRow({ title, value = '', hint, color = 'text', onPress }: OpenRowPr
       style={({ pressed }) => (pressed ? styles.pressed : null)}>
       <ThemedView type="backgroundElement" style={[styles.card, styles.openRow]}>
         <View style={[styles.row, styles.grow]}>
-          <ThemedText themeColor={color}>{title}</ThemedText>
+          <ThemedText>{title}</ThemedText>
           <ThemedText themeColor="textSecondary">{value}</ThemedText>
         </View>
         <SymbolView

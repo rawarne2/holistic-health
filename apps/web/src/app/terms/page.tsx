@@ -58,7 +58,7 @@ export default function TermsPage() {
 
       <Section title="Stopping">
         <p>
-          You can delete your account at any time: open Profile, then Delete account. It cannot be undone. We may close an
+          You can stop at any time. To have your account deleted, write to <Blank>contact email</Blank>. It cannot be undone. We may close an
           account that breaks these terms. <Blank>lawyer: notice before closing an account</Blank>
         </p>
       </Section>
