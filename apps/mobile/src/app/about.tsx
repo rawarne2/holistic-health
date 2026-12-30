@@ -1,9 +1,10 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
@@ -31,11 +32,7 @@ export default function AboutScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <Pressable accessibilityRole="button" onPress={() => router.back()}>
-            <ThemedText type="linkPrimary">Close</ThemedText>
-          </Pressable>
-        </View>
+        <SheetHeader onClose={() => router.back()} />
         <ScrollView contentContainerStyle={styles.content}>
           <ThemedText type="subtitle" accessibilityRole="header">
             About
@@ -74,7 +71,6 @@ export default function AboutScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: 'row', paddingHorizontal: Spacing.four, paddingTop: Spacing.three },
   content: { padding: Spacing.four, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.two },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },

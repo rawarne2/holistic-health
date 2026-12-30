@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { DayHeader } from '@/components/day/day-header';
+import { SheetHeader } from '@/components/sheet-header';
 import { NumberField } from '@/components/targets/number-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -31,11 +32,7 @@ export default function WeightScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <Pressable accessibilityRole="button" onPress={() => router.back()}>
-            <ThemedText type="linkPrimary">Close</ThemedText>
-          </Pressable>
-        </View>
+        <SheetHeader onClose={() => router.back()} />
         {quiet ? (
           // Only when opened by a link: the card that leads here is hidden then too.
           <ThemedText style={styles.content}>There&apos;s nothing to show here right now.</ThemedText>
@@ -218,7 +215,6 @@ function DayWeight({ day, entry, unit }: DayWeightProps) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: 'row', paddingHorizontal: Spacing.four, paddingTop: Spacing.three },
   content: { padding: Spacing.four, gap: Spacing.four },
   form: { gap: Spacing.three },
   field: { flexDirection: 'row' },
