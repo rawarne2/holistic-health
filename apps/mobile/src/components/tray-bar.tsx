@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { useTray } from '@/ctx/tray';
-import { dayName, trayPastDay } from '@/lib/day';
+import { trayWhen } from '@/lib/day';
 
 /** The bar's height: one 20pt line of text plus its padding above and below. */
 export const TRAY_BAR_HEIGHT = 20 + 2 * Spacing.three;
@@ -23,7 +23,8 @@ export function useTrayBarBottom(): number {
 /**
  * The collapsed tray: how many items and calories are waiting. Tap to open it.
  * Hidden when empty, unless a logged entry is being edited (its items may all have been removed) or the tray is
- * dated to a past day (a past day's Add to): then it reads "Adding to Tue, Dec 8" with a reset, so the date is never silent.
+ * dated (a past day's Add to, or something from earlier): then it reads "Adding to Tue, Dec 8" or "Adding to today,
+ * 1:15 PM" with a reset, so the date is never silent.
  * `lift` raises it above another bar in the same spot.
  */
 export function TrayBar({ lift = 0 }: { lift?: number }) {
@@ -31,8 +32,9 @@ export function TrayBar({ lift = 0 }: { lift?: number }) {
   const bottom = useTrayBarBottom() + lift;
   const count = tray.items.length;
   const editing = tray.editingMealId !== null;
-  const pastDay = trayPastDay(tray.eatenAt);
-  const day = pastDay ? dayName(pastDay) : null;
+  // An entry being edited always has its own time; only another day is worth a mention then.
+  const when = trayWhen(tray.eatenAt);
+  const day = editing && when?.startsWith('today') ? null : when;
   const datedOnly = count === 0 && !editing && day !== null;
   if (count === 0 && !editing && !datedOnly) return null;
 

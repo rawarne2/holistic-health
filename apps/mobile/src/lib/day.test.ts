@@ -13,6 +13,7 @@ import {
   isToday,
   pastWorkoutStart,
   trayPastDay,
+  trayWhen,
 } from './day';
 
 describe('dayRange', () => {
@@ -210,6 +211,17 @@ describe('pastWorkoutStart', () => {
     expect(dayKey(start)).toBe('2026-03-08');
     expect(start.getHours()).toBe(1);
     expect(atClockTime(dayFromKey('2026-03-08'), new Date(2026, 2, 10, 3, 30)).getTime() - start.getTime()).toBe(HOUR);
+  });
+});
+
+describe('trayWhen', () => {
+  const now = new Date(2026, 11, 15, 19, 30);
+
+  it('says the day for a past day and the time for today', () => {
+    expect(trayWhen(null, now)).toBeNull();
+    expect(trayWhen(new Date(2026, 11, 8, 19, 42).toISOString(), now)).toBe('Tue, Dec 8');
+    // Newer versions of Intl put a narrow space before PM.
+    expect(trayWhen(new Date(2026, 11, 15, 13, 15).toISOString(), now)).toMatch(/^today, 1:15\sPM$/);
   });
 });
 

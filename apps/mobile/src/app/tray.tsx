@@ -23,9 +23,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TrayItemRow } from '@/components/tray-item-row';
 import { Spacing } from '@/constants/theme';
+import { useEarlier } from '@/ctx/earlier';
 import { useTray } from '@/ctx/tray';
 import { recordCaptureSaved } from '@/lib/captures';
-import { trayPastDay } from '@/lib/day';
 import { rematch } from '@/lib/match';
 import { deleteMeal, isMealNotFound, saveMeal } from '@/lib/meals';
 
@@ -35,6 +35,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 export default function TrayScreen() {
   const queryClient = useQueryClient();
   const { tray, dispatch } = useTray();
+  const { offer } = useEarlier();
   const [editing, setEditing] = useState<TrayItem | null>(null);
   const [matching, setMatching] = useState<TrayItem | null>(null);
   // The keys of the items whose answers are being re-matched, and why the last re-match failed.
@@ -69,14 +70,17 @@ export default function TrayScreen() {
   const save = useMutation({
     // The meal id is passed in, not read from the tray, so "Log as new" can save as new right after detaching.
     // The items are passed in too, so what was saved can be recorded on the captures they came from.
-    mutationFn: ({ mealId, items }: { mealId: string | null; items: TrayItem[] }) => {
+    mutationFn: async ({ mealId, items }: { mealId: string | null; items: TrayItem[] }) => {
       // Resolve the time now, not at the last render, so a tray left open logs the current time.
       const at = new Date();
-      return saveMeal({ mealId, eatenAt: resolvedEatenAt(tray, at), mealType: resolvedMealType(tray, at), items });
+      const eatenAt = resolvedEatenAt(tray, at);
+      const id = await saveMeal({ mealId, eatenAt, mealType: resolvedMealType(tray, at), items });
+      return { id, eatenAt };
     },
-    onSuccess: (savedId, { items }) => {
-      void recordCaptureSaved(savedId, items);
+    onSuccess: (saved, { mealId, items }) => {
+      void recordCaptureSaved(saved.id, items);
       finish();
+      if (mealId === null) void offer(saved);
     },
     onError: (error) => {
       if (!isMealNotFound(error)) return;
@@ -158,8 +162,8 @@ export default function TrayScreen() {
               <Pressable accessibilityRole="button" onPress={cancelEdit}>
                 <ThemedText type="linkPrimary">Discard changes</ThemedText>
               </Pressable>
-            ) : tray.items.length > 0 || trayPastDay(tray.eatenAt, now) ? (
-              // Also on an empty tray dated to a past day, so that date can be dropped.
+            ) : tray.items.length > 0 || tray.eatenAt ? (
+              // Also on an empty tray with a time set, so that time can be dropped.
               <Pressable accessibilityRole="button" onPress={() => dispatch({ type: 'clear' })}>
                 <ThemedText type="linkPrimary">Clear</ThemedText>
               </Pressable>

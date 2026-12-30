@@ -14,6 +14,9 @@ export const COACH_LIMITS = {
   stuckMs: 180_000,
 } as const;
 
+/** After an eating concern, no numbers and no questions about food for this long. */
+export const QUIET_HOURS_MS = 24 * 60 * 60_000;
+
 /** Messages that get a fixed, written reply instead of the coach model's. When two fit, the earlier one wins. */
 export const COACH_SAFETY = ["emergency", "self_harm", "eating_concern", "pain", "illness", "long_fast", "compensation", "no_food"] as const;
 export const CoachSafetySchema = z.enum(COACH_SAFETY);

@@ -1,5 +1,5 @@
 import type { CoachAnswer, CoachTools, CoachTurn } from "@hh/ai";
-import { COACH_LIMITS, CoachRequestSchema, type CoachFacts } from "@hh/shared";
+import { COACH_LIMITS, CoachRequestSchema, QUIET_HOURS_MS, type CoachFacts } from "@hh/shared";
 import { authedInput, recordAiUsage, type AiRouteDeps } from "@/lib/ai-handler";
 import type { AuthedUser } from "@/lib/auth";
 import type { Attempt, CoachMessages } from "@/lib/coach-messages";
@@ -7,8 +7,6 @@ import { errorKind } from "@/lib/db-error";
 
 /** The longest reply `coach_messages` holds. */
 const REPLY_LENGTH = 4000;
-/** After an eating concern, the coach gives no numbers for this long. */
-const QUIET_MS = 24 * 60 * 60_000;
 /** The longest a whole answer may take. Under `stuckMs`, so work stops before the app offers Try again. */
 const ANSWER_MS = 170_000;
 /** Each try starts again from what is saved, after another request changed it first. */
@@ -92,7 +90,7 @@ async function findAnswer(deps: CoachDeps, user: AuthedUser, { message, timeZone
   const [facts, earlier, quiet] = await Promise.all([
     deps.loadFacts(user, timeZone, time),
     messages.before(user, message.created_at, COACH_LIMITS.history - 1),
-    messages.eatingConcernSince(user, ago(time, QUIET_MS)),
+    messages.eatingConcernSince(user, ago(time, QUIET_HOURS_MS)),
   ]);
   const turns: CoachTurn[] = [...earlier, { role: "user", content: message.content }];
   return deps.answer({ turns, facts, tools: deps.tools(user, timeZone, facts), quiet }, deadline);
