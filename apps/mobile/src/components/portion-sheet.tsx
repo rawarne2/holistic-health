@@ -36,6 +36,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { newTrayKey } from '@/ctx/tray';
+import { useSelectOnFocus } from '@/hooks/use-select-on-focus';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiRequestError } from '@/lib/api';
 import { foodPortions } from '@/lib/foods';
@@ -239,6 +240,7 @@ function PortionForm({
 
   const [portion, setPortion] = useState<Portion | null>(() => (initial ? null : firstPortion()));
   const [quantityText, setQuantityText] = useState('1');
+  const count = useSelectOnFocus(quantityText);
   // Set once you pick a portion, switch mode, or edit a number; until then an `initial` amount and label are kept exactly.
   const [touched, setTouched] = useState(false);
   // What the amount field shows: cooked weight in Cooked mode, the label's own weight otherwise.
@@ -326,12 +328,13 @@ function PortionForm({
     setTouched(true);
     setTyping(null);
     setPortion(next);
-    const count = quantity > 0 ? quantity : 1;
-    setQuantityText(String(count));
-    setAmountText(trimNumber(next.amount * count));
+    const kept = quantity > 0 ? quantity : 1;
+    setQuantityText(String(kept));
+    setAmountText(trimNumber(next.amount * kept));
   }
 
   function changeQuantity(text: string) {
+    count.cancel();
     setTouched(true);
     setTyping(null);
     setQuantityText(text);
@@ -537,15 +540,22 @@ function PortionForm({
                 How many
               </ThemedText>
               <TextInput
+                ref={count.ref}
                 style={[...inputStyle, portion === null ? styles.locked : null]}
                 value={quantityText}
                 onChangeText={changeQuantity}
-                onFocus={focusNumber}
-                onBlur={blurNumber}
+                // A tap and a digit replace the count: at once when this works, and just after when it does not.
+                selectTextOnFocus
+                onFocus={() => {
+                  focusNumber();
+                  count.select();
+                }}
+                onBlur={() => {
+                  blurNumber();
+                  count.cancel();
+                }}
                 keyboardType="decimal-pad"
                 editable={portion !== null && !modifying}
-                // So a tap and a digit replace the count.
-                selectTextOnFocus
                 accessibilityLabel="How many portions"
               />
             </View>
