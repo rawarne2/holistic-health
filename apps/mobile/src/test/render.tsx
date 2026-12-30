@@ -27,6 +27,7 @@ jest.mock('react-native', () => {
   const plain = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     View: plain,
+    ScrollView: plain,
     Pressable: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) => <button onClick={onPress}>{children}</button>,
     Platform: { select: (by: Record<string, unknown>) => by.ios ?? by.default, OS: 'ios' },
     StyleSheet: { create: (styles: unknown) => styles },
@@ -40,6 +41,10 @@ jest.mock('react-native', () => {
     AccessibilityInfo: { announceForAccessibilityWithOptions: (said: string) => mockPhone.announced.push(said) },
   };
 });
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('expo-router', () => {
   const { useEffect, useSyncExternalStore } = jest.requireActual<typeof import('react')>('react');
   const subscribe = (listener: () => void) => {

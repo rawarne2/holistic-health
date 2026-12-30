@@ -1,7 +1,7 @@
 import { addDaysToKey, newestWeek, REVIEW_LIMITS, suggestionFor, targetForDay, weekReview } from '@hh/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +13,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { dayKey } from '@/lib/day';
 import { planQuery } from '@/lib/plan';
 import { answersOf, reviewSeenQuery, saveReviewSeen, suggestionQuery, weekQuery, withTargets } from '@/lib/review';
@@ -28,7 +29,8 @@ export default function ProgressScreen() {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const workoutBarSpace = useWorkoutBarSpace();
-  const [now, setNow] = useState(() => new Date());
+  const focused = useIsFocused();
+  const now = useNow();
   const [back, setBack] = useState(0);
 
   const today = dayKey(now);
@@ -41,15 +43,25 @@ export default function ProgressScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      const at = new Date();
-      setNow(at);
       // Later edits change a past week, so it is worked out again on every visit.
       void queryClient.invalidateQueries({ queryKey: ['meals', 'week'] });
       void queryClient.invalidateQueries({ queryKey: ['target-suggestion'] });
-      const opened = newestWeek(dayKey(at), at.getHours());
-      void saveReviewSeen(opened).then(() => queryClient.setQueryData(reviewSeenQuery.queryKey, opened));
     }, [queryClient]),
   );
+
+  // The first look at a new week starts on it, not on an older one left on screen. After that it counts as opened.
+  useEffect(() => {
+    if (!focused) return;
+    void (async () => {
+      const seen = await queryClient.fetchQuery(reviewSeenQuery);
+      if (seen !== null && seen >= newest) return;
+      setBack(0);
+      await saveReviewSeen(newest);
+      queryClient.setQueryData(reviewSeenQuery.queryKey, newest);
+    })().catch(() => {
+      // Not remembered on this phone: Today mentions the week again, nothing more.
+    });
+  }, [focused, newest, queryClient]);
 
   const error = week.error ?? plan.error ?? targets.error;
   const days = week.data && targets.data ? withTargets(week.data, targets.data) : null;
