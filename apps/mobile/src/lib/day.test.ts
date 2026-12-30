@@ -8,6 +8,7 @@ import {
   dayKey,
   dayName,
   dayRange,
+  dayLine,
   dayTitle,
   isSameDay,
   isToday,
@@ -104,15 +105,29 @@ describe('dayTitle', () => {
   });
 
   it('names an earlier day this year without the year', () => {
-    expect(dayTitle(new Date(2026, 11, 8, 12), now)).toBe('Tue, Dec 8');
+    expect(dayTitle(new Date(2026, 11, 8, 12), now)).toBe('Dec 8');
   });
 
   it('adds the year for a day in another year', () => {
-    expect(dayTitle(new Date(2025, 11, 8, 12), now)).toBe('Mon, Dec 8, 2025');
+    expect(dayTitle(new Date(2025, 11, 8, 12), now)).toBe('Dec 8, 2025');
   });
 
   it('says Yesterday across a year boundary', () => {
     expect(dayTitle(new Date(2025, 11, 31, 20), new Date(2026, 0, 1, 8))).toBe('Yesterday');
+  });
+});
+
+describe('dayLine', () => {
+  const now = new Date(2026, 11, 10, 15);
+
+  it('gives the full date under Today and Yesterday', () => {
+    expect(dayLine(new Date(2026, 11, 10, 6), now)).toBe('Thursday, December 10');
+    expect(dayLine(new Date(2026, 11, 9, 23), now)).toBe('Wednesday, December 9');
+  });
+
+  it('gives only the weekday when the title is already the date', () => {
+    expect(dayLine(new Date(2026, 11, 8, 12), now)).toBe('Tuesday');
+    expect(dayLine(new Date(2025, 11, 8, 12), now)).toBe('Monday');
   });
 });
 

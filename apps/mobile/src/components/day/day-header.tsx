@@ -7,7 +7,7 @@ import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
-import { addDays, clampToToday, dayTitle, isToday } from '@/lib/day';
+import { addDays, clampToToday, dayLine, dayTitle, isToday } from '@/lib/day';
 
 type Props = {
   /** The day on screen. Only its calendar day counts, never its time. */
@@ -23,13 +23,7 @@ export function DayHeader({ date, onChangeDate, trailing }: Props) {
   const now = new Date();
   const onToday = isToday(date, now);
   const title = dayTitle(date, now);
-  // The full date above the title, e.g. "Tuesday, December 8" (with the year outside this year).
-  const dateLine = date.toLocaleDateString([], {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
-  });
+  const dateLine = dayLine(date, now);
 
   return (
     <View style={styles.row}>
