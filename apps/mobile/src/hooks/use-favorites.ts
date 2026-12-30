@@ -26,9 +26,11 @@ export function useFavorites() {
   const change = useMutation({
     mutationFn: ({ save }: Change) => save(),
     onError: (error) => Alert.alert('Your favorites did not change', error.message),
-    // Pending until the list is read again, so the heart does not flash back in between.
-    onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: favoritesQuery.queryKey });
+    // Pending until the list is read again, so the heart does not flash back in between. After a failure it goes back at
+    // once: without a connection, reading takes seconds to give up.
+    onSettled: async (_, error) => {
+      const read = queryClient.invalidateQueries({ queryKey: favoritesQuery.queryKey });
+      if (!error) await read;
       saving.current = false;
     },
   });

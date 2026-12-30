@@ -54,7 +54,7 @@ jest.mock('@/ctx/tray', () => ({
 }));
 
 /** The database: what it has, and whether the favorites tables are in it yet. */
-const mockDb = { applied: true, foods: [] as Row[], meals: [] as Row[], asked: [] as string[], saveFails: false };
+const mockDb = { applied: true, foods: [] as Row[], meals: [] as Row[], asked: [] as string[], saveFails: false, offline: false };
 type Row = Record<string, unknown>;
 
 const mockOats: Row = {
@@ -71,6 +71,7 @@ const mockLunch: Row = { id: 'm1', eaten_at: '2026-12-30T12:00:00-05:00', meal_t
 
 jest.mock('@/lib/supabase', () => {
   const missing = { data: null, error: { message: 'Could not find the table in the schema cache', code: 'PGRST205' } };
+  const lost = { data: null, error: { message: 'Network request failed', code: '' } };
   const answer = (rows: unknown) => ({ data: rows, error: null });
   /** A query that takes any filter, and gives its answer when it is awaited. */
   const query = (table: string) => {
@@ -96,6 +97,7 @@ jest.mock('@/lib/supabase', () => {
       },
       then: (resolve: (value: unknown) => void) => {
         mockDb.asked.push(table);
+        if (mockDb.offline) return resolve(lost);
         if (!write) return resolve(read());
         if (mockDb.saveFails) return resolve({ data: null, error: { message: 'You can have up to 200 favorites. Remove one to add another.', code: '22023' } });
         write();
@@ -110,6 +112,7 @@ jest.mock('@/lib/supabase', () => {
       from: query,
       rpc: async (name: string, args: { p_meal_type: string; p_items: Row[] }) => {
         mockDb.asked.push(name);
+        if (mockDb.offline) return lost;
         if (name === 'recent_foods') return answer([mockOats]);
         if (!mockDb.applied) return { ...missing, error: { ...missing.error, code: 'PGRST202' } };
         if (name === 'favorite_foods') return answer([...mockDb.foods]);
@@ -144,7 +147,7 @@ const choose = (choice: string) => screen.press({ click: () => mockAlert.mock.la
 const menu = () => mockAlert.mock.lastCall![2]!.map((one) => one.text);
 
 beforeEach(() => {
-  Object.assign(mockDb, { applied: true, foods: [], meals: [], asked: [], saveFails: false });
+  Object.assign(mockDb, { applied: true, foods: [], meals: [], asked: [], saveFails: false, offline: false });
   mockAlert.mockReset();
   mockDispatch.mockReset();
   jest.useFakeTimers({ now: new Date(2026, 11, 30, 15), doNotFake: ['queueMicrotask', 'nextTick'] });
@@ -226,6 +229,18 @@ describe('the Food tab', () => {
       'You can have up to 200 favorites. Remove one to add another.',
     ]);
     expect(pressed('Favorite Oats')).toBe('false');
+  });
+
+  it('puts the heart back at once without a connection, and can be tapped again', async () => {
+    await open(<FoodScreen />);
+    mockDb.offline = true;
+    await screen.press(button('Favorite this lunch'));
+    expect(mockAlert.mock.lastCall![0]).toBe('Your favorites did not change');
+    expect(pressed('Favorite this lunch')).toBe('false');
+    mockDb.offline = false;
+    await screen.press(button('Favorite this lunch'));
+    expect(pressed('Favorite this lunch')).toBe('true');
+    expect(mockDb.meals).toHaveLength(1);
   });
 
   it('works without favorites in the database: no tab, no hearts, no error, and no asking again', async () => {
