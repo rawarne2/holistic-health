@@ -1,6 +1,6 @@
 import type { CoachMessage } from '@hh/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useFocusEffect, useIsFocused } from 'expo-router';
+import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View, type FlatListInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -140,6 +140,14 @@ function Chat({ bottom }: { bottom: number }) {
 
   const list = useRef<FlatListInstance>(null);
   const [text, setText] = useState('');
+  // A question another screen suggests, such as the weekly review: put in the field to send or change, never sent
+  // for you. A draft already there stays.
+  const { draft } = useLocalSearchParams<{ draft?: string }>();
+  useEffect(() => {
+    if (!draft) return;
+    setText((current) => (current.trim() === '' ? draft : current));
+    router.setParams({ draft: '' });
+  }, [draft]);
   // The last message sent that has not been accepted.
   const attempt = useRef<OutgoingMessage | null>(null);
   // Set synchronously on tap, so a quick double tap sends once.
