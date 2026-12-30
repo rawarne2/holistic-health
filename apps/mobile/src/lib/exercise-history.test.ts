@@ -18,7 +18,9 @@ jest.mock('@/lib/supabase', () => ({
 
 const historyOf = (id: unknown) => exerciseHistoryQuery(id as string).queryFn();
 
-beforeEach(() => mockAsked.mockReset());
+beforeEach(() => {
+  mockAsked.mockReset();
+});
 
 describe('the history of an exercise', () => {
   // A link can open the screen with anything in it, and the database answers those with an error about its own types.
