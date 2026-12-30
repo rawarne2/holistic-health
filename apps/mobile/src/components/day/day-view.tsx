@@ -10,6 +10,7 @@ import { Button } from '@/components/button';
 import { AddToDay } from '@/components/day/add-to-day';
 import { CheckInCard } from '@/components/day/check-in-card';
 import { GettingStartedCard } from '@/components/day/getting-started';
+import { NutrientsLink } from '@/components/day/nutrients-link';
 import { PlanCards } from '@/components/day/plan-cards';
 import { TotalsCard } from '@/components/day/totals-card';
 import { IconButton } from '@/components/icon-button';
@@ -24,7 +25,7 @@ import { useWorkoutBarSpace } from '@/hooks/use-bar-space';
 import { useGettingStarted } from '@/hooks/use-getting-started';
 import { addDays, clampToToday, dayFromKey, dayKey, dayName, dayRange, isToday } from '@/lib/day';
 import { todayWith } from '@/lib/getting-started-logic';
-import { deleteMeal, mealsForDay, type Meal } from '@/lib/meals';
+import { deleteMeal, mealsQuery, type Meal } from '@/lib/meals';
 import { planQuery } from '@/lib/plan';
 import { targetsQuery } from '@/lib/targets';
 import { deleteWorkout, workoutsBetween, type LoggedWorkout } from '@/lib/workouts';
@@ -40,9 +41,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 const spokenMeal = (meal: Meal) =>
   `${capitalize(meal.meal_type)}, ${timeOf(meal.eaten_at)}, ${Math.round(sumNutrients(meal.meal_items).kcal)} calories: ${meal.meal_items.map((item) => item.name).join(', ')}`;
 
-// One query each for a day's meals and workouts. The keys are shared with every screen that saves or deletes
-// a meal or workout: they invalidate ['meals'] and ['workouts'], which refreshes every day already loaded.
-const mealsQuery = (date: Date) => ({ queryKey: ['meals', dayKey(date)], queryFn: () => mealsForDay(date) });
+// Every screen that saves or deletes a workout invalidates ['workouts'], which refreshes every day already loaded.
 const workoutsQuery = (date: Date) => ({
   queryKey: ['workouts', 'day', dayKey(date)],
   queryFn: () => {
@@ -254,8 +253,9 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
           <TotalsCard
             totals={totals}
             target={targetForDay(targets.data ?? [], key)}
-            onSetTargets={todayExtras && first.targetsLink && targets.isSuccess && targets.data.length === 0 ? () => router.push('/targets') : undefined}
-          />
+            onSetTargets={todayExtras && first.targetsLink && targets.isSuccess && targets.data.length === 0 ? () => router.push('/targets') : undefined}>
+            <NutrientsLink day={key} meals={visibleMeals} />
+          </TotalsCard>
 
           {pendingDelete ? (
             <ThemedView type="backgroundElement" style={styles.undo}>

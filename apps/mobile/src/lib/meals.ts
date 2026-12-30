@@ -9,7 +9,7 @@ import {
 } from '@hh/shared';
 import { z } from 'zod';
 
-import { dayRange } from '@/lib/day';
+import { dayKey, dayRange } from '@/lib/day';
 import { latestByName } from '@/lib/recents';
 import { supabase } from '@/lib/supabase';
 
@@ -101,6 +101,9 @@ export async function mealsForDay(date: Date): Promise<Meal[]> {
   if (error) throw new Error(error.message);
   return MealSchema.array().parse(data).map(sortItems);
 }
+
+/** A day's meals. Every screen that saves or deletes a meal invalidates ['meals'], which refreshes each day loaded. */
+export const mealsQuery = (date: Date) => ({ queryKey: ['meals', dayKey(date)], queryFn: () => mealsForDay(date) });
 
 /**
  * When the entry before a new one was eaten, or null when there is none. Also null when something was eaten
