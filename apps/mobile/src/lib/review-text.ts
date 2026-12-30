@@ -3,7 +3,8 @@ import { addDaysToKey } from '@hh/shared';
 import { dayFromKey } from '@/lib/day';
 import { grouped } from '@/lib/target-text';
 
-const monthDay = (key: string) => dayFromKey(key).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+/** "Dec 21" */
+export const monthDay = (key: string) => dayFromKey(key).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 /** "Dec 21 – 27", or "Dec 28 – Jan 3". */
 export function weekTitle(start: string, end: string): string {
