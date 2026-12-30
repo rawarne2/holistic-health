@@ -103,14 +103,16 @@ async function writeReply(deps: CoachDeps, user: AuthedUser, job: Job): Promise<
   const { messages, now } = deps;
   const { attempt, message } = job;
   try {
-    const { text, safety, model, usage } = await within(ANSWER_MS, (deadline) => findAnswer(deps, user, job, deadline));
+    const { text, safety, eatingConcern, model, usage } = await within(ANSWER_MS, (deadline) => findAnswer(deps, user, job, deadline));
     for (const call of usage) await recordAiUsage(deps, user, call.route, { model, usage: call.usage });
 
     // By characters, as the database counts them, so an emoji is never cut in half.
     const content = Array.from(text.trim()).slice(0, REPLY_LENGTH).join("");
     if (!content) throw new Error("Empty reply");
+    // Before the reply: if this cannot be saved, the reply fails and is tried again, so the quiet hours are never lost.
+    if (eatingConcern) await messages.noteEatingConcern(user, now().toISOString());
     const kept = await messages.finish(user, attempt, { status: "done", content, safety }, now().toISOString());
-    if (kept && safety) await messages.setSafety(user, message.id, safety);
+    if (kept && safety) await messages.setSafety(user, message.id, eatingConcern ? "eating_concern" : safety);
   } catch (error) {
     console.error("Could not write a coach reply:", errorKind(error));
     try {

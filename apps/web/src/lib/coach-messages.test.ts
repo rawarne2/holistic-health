@@ -104,7 +104,8 @@ describe("coachMessages", () => {
     expect(await coachMessages.answeringOther(db.user, ID, AT)).toBe(true);
     expect(db.requests[0]!.url.searchParams.get("reply_to")).toBe(`neq.${ID}`);
     expect(await coachMessages.eatingConcernSince(db.user, AT)).toBe(true);
-    expect(db.requests[1]!.url.searchParams.get("safety")).toBe("eq.eating_concern");
+    expect(db.requests[1]!.url.pathname).toMatch(/coach_state$/);
+    expect(db.requests[1]!.url.searchParams.get("eating_concern_at")).toBe(`gte.${AT}`);
     expect(await coachMessages.eatingConcernSince(store([]).user, AT)).toBe(false);
   });
 });

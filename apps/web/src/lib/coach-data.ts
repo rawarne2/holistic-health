@@ -5,6 +5,7 @@ import {
   countMuscles,
   daySummary,
   ExerciseSchema,
+  isCoachRange,
   rangeSummary,
   SexSchema,
   targetForDay,
@@ -253,7 +254,7 @@ export function coachTools(user: AuthedUser, timeZone: string, facts: Pick<Coach
       if (!isRealDay(from) || !isRealDay(to)) return notADay;
       if (from > to) return "The first day must not be after the last day.";
       if (to > today) return `The last day must not be after today, ${today}.`;
-      if (addDaysToKey(from, COACH_LIMITS.rangeDays - 1) < to) return `At most ${COACH_LIMITS.rangeDays} days can be looked up at once.`;
+      if (!isCoachRange(from, to)) return `At most ${COACH_LIMITS.rangeDays} days can be looked up at once.`;
       return rangeSummary(await loadDays(user, clock, from, to), facts);
     },
   };

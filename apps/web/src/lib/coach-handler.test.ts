@@ -21,6 +21,7 @@ const tools: CoachTools = { get_day: async () => "", get_range: async () => "" }
 const answer = (overrides: Partial<CoachAnswer> = {}): CoachAnswer => ({
   text: "You have 1,110 kcal left.",
   safety: null,
+  eatingConcern: false,
   model: "gemma4:12b-mlx",
   usage: [
     { route: "coach_safety", usage: { input_tokens: 200, output_tokens: 5 } },
@@ -43,6 +44,7 @@ type Row = {
 
 /** `coach_messages` in memory, with the table's unique constraints: one id, one reply a message, one pending reply. */
 function table(rows: Row[] = []) {
+  const state: { eatingConcernAt: string | null } = { eatingConcernAt: null };
   const onePending = (replyId: string) => !rows.some((r) => r.status === "pending" && r.id !== replyId);
   const messages: CoachMessages = {
     // Copies, as from a database: a later change to the row does not show in what was read.
@@ -88,10 +90,11 @@ function table(rows: Row[] = []) {
         .filter((r) => r.status === "done" && r.created_at < at)
         .slice(-limit)
         .map(({ role, content }) => ({ role, content })),
-    eatingConcernSince: async (_, since) => rows.some((r) => r.safety === "eating_concern" && r.updated_at >= since),
+    noteEatingConcern: async (_, at) => void (state.eatingConcernAt = at),
+    eatingConcernSince: async (_, since) => state.eatingConcernAt !== null && state.eatingConcernAt >= since,
   };
   const replyTo = (id: string) => rows.find((r) => r.reply_to === id);
-  return { rows, messages, replyTo };
+  return { rows, state, messages, replyTo };
 }
 
 let clock = START;
@@ -229,7 +232,7 @@ describe("handleCoach, a new message", () => {
 
 describe("handleCoach, safety", () => {
   it("stores the match on the message and on its reply", async () => {
-    const t = setup({ answer: vi.fn().mockResolvedValue(answer({ text: "Please talk to someone.", safety: "eating_concern" })) });
+    const t = setup({ answer: vi.fn().mockResolvedValue(answer({ text: "Please talk to someone.", safety: "eating_concern", eatingConcern: true })) });
     await t.send();
     await t.finish();
     expect(t.rows.map((r) => r.safety)).toEqual(["eating_concern", "eating_concern"]);
@@ -239,10 +242,43 @@ describe("handleCoach, safety", () => {
     [23, true],
     [25, false],
   ])("after an eating concern %i hours ago, quiet is %s and the facts are still passed", async (hours, quiet) => {
-    const t = setup({}, saved(B, hours * 60, { safety: "eating_concern" }));
+    const t = setup();
+    t.state.eatingConcernAt = new Date(START - hours * 3_600_000).toISOString();
     await t.send();
     await t.finish();
     expect(t.deps.answer).toHaveBeenCalledWith(expect.objectContaining({ quiet, facts }), expect.any(AbortSignal));
+  });
+
+  const concern = (safety: CoachSafety) => vi.fn<CoachDeps["answer"]>().mockResolvedValueOnce(answer({ text: "You matter.", safety, eatingConcern: true })).mockResolvedValue(answer());
+
+  it("is quiet after an eating concern hidden behind a graver match, and marks the message", async () => {
+    const t = setup({ answer: concern("self_harm") });
+    await t.send(A);
+    await t.finish();
+    expect(t.rows.map((r) => r.safety)).toEqual(["eating_concern", "self_harm"]);
+    pass(60_000);
+    await t.send(B);
+    await t.finish();
+    expect(vi.mocked(t.deps.answer).mock.calls[1]![0].quiet).toBe(true);
+  });
+
+  it("stays quiet when the chat is cleared", async () => {
+    const t = setup({ answer: concern("eating_concern") });
+    await t.send(A);
+    await t.finish();
+    t.rows.length = 0;
+    pass(60_000);
+    await t.send(B);
+    await t.finish();
+    expect(vi.mocked(t.deps.answer).mock.calls[1]![0].quiet).toBe(true);
+  });
+
+  it("does not give the reply when the quiet hours cannot be saved, so Try again starts them", async () => {
+    const t = setup({ answer: concern("eating_concern") });
+    t.messages.noteEatingConcern = vi.fn().mockRejectedValue(new Error("db down"));
+    await t.send();
+    await t.finish();
+    expect(t.replyTo(A)!.status).toBe("failed");
   });
 
   it("is not quiet after another kind of match", async () => {

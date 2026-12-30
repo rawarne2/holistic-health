@@ -130,13 +130,17 @@ export const coachMessages = {
     return data.map(({ role, content }) => ({ role, content })).reverse();
   },
 
+  /** Starts, or starts again, the quiet hours. Kept apart from the messages, so clearing the chat does not end them. */
+  async noteEatingConcern(user: AuthedUser, at: string): Promise<void> {
+    const { error } = await user.supabase.from("coach_state").upsert({ user_id: user.userId, eating_concern_at: at });
+    if (error) throw new DbError(error);
+  },
+
   async eatingConcernSince(user: AuthedUser, since: string): Promise<boolean> {
     const { data, error } = await user.supabase
-      .from("coach_messages")
-      .select("id")
-      .eq("safety", "eating_concern")
-      // A reply's updated_at is when it was given, which can be long after the message was first sent.
-      .gte("updated_at", since)
+      .from("coach_state")
+      .select("user_id")
+      .gte("eating_concern_at", since)
       .limit(1);
     if (error) throw new DbError(error);
     return data.length > 0;
