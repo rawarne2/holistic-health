@@ -32,10 +32,13 @@ export class DailyBudgetError extends Error {
   }
 }
 
+/** The largest integer the database takes. Past it every reservation would fail, and with it every AI call. */
+const MOST_CALLS = 2_147_483_647;
+
 /** The limit from AI_DAILY_CALLS: a whole number, where 0 turns these AI features off. Anything else is the default. */
 export function dailyCallLimit(value: string | undefined): number {
   const limit = Number(value?.trim() || NaN);
-  return Number.isInteger(limit) && limit >= 0 ? limit : DEFAULT_DAILY_CALLS;
+  return Number.isInteger(limit) && limit >= 0 ? Math.min(limit, MOST_CALLS) : DEFAULT_DAILY_CALLS;
 }
 
 export async function reserveCall({ supabase }: AuthedUser, route: BudgetedRoute, model: string): Promise<number | null> {

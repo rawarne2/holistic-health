@@ -43,6 +43,10 @@ describe("dailyCallLimit", () => {
     expect(dailyCallLimit(" 0 ")).toBe(0);
   });
 
+  it("stays inside what the database takes, so a huge number does not stop every call", () => {
+    expect(dailyCallLimit("99999999999")).toBe(2_147_483_647);
+  });
+
   it.each([undefined, "", "  ", "lots", "-1", "2.5"])("is the default for %j", (value) => {
     expect(dailyCallLimit(value)).toBe(DEFAULT_DAILY_CALLS);
   });
