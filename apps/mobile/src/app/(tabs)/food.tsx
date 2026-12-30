@@ -290,6 +290,8 @@ export default function FoodScreen() {
             row.kind === 'meal' ? `meal:${row.meal.id}` : row.kind === 'estimate' ? row.asTray.key : `${row.kind}:${row.food.id}`
           }
           keyboardShouldPersistTaps="handled"
+          // Search results run under the keyboard: a drag puts it away.
+          keyboardDismissMode="on-drag"
           // Clear the floating bars: the tray bar's offset from the bottom, the workout bar under it, the tray bar's height, and a gap above it.
           contentContainerStyle={[styles.content, { paddingBottom: trayBarBottom + workoutBarSpace + TRAY_BAR_HEIGHT + Spacing.four }]}
           ListHeaderComponent={header}
