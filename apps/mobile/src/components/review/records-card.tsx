@@ -45,7 +45,7 @@ export function RecordsCard() {
               {dayName(new Date(at))}
             </ThemedText>
           </View>
-          <ThemedText type="smallBold">{recordText(exercise.kind, best)}</ThemedText>
+          <ThemedText type="smallBold" style={styles.best}>{recordText(exercise.kind, best)}</ThemedText>
         </View>
       ))}
       {!all && found.length > SHOWN ? <Button label={`Show all ${found.length}`} kind="secondary" onPress={() => setAll(true)} /> : null}
@@ -57,4 +57,5 @@ const styles = StyleSheet.create({
   card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.three },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   name: { flexShrink: 1 },
+  best: { fontSize: 16, lineHeight: 24, fontVariant: ['tabular-nums'] },
 });

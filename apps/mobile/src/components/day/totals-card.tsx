@@ -25,7 +25,10 @@ export function TotalsCard({ totals, target, onSetTargets }: Props) {
         {target ? (
           <View style={styles.calories}>
             <View style={[styles.kcalLine, styles.kcalLineWrap]}>
-              <ThemedText type="title">{grouped(totals.kcal)}</ThemedText>
+              {/* One line, smaller when it must be: a number broken in two reads as two numbers. */}
+              <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={styles.kcal}>
+                {grouped(totals.kcal)}
+              </ThemedText>
               <ThemedText themeColor="textSecondary">of {grouped(target.kcal)} kcal</ThemedText>
             </View>
             <Bar eaten={totals.kcal} target={target.kcal} height={8} />
@@ -35,7 +38,7 @@ export function TotalsCard({ totals, target, onSetTargets }: Props) {
           </View>
         ) : (
           <View style={styles.kcalLine}>
-            <ThemedText type="title">{Math.round(totals.kcal)}</ThemedText>
+            <ThemedText type="title">{grouped(totals.kcal)}</ThemedText>
             <ThemedText themeColor="textSecondary">kcal eaten</ThemedText>
           </View>
         )}
@@ -99,6 +102,7 @@ const styles = StyleSheet.create({
   kcalLine: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
   // Two five-digit numbers barely fit a narrow phone: "of 10,000 kcal" drops to its own line when they don't.
   kcalLineWrap: { flexWrap: 'wrap', rowGap: 0 },
+  kcal: { flexShrink: 1 },
   left: { fontVariant: ['tabular-nums'] },
   macros: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.three },
   macrosWithBars: { gap: Spacing.three },
