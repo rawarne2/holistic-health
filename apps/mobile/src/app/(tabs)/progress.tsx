@@ -54,6 +54,8 @@ export default function ProgressScreen() {
       // Later edits change a past week, so it is worked out again on every visit.
       void queryClient.invalidateQueries({ queryKey: ['meals', 'week'] });
       void queryClient.invalidateQueries({ queryKey: ['target-suggestion'] });
+      // The tab stays open, so what could not be loaded, such as without a connection, would never be asked for again.
+      void queryClient.refetchQueries({ type: 'active', predicate: ({ state }) => state.status === 'error' }, { cancelRefetch: false });
     }, [queryClient]),
   );
 
