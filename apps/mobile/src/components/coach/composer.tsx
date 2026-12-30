@@ -37,6 +37,8 @@ export function Composer({ text, onChangeText, canSend, sending, onSend }: Props
               color: theme.text,
               backgroundColor: theme.backgroundElement,
               maxHeight: 5 * LINE_HEIGHT * fontScale + 2 * INPUT_PADDING,
+              // Emptied by Send, the field would keep the height of what was sent: iOS measures it again only on typing.
+              height: text === '' ? Math.max(LINE_HEIGHT * fontScale + 2 * INPUT_PADDING, MIN_HEIGHT) : undefined,
             },
           ]}
           value={text}
@@ -55,6 +57,8 @@ export function Composer({ text, onChangeText, canSend, sending, onSend }: Props
 /** One line of 16pt system text. */
 const LINE_HEIGHT = 20;
 const INPUT_PADDING = 15;
+/** As tall as Send. */
+const MIN_HEIGHT = 50;
 
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: Spacing.four, paddingTop: Spacing.two, gap: Spacing.one },
@@ -62,7 +66,7 @@ const styles = StyleSheet.create({
   // One line is as tall as Send. Not paddingVertical: a multiline field's own paddingTop on iOS would win over it.
   input: {
     flex: 1,
-    minHeight: 50,
+    minHeight: MIN_HEIGHT,
     paddingHorizontal: Spacing.three,
     paddingTop: INPUT_PADDING,
     paddingBottom: INPUT_PADDING,
