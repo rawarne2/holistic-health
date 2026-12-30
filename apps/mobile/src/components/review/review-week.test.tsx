@@ -21,6 +21,7 @@ jest.mock('@/lib/review', () => ({
 }));
 jest.mock('@/lib/plan', () => ({ planQuery: { queryKey: ['plan'], queryFn: async () => ({ versions: [], changes: [] }) } }));
 jest.mock('@/lib/targets', () => ({ targetsQuery: { queryKey: ['targets'], queryFn: async () => [] } }));
+jest.mock('@/components/review/food-trend-card', () => ({ FoodTrendCard: () => null }));
 jest.mock('@/components/review/records-card', () => ({ RecordsCard: () => null }));
 jest.mock('@/components/review/suggestion-card', () => ({ SuggestionCard: (_: { suggestion: TargetSuggestion }) => null }));
 jest.mock('@/components/workout/workout-bar', () => ({ WorkoutBar: () => null, useWorkoutBarSpace: () => 0 }));

@@ -21,3 +21,5 @@ export * from "./check-ins";
 export * from "./weekly-review";
 export * from "./records";
 export * from "./weight";
+export * from "./chart";
+export * from "./food-trend";

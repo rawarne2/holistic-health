@@ -7,6 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Button } from '@/components/button';
 import { IconButton } from '@/components/icon-button';
+import { FoodTrendCard } from '@/components/review/food-trend-card';
 import { RecordsCard } from '@/components/review/records-card';
 import { SuggestionCard } from '@/components/review/suggestion-card';
 import { ThemedText } from '@/components/themed-text';
@@ -26,7 +27,10 @@ import { targetsQuery } from '@/lib/targets';
 /** How many weeks before the newest one the arrows go back. */
 const WEEKS_BACK = 8;
 
-/** The weekly review, with at most one suggested change to your targets, your best set of each exercise, and your weight if you log it. */
+/**
+ * The weekly review, with at most one suggested change to your targets. Below it, what goes further back:
+ * food week by week, your best set of each exercise, and your weight if you log it.
+ */
 export default function ProgressScreen() {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
@@ -147,6 +151,8 @@ export default function ProgressScreen() {
               />
             </>
           ) : null}
+          {/* From here on it is about longer than a week, so the arrows above change nothing. */}
+          <FoodTrendCard newest={newest} />
           <RecordsCard />
           <WeightCard today={today} />
         </ScrollView>

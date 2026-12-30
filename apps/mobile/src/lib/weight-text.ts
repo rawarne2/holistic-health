@@ -1,4 +1,4 @@
-import { WEIGHT_LIMITS_KG, lbFromKg, weightIn, type WeightChart, type WeightUnit } from '@hh/shared';
+import { WEIGHT_LIMITS_KG, lbFromKg, weightIn, type LineChart, type WeightUnit } from '@hh/shared';
 
 import { dayFromKey } from '@/lib/day';
 import type { Units } from '@/lib/targets';
@@ -38,7 +38,7 @@ export function axisDay(day: string, today: string): string {
 }
 
 /** The chart in words, for VoiceOver. */
-export function chartLabel({ from, to, ticks, dots, line }: WeightChart, unit: WeightUnit, today: string): string {
+export function chartLabel({ from, to, ticks, dots, line }: LineChart, unit: WeightUnit, today: string): string {
   const low = ticks[0] ?? 0;
   const high = ticks.at(-1) ?? 0;
   const value = (y: number) => Math.round((low + y * (high - low)) * 10) / 10;

@@ -1,15 +1,14 @@
 import { weightChange, weightTrend } from '@hh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { NotInQuietHours } from '@/components/review/not-in-quiet-hours';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WeightChartView } from '@/components/weight/weight-chart';
 import { Radius, Spacing } from '@/constants/theme';
-import { useQuietHours } from '@/hooks/use-quiet-hours';
 import { dayFromKey, dayName } from '@/lib/day';
 import { unitsQuery } from '@/lib/targets';
 import { changeText, UNIT_WORDS, weightText, weightUnit } from '@/lib/weight-text';
@@ -22,15 +21,10 @@ const openWeights = () => router.navigate('/weight');
  * change is good. In the quiet hours it is simply not here.
  */
 export function WeightCard({ today }: { today: string }) {
-  const quiet = useQuietHours();
-  // Its height is kept while the answer is on its way, so coming back never moves the page.
-  const [height, setHeight] = useState(0);
-  if (quiet) return null;
-  if (quiet === null) return <View style={{ height }} />;
   return (
-    <View onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
+    <NotInQuietHours>
       <Weights today={today} />
-    </View>
+    </NotInQuietHours>
   );
 }
 
