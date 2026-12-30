@@ -186,7 +186,7 @@ export function FoodForm({
       label={label}
       value={form[key]}
       onChangeText={set(key)}
-      placeholder={showExamples ? placeholder : ''}
+      placeholder={showExamples ? `e.g. ${placeholder}` : ''}
       numeric={numeric}
       flagged={needsCheck.includes(key) && form[key].trim() === ''}
     />
@@ -204,9 +204,9 @@ export function FoodForm({
         <View style={styles.grow}>{field('servingLabel', 'One serving is', '1 container')}</View>
         <View style={styles.amount}>{field('servingAmount', `which weighs (${form.unit})`, '170', true)}</View>
       </View>
-      <View style={styles.row}>
-        <Button label="Grams (g)" kind={form.unit === 'g' ? 'primary' : 'secondary'} onPress={() => set('unit')('g')} />
-        <Button label="Millilitres (ml)" kind={form.unit === 'ml' ? 'primary' : 'secondary'} onPress={() => set('unit')('ml')} />
+      <View style={styles.chips}>
+        <Chip label="Grams (g)" selected={form.unit === 'g'} onPress={() => set('unit')('g')} />
+        <Chip label="Millilitres (ml)" selected={form.unit === 'ml'} onPress={() => set('unit')('ml')} />
       </View>
 
       <ThemedText type="smallBold">Per serving</ThemedText>
@@ -272,14 +272,14 @@ function Field({ label, value, onChangeText, placeholder, numeric, flagged }: Fi
   const theme = useTheme();
   return (
     <View style={styles.field}>
-      <ThemedText type="small" themeColor={flagged ? undefined : 'textSecondary'} style={flagged ? styles.flagged : null}>
+      <ThemedText type="small" themeColor={flagged ? 'energy' : 'textSecondary'}>
         {flagged ? `${label} · check the label` : label}
       </ThemedText>
       <TextInput
         style={[
           styles.input,
           { color: theme.text, backgroundColor: theme.backgroundElement },
-          flagged ? styles.flaggedInput : null,
+          flagged ? { borderWidth: 1, borderColor: theme.energy } : null,
         ]}
         value={value}
         onChangeText={onChangeText}
@@ -304,6 +304,4 @@ const styles = StyleSheet.create({
   field: { gap: Spacing.one },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
-  flagged: { color: '#B54708' },
-  flaggedInput: { borderWidth: 1, borderColor: '#B54708' },
 });
