@@ -62,10 +62,19 @@ function averageOf(values: Eaten[]): Eaten | null {
   return { kcal: mean("kcal"), protein_g: mean("protein_g") };
 }
 
-/** What a week looked like. `days` are its seven days, Monday first. */
-export function weekReview(days: ReviewDay[], plan: TrainingPlan): WeekReview {
+/** The food side of a week: averages over the days with food logged, beside the targets of those same days. */
+export function weekFood(days: Pick<ReviewDay, "eaten" | "target">[]): Pick<WeekReview, "daysLogged" | "average" | "target"> {
   const logged = days.filter((day) => day.eaten !== null);
   const targets = logged.flatMap((day) => (day.target ? [day.target] : []));
+  return {
+    daysLogged: logged.length,
+    average: averageOf(logged.map((day) => day.eaten!)),
+    target: targets.length === logged.length ? averageOf(targets) : null,
+  };
+}
+
+/** What a week looked like. `days` are its seven days, Monday first. */
+export function weekReview(days: ReviewDay[], plan: TrainingPlan): WeekReview {
   let planned = 0;
   let open = 0;
   for (const { day, workouts } of days) {
@@ -77,9 +86,7 @@ export function weekReview(days: ReviewDay[], plan: TrainingPlan): WeekReview {
   return {
     start: days[0]!.day,
     end: days.at(-1)!.day,
-    daysLogged: logged.length,
-    average: averageOf(logged.map((day) => day.eaten!)),
-    target: targets.length === logged.length ? averageOf(targets) : null,
+    ...weekFood(days),
     planned,
     done: planned - open,
     workouts: workouts.length,
