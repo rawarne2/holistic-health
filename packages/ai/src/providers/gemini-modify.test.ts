@@ -77,7 +77,7 @@ describe("modifyItemWithGemini", () => {
     ["unparseable", ok({ text: JSON.stringify({ name: "Oatmeal" }) })],
   ])("throws ModifyFailedError(%s)", async (reason, response) => {
     const { client } = fakeClient(response);
-    await expect(modifyItemWithGemini(client, input)).rejects.toMatchObject({ name: "ModifyFailedError", reason });
+    await expect(modifyItemWithGemini(client, input)).rejects.toMatchObject({ name: "ModifyFailedError", reason, spent: { model: GEMINI_MODIFY_MODEL, usage: { input_tokens: expect.any(Number) } } });
   });
 
   it("turns a 429 into AiProviderError(busy)", async () => {

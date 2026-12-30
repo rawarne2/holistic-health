@@ -3,6 +3,7 @@ import { CaptureDraftSchema, type CaptureRequest } from "@hh/shared";
 import { z } from "zod";
 import { CaptureFailedError, captureText, validateDraft, type CaptureResult } from "../capture";
 import { CAPTURE_SYSTEM_PROMPT } from "../prompts/capture-system";
+import { readAnswer } from "../spent";
 import { generateGeminiJson, type GeminiClient } from "./gemini-json";
 
 // Measured on the 30 test meals (`packages/ai/scripts/measure-match.ts`): with the re-rank,
@@ -37,7 +38,8 @@ export async function parseCaptureWithGemini(
     // Low: flash-lite at High failed 3 of 3 (HTTP 503), and Low was fastest on 3.6-flash (spec timing tables).
     thinking: ThinkingLevel.LOW,
   });
-  if (result.outcome !== "ok") throw new CaptureFailedError(result.outcome);
-
-  return { draft: validateDraft(result.value), model, usage: result.usage };
+  return readAnswer(model, result.usage, () => {
+    if (result.outcome !== "ok") throw new CaptureFailedError(result.outcome);
+    return { draft: validateDraft(result.value), model, usage: result.usage };
+  });
 }

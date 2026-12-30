@@ -1,6 +1,7 @@
 import { AiProviderError, type ModifyResult } from "@hh/ai";
 import { ModifyItemRequestSchema, type ModifyItemRequest, type ModifyItemResponse, type RematchResponse } from "@hh/shared";
-import { authedInput, recordAiUsage } from "@/lib/ai-handler";
+import { budgetRefusal, callWithinBudget } from "@/lib/ai-budget";
+import { authedInput } from "@/lib/ai-handler";
 import { matchAndRerank, type RematchDeps } from "@/lib/rematch-handler";
 
 export type ModifyDeps = RematchDeps & {
@@ -10,7 +11,7 @@ export type ModifyDeps = RematchDeps & {
 /**
  * "AI modify": the AI revises one item as the person described (recorded in ai_usage as "modify"),
  * then the revised item is re-matched like an answered question. A failed revision is a 502 (429
- * when the AI is busy), and the app keeps the item as it was.
+ * when the AI is busy or the daily budget is used up), and the app keeps the item as it was.
  */
 export async function handleModifyItem(request: Request, deps: ModifyDeps): Promise<Response> {
   const accepted = await authedInput(request, deps, ModifyItemRequestSchema);
@@ -19,13 +20,14 @@ export async function handleModifyItem(request: Request, deps: ModifyDeps): Prom
 
   let modified: ModifyResult;
   try {
-    modified = await deps.modify(input);
+    modified = await callWithinBudget(deps, user, "modify", () => deps.modify(input));
   } catch (error) {
+    const refusal = budgetRefusal(error);
+    if (refusal) return refusal;
     if (error instanceof AiProviderError && error.kind === "busy") return Response.json({ error: "busy" }, { status: 429 });
     console.error("Could not modify an item", error);
     return Response.json({ error: "modify_failed" }, { status: 502 });
   }
-  await recordAiUsage(deps, user, "modify", modified);
 
   const { draft } = modified;
   let matched: RematchResponse;

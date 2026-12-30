@@ -3,6 +3,7 @@ import { LabelDraftSchema, type LabelRequest } from "@hh/shared";
 import { z } from "zod";
 import { LabelFailedError, type LabelResult } from "../label";
 import { LABEL_SYSTEM_PROMPT } from "../prompts/label-system";
+import { readAnswer } from "../spent";
 import { generateGeminiJson, type GeminiClient } from "./gemini-json";
 
 // Reading printed numbers is closer to transcription than judgement, so the small, fast model
@@ -34,11 +35,13 @@ export async function readLabelWithGemini(
     schema: LABEL_JSON_SCHEMA,
     thinking: ThinkingLevel.LOW,
   });
-  if (result.outcome !== "ok") throw new LabelFailedError(result.outcome);
+  return readAnswer(model, result.usage, () => {
+    if (result.outcome !== "ok") throw new LabelFailedError(result.outcome);
 
-  const parsed = LabelDraftSchema.safeParse(result.value);
-  if (!parsed.success) throw new LabelFailedError("unparseable");
-  if (!parsed.data.is_nutrition_label) throw new LabelFailedError("not_a_label");
+    const parsed = LabelDraftSchema.safeParse(result.value);
+    if (!parsed.success) throw new LabelFailedError("unparseable");
+    if (!parsed.data.is_nutrition_label) throw new LabelFailedError("not_a_label");
 
-  return { draft: parsed.data, model, usage: result.usage };
+    return { draft: parsed.data, model, usage: result.usage };
+  });
 }

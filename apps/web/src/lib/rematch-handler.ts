@@ -1,6 +1,7 @@
-import type { RerankItem, RerankResult } from "@hh/ai";
+import type { RerankItem } from "@hh/ai";
 import { RematchRequestSchema, type MatchCandidate, type RematchResponse } from "@hh/shared";
-import { authedInput, recordAiUsage, type AiRouteDeps } from "@/lib/ai-handler";
+import { callWithinBudget } from "@/lib/ai-budget";
+import { authedInput, type AiRouteDeps } from "@/lib/ai-handler";
 import type { AuthedUser } from "@/lib/auth";
 import { CAPTURE_CANDIDATES, type CaptureDeps } from "@/lib/capture-handler";
 
@@ -12,7 +13,8 @@ export type RematchDeps = AiRouteDeps & {
 
 /**
  * The database foods for one item's search terms, and the AI's choice among them (recorded in
- * ai_usage as "rerank"). A failed choice still returns the candidates, with `reranked: false`;
+ * ai_usage as "rerank"). A failed choice, or one over the daily budget, still returns the
+ * candidates, with `reranked: false`: the app cannot apply an answer that comes back as an error;
  * with no candidates there is nothing to choose and no AI call. Throws when the database lookup fails.
  */
 export async function matchAndRerank(
@@ -25,15 +27,13 @@ export async function matchAndRerank(
   const response: RematchResponse = { candidates, pick: null, reranked: false };
   if (candidates.length === 0) return response;
 
-  let reranked: RerankResult;
   try {
-    reranked = await deps.rerank([{ ...item, candidates }]);
+    const { picks } = await callWithinBudget(deps, user, "rerank", () => deps.rerank([{ ...item, candidates }]));
+    return { ...response, pick: picks[0] ?? null, reranked: true };
   } catch (error) {
     console.error("Could not re-rank an item", error);
     return response;
   }
-  await recordAiUsage(deps, user, "rerank", reranked);
-  return { ...response, pick: reranked.picks[0] ?? null, reranked: true };
 }
 
 /** After a question is answered: the answer's database foods and the AI's choice among them. */

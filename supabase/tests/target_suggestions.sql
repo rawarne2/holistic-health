@@ -43,8 +43,16 @@ begin
     raise exception 'targets were changed in the past';
   exception when invalid_parameter_value then null;
   end;
+  -- Neither yes nor no: not taken for "not now", which would use up the week's suggestion.
+  begin
+    perform public.decide_target_suggestion('2026-12-21', today, 'protein', null, 2000, 130, 220);
+    raise exception 'a missing decision was accepted';
+  exception when invalid_parameter_value then null;
+  end;
   select count(*) into n from public.target_suggestions;
   if n <> 0 then raise exception 'a refused suggestion was remembered'; end if;
+  select count(*) into n from public.daily_targets;
+  if n <> 1 then raise exception 'a refused suggestion changed the targets'; end if;
 
   -- Approved, twice, and then "not now": the first decision stands and the targets change once.
   got := public.decide_target_suggestion('2026-12-21', today, 'protein', true, 2000, 130, 220);

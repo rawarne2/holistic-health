@@ -2,6 +2,7 @@ import { ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { RERANK_SYSTEM_PROMPT } from "../prompts/rerank-system";
 import { picksFromAnswer, RerankAnswerSchema, RerankFailedError, rerankPrompt, type RerankItem, type RerankResult } from "../rerank";
+import { readAnswer } from "../spent";
 import { generateGeminiJson, type GeminiClient } from "./gemini-json";
 
 // Choosing among listed foods is a small judgement over short text, so the fast, cheap model is
@@ -23,6 +24,8 @@ export async function rerankWithGemini(
     schema: RERANK_JSON_SCHEMA,
     thinking: ThinkingLevel.LOW,
   });
-  if (result.outcome !== "ok") throw new RerankFailedError(result.outcome);
-  return { picks: picksFromAnswer(items, result.value), model, usage: result.usage };
+  return readAnswer(model, result.usage, () => {
+    if (result.outcome !== "ok") throw new RerankFailedError(result.outcome);
+    return { picks: picksFromAnswer(items, result.value), model, usage: result.usage };
+  });
 }

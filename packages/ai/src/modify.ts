@@ -1,10 +1,11 @@
 import { MealItemDraftSchema, normalizeMealItem, type MealItemDraft, type ModifyItemRequest } from "@hh/shared";
 import type { TokenUsage } from "./pricing";
+import { UnusableAnswerError } from "./spent";
 
 export type ModifyFailureReason = "refusal" | "truncated" | "unparseable";
 
 /** The model answered, but not with a revised item we can use. */
-export class ModifyFailedError extends Error {
+export class ModifyFailedError extends UnusableAnswerError {
   constructor(readonly reason: ModifyFailureReason) {
     super(`Modify failed: ${reason}`);
     this.name = "ModifyFailedError";
