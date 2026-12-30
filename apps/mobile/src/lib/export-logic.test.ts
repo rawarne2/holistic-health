@@ -130,6 +130,13 @@ describe('shapeRow', () => {
     expect(row).toEqual({ id: 's', exercise_id: 'e', weight: 60, weight_unit: 'kg', exercise_name: 'Bench press' });
   });
 
+  it('puts the name of a favorite food next to its id, since a shared food is not in the file', () => {
+    const meal = { id: 'a', user_id: 'me', food_id: null, meal_type: 'lunch', name: 'My usual', foods: null };
+    expect(shapeRow(section('favorites'), meal)).toEqual({ id: 'a', food_id: null, meal_type: 'lunch', name: 'My usual', food_name: null });
+    const food = { id: 'b', user_id: 'me', food_id: 'f', meal_type: null, name: null, foods: { name: 'Oats' } };
+    expect(shapeRow(section('favorites'), food)).toEqual({ id: 'b', food_id: 'f', meal_type: null, name: null, food_name: 'Oats' });
+  });
+
   it('drops the owner and the search index of a food, and the food joined to a portion', () => {
     expect(shapeRow(section('foods_you_added'), { id: 'f', owner_id: 'me', name: 'Soup', search_text: "'soup':1" })).toEqual({ id: 'f', name: 'Soup' });
     expect(shapeRow(section('portions_of_foods_you_added'), { id: 1, food_id: 'f', label: 'bowl', foods: { owner_id: 'me' } })).toEqual({

@@ -31,7 +31,7 @@ export default function PrivacyPage() {
       <Section title="What we keep">
         <List>
           <li>Your email address, and your password in a scrambled form that we cannot read.</li>
-          <li>Meals, foods and portions you log or add, with their times.</li>
+          <li>Meals, foods and portions you log or add, with their times, and the ones you mark as favorites.</li>
           <li>Workouts, sets and exercises you log or add, and your weekly plan.</li>
           <li>Body weights you log, with their days.</li>
           <li>
