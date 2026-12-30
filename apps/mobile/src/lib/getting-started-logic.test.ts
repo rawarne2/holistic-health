@@ -77,9 +77,14 @@ describe('todayWith', () => {
     }
   });
 
-  it('gives the targets link back when it gives way, or holds no targets step', () => {
+  it('gives the targets link back when it gives way', () => {
     expect(todayWith(all, { ...free, checkIn: true }).targetsLink).toBe(true);
-    expect(todayWith(all.slice(1), free).targetsLink).toBe(true);
+  });
+
+  it('leaves the targets link out too in the quiet hours', () => {
+    const quiet = all.slice(1);
+    expect(todayWith(quiet, free).targetsLink).toBe(false);
+    expect(todayWith(quiet, { ...free, checkIn: true }).targetsLink).toBe(false);
   });
 
   it('changes nothing for everyone else', () => {

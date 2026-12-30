@@ -58,13 +58,15 @@ type Beside = {
 /**
  * What Today shows around the first steps, so one thing asks at a time. A workout under way and a check-in win over
  * them. They win over the week to look back on, which a new account has hardly had, and over the Set daily targets
- * link when they hold that step. While `steps` is null, not known yet, those two wait, so nothing swaps in view.
+ * link when they show that step. Steps without the targets mean the quiet hours: then the link goes too. While
+ * `steps` is null, not known yet, both wait, so nothing swaps in view.
  */
 export function todayWith(steps: StartStep[] | null, { loaded, workout, checkIn }: Beside) {
   const shown = steps && loaded && !workout && !checkIn ? steps : [];
+  const hasTargets = (some: StartStep[]) => some.some(({ step }) => step === 'targets');
   return {
     steps: shown,
-    targetsLink: steps !== null && !shown.some(({ step }) => step === 'targets'),
+    targetsLink: steps !== null && (steps.length === 0 || hasTargets(steps)) && !hasTargets(shown),
     weekReady: steps?.length === 0,
   };
 }

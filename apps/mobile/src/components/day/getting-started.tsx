@@ -11,17 +11,17 @@ import type { StartStep } from '@/lib/getting-started-logic';
 const STEPS: Record<StartStep['step'], { title: string; what: string; href: Href }> = {
   targets: {
     title: 'Set your daily targets',
-    what: 'Calories, protein, carbs and fat to see your day next to.',
+    what: 'A calorie and macro guide for your day.',
     href: '/targets',
   },
   plan: {
     title: 'Plan your week',
-    what: 'Pick your training days, and Today shows what is planned.',
+    what: 'Pick training days, and Today shows them.',
     href: '/weekly-plan',
   },
   coach: {
     title: 'Meet the coach',
-    what: 'Ask an AI about the food and training you log.',
+    what: 'Ask an AI about what you log.',
     href: '/coach',
   },
 };
@@ -47,7 +47,7 @@ export function GettingStartedCard({ steps, onPutAway }: Props) {
           <ThemedText type="linkPrimary">Not now</ThemedText>
         </Pressable>
       </View>
-      <ThemedText type="small" themeColor="textSecondary">
+      <ThemedText type="small" themeColor="textSecondary" style={styles.optional}>
         All optional, in any order.
       </ThemedText>
       {steps.map((step) => (
@@ -112,9 +112,9 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     minHeight: 44,
     paddingVertical: Spacing.two,
-    marginTop: Spacing.two,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   text: { flex: 1 },
+  optional: { paddingBottom: Spacing.two },
   pressed: { opacity: 0.6 },
 });
