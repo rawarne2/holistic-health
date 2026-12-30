@@ -1,7 +1,7 @@
 import { targetForDay } from '@hh/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -33,7 +33,8 @@ export default function ProfileScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.content}>
+      <SafeAreaView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.content}>
         <ThemedText type="subtitle">Profile</ThemedText>
         <ThemedView type="backgroundElement" style={styles.card}>
           <ThemedText type="small" themeColor="textSecondary">
@@ -80,6 +81,7 @@ export default function ProfileScreen() {
         ) : null}
         {switchCheckIns.error ? <ThemedText themeColor="danger">{switchCheckIns.error.message}</ThemedText> : null}
         <Button label="Sign out" kind="destructive" onPress={() => supabase.auth.signOut()} />
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -87,9 +89,10 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { flex: 1, padding: Spacing.four, gap: Spacing.three },
+  content: { padding: Spacing.four, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.half },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
-  switchRow: { alignItems: 'center', gap: Spacing.three },
+  // Wraps, so a large text size puts the value under its name.
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  switchRow: { flexWrap: 'nowrap', alignItems: 'center', gap: Spacing.three },
   grow: { flex: 1 },
 });

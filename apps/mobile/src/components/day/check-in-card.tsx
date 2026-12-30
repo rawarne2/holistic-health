@@ -106,8 +106,14 @@ export function CheckInCard({ today, logged }: Props) {
             {asked?.noFoodAtAll ? 'There are no food entries. ' : 'There are no food entries after 2 PM. '}
             Add what you&apos;d like in your log, or leave it as it is.
           </ThemedText>
-          <Button label="Log food" onPress={() => (isToday ? router.navigate('/food') : addFoodTo(date))} />
-          <Button label="Nothing to add" kind="secondary" disabled={answer.isPending} onPress={nothingToAdd} />
+          <View style={styles.pair}>
+            <View style={styles.grow}>
+              <Button label="Log food" onPress={() => (isToday ? router.navigate('/food') : addFoodTo(date))} />
+            </View>
+            <View style={styles.grow}>
+              <Button label="Nothing to add" kind="secondary" disabled={answer.isPending} onPress={nothingToAdd} />
+            </View>
+          </View>
         </View>
       ) : null}
 
