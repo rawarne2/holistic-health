@@ -1,6 +1,7 @@
-import type { FoodMicronutrients } from '@hh/shared';
+import type { Food, FoodMicronutrients, MicronutrientAmounts } from '@hh/shared';
 import { z } from 'zod';
 
+import { createFood, type NewFood } from '@/lib/foods';
 import type { Meal } from '@/lib/meals';
 import { supabase } from '@/lib/supabase';
 
@@ -43,3 +44,23 @@ export function foodNutrientsQuery(meals: readonly Meal[]) {
 /** Whether there are vitamins and minerals to show: at least one food has them. */
 export const hasNutrients = (foods: readonly FoodMicronutrients[] | undefined): boolean =>
   foods?.some(({ per_100 }) => per_100 !== null) ?? false;
+
+export type NewFoodWithNutrients = NewFood & {
+  /** Per 100 g or ml. */
+  micronutrients: MicronutrientAmounts;
+};
+
+/**
+ * Creates a food of your own, then writes its vitamins and minerals. The food counts as saved without them: then they
+ * are unknown, as for any food that lists none, and `nutrientsKept` is false so the screen can say so.
+ */
+export async function createFoodWithNutrients({ micronutrients, ...input }: NewFoodWithNutrients): Promise<{ food: Food; nutrientsKept: boolean }> {
+  const food = await createFood(input);
+  if (Object.keys(micronutrients).length === 0) return { food, nutrientsKept: true };
+  try {
+    const { error } = await supabase.from('food_nutrients').insert({ food_id: food.id, per_100: micronutrients });
+    return { food, nutrientsKept: !error };
+  } catch {
+    return { food, nutrientsKept: false };
+  }
+}

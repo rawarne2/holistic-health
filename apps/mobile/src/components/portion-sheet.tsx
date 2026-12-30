@@ -151,12 +151,14 @@ type Props = {
   initial?: Initial | null;
   /** Fetch the food's named portions. Off when the food has no database id (a tray item without one). */
   fetchPortions?: boolean;
+  /** Something to know about the food first, such as what could not be saved with it. */
+  note?: string | null;
   onClose: () => void;
   onDone: (item: TrayItem) => void;
 };
 
 /** Pick how much of a food you had, then add it to the tray (or update it there). */
-export function PortionSheet({ food, initial = null, fetchPortions = true, onClose, onDone }: Props) {
+export function PortionSheet({ food, initial = null, fetchPortions = true, note = null, onClose, onDone }: Props) {
   return (
     <Modal visible={food !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       {food ? (
@@ -165,6 +167,7 @@ export function PortionSheet({ food, initial = null, fetchPortions = true, onClo
           food={food}
           initial={initial}
           fetchPortions={fetchPortions}
+          note={note}
           onClose={onClose}
           onDone={onDone}
         />
@@ -215,6 +218,7 @@ function PortionForm({
   food,
   initial,
   fetchPortions,
+  note = null,
   edit = null,
   onClose,
   onDone,
@@ -222,6 +226,7 @@ function PortionForm({
   food: Food;
   initial: Initial | null;
   fetchPortions: boolean;
+  note?: string | null;
   edit?: Edit | null;
   onClose: () => void;
   onDone: (item: TrayItem) => void;
@@ -437,6 +442,7 @@ function PortionForm({
           // The number pads have no Done key, so a drag closes them; the inset leaves room to scroll above them.
           keyboardDismissMode="on-drag"
           automaticallyAdjustKeyboardInsets>
+          {note ? <ThemedText themeColor="textSecondary">{note}</ThemedText> : null}
           {edit ? (
             <View style={styles.block}>
               <View style={styles.field}>
