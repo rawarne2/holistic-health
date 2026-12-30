@@ -17,3 +17,4 @@ export * from "./targets";
 export * from "./tray";
 export * from "./workout";
 export * from "./check-ins";
+export * from "./weekly-review";
