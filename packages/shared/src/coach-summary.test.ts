@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CoachDay, CoachFacts, CoachMeal, CoachWorkout } from "./coach";
-import { coachSummary, daySummary, plainFacts, rangeSummary } from "./coach-summary";
+import { coachSummary, daySummary, plainFacts, plannedNames, rangeSummary } from "./coach-summary";
 import type { Exercise, ExerciseKind } from "./exercise";
 import { addDaysToKey, type PlanChange, type PlanSession, type TrainingPlan } from "./plan";
 
@@ -142,7 +142,8 @@ describe("coachSummary", () => {
         "",
         "AVERAGES, today not counted",
         "Average eaten per day (3 of 7 days before today had food logged): 2167 kcal, 137 g protein, 243 g carbs, 73 g fat",
-        "Workouts logged on those days: 1 workout",
+        "Workouts logged on those days: 1 workout, on 1 day",
+        "Workouts logged this week, Monday to today: 2 workouts, on 2 days",
         "",
         "PLANNED TRAINING AFTER TODAY",
         "Thursday 2026-12-24 (tomorrow): rest day (planned)",
@@ -232,7 +233,7 @@ describe("coachSummary", () => {
     const summary = coachSummary(
       facts({ days: week(day("2026-12-21", { workouts: [workout("A"), workout("B")] }), day("2026-12-22", { workouts: [workout("C")] })) }),
     );
-    expect(line(summary, "Workouts logged on those days")).toBe("Workouts logged on those days: 3 workouts");
+    expect(line(summary, "Workouts logged on those days")).toBe("Workouts logged on those days: 3 workouts, on 2 days");
   });
 
   it("keeps a name with line breaks on one line", () => {
@@ -262,7 +263,7 @@ describe("daySummary", () => {
         "- Pull day at 17:30, 50 min",
         "  - Barbell row: 2 sets: 8 x 135 lb, 8 x 135 lb",
         "Meals:",
-        "- breakfast 08:00",
+        "- breakfast 08:00, 405 kcal, 11 g protein, 81 g carbs, 5 g fat",
         "  - Oatmeal, 1 cup: 300 kcal, 10 g protein, 54 g carbs, 5 g fat",
         "  - Banana: 105 kcal, 1 g protein, 27 g carbs, 0 g fat",
       ].join("\n"),
@@ -296,6 +297,24 @@ describe("daySummary", () => {
   });
 });
 
+describe("plannedNames", () => {
+  it("names the sessions of today and the next six days, with no numbers", () => {
+    const names = plannedNames(facts({ plan: plan(WEEK, [{ date: "2026-12-25", session_key: "legs", moved_to: "2026-12-26" }]) }));
+    expect(names).toBe(
+      [
+        "Today: Easy run (logged), Push day",
+        "Tomorrow: rest day",
+        "Friday: nothing planned",
+        "Saturday: Yoga, Leg day",
+        "Sunday: rest day",
+        "Monday: Push day",
+        "Tuesday: Pull day",
+      ].join("\n"),
+    );
+    expect(plannedNames(facts({ plan: noPlan }))).toContain("Today: nothing planned");
+  });
+});
+
 describe("rangeSummary", () => {
   const known = { plan: plan(), targets: TARGETS, today: "2026-12-23" };
   /** 31 days, 2026-11-23 to 2026-12-23, with food on three of them and one workout. */
@@ -319,7 +338,7 @@ describe("rangeSummary", () => {
     expect(lines).toContain(
       "Average eaten per day (2 of 30 days before today had food logged): 2100 kcal, 110 g protein, 210 g carbs, 65 g fat",
     );
-    expect(lines).toContain("Workouts logged on those days: 1 workout");
+    expect(lines).toContain("Workouts logged on those days: 1 workout, on 1 day");
   });
 
   it("uses the singular for one day", () => {

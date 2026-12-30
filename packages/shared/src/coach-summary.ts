@@ -152,11 +152,16 @@ function averageLines(days: CoachDay[], today: string): string[] {
   const totals = before.map(eatenOn).filter((t): t is Nutrients => t !== null);
   const sum = sumNutrients(totals);
   const average = totals.length > 0 ? MACROS.map(([key, unit]) => `${Math.round(sum[key] / totals.length)} ${unit}`).join(", ") : "nothing logged";
-  const workouts = before.reduce((n, d) => n + d.workouts.length, 0);
   return [
     `Average eaten per day (${totals.length} of ${count(before.length, "day")} before today had food logged): ${average}`,
-    `Workouts logged on those days: ${workouts > 0 ? count(workouts, "workout") : "none"}`,
+    `Workouts logged on those days: ${workoutCount(before)}`,
   ];
+}
+
+/** "3 workouts, on 2 days", or "none". */
+function workoutCount(days: CoachDay[]): string {
+  const workouts = days.reduce((n, d) => n + d.workouts.length, 0);
+  return workouts > 0 ? `${count(workouts, "workout")}, on ${count(days.filter((d) => d.workouts.length > 0).length, "day")}` : "none";
 }
 
 const emptyDay = (day: string): CoachDay => ({ day, meals: [], workouts: [] });
@@ -198,10 +203,22 @@ export function coachSummary(facts: CoachFacts): string {
     "",
     "AVERAGES, today not counted",
     ...averageLines(facts.days, today),
+    `Workouts logged this week, Monday to today: ${workoutCount(facts.days.filter((d) => d.day >= addDaysToKey(today, 1 - weekdayOf(today)) && d.day <= today))}`,
     ...(ahead.some((d) => planText(facts, d))
       ? ["", "PLANNED TRAINING AFTER TODAY", ...ahead.map((d) => `${dayHeading(d.day, today)}: ${planText(facts, d) || "nothing planned"}`)]
       : []),
   ].join("\n");
+}
+
+/** Today's planned sessions and the next six days', by name only: for a reply that may hold no numbers. */
+export function plannedNames(facts: CoachFacts): string {
+  return Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => {
+    const day = i === 0 ? todayOf(facts) : emptyDay(addDaysToKey(facts.today, i));
+    const names = plannedOn(facts, day).flatMap(({ session, state }) =>
+      state === "moved" || state === "off" ? [] : [state === "rest" ? "rest day" : `${oneLine(session.name)}${state === "logged" ? " (logged)" : ""}`],
+    );
+    return `${i === 0 ? "Today" : i === 1 ? "Tomorrow" : weekday(day.day)}: ${names.join(", ") || "nothing planned"}`;
+  }).join("\n");
 }
 
 /** One day in detail, with every food and set. The targets are the ones that apply today, and are labelled so. */
@@ -229,7 +246,7 @@ export function daySummary(day: CoachDay, facts: Known): string {
   const meals = day.meals
     .filter((m) => m.items.length > 0)
     .flatMap((m) => [
-      `- ${m.type} ${m.time}`,
+      `- ${m.type} ${m.time}, ${amounts(sumNutrients(m.items))}`,
       ...m.items.map((i) => `  - ${oneLine(i.name)}${i.portion ? `, ${oneLine(i.portion)}` : ""}: ${amounts(i)}`),
     ]);
 

@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { COACH_LIMITS, CoachRequestSchema } from "./coach";
+import { COACH_LIMITS, CoachRequestSchema, isCoachRange } from "./coach";
 
 const request = (over: object = {}) => ({
   id: "5f0c2b8e-5d3a-4f9e-9a57-0f6f4d1f2a10",
   text: "How am I doing?",
   time_zone: "America/New_York",
   ...over,
+});
+
+describe("isCoachRange", () => {
+  it("takes 1 to 31 days, both ends counted, in order", () => {
+    expect(isCoachRange("2026-12-01", "2026-12-01")).toBe(true);
+    expect(isCoachRange("2026-12-01", "2026-12-31")).toBe(true);
+    expect(isCoachRange("2026-11-30", "2026-12-31")).toBe(false);
+    expect(isCoachRange("2026-12-02", "2026-12-01")).toBe(false);
+  });
 });
 
 describe("CoachRequestSchema", () => {

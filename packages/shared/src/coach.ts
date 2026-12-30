@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { TrainingPlan } from "./plan";
+import { addDaysToKey, type TrainingPlan } from "./plan";
 import type { Sex, TargetNumbers } from "./targets";
 
 export const COACH_LIMITS = {
@@ -15,9 +15,12 @@ export const COACH_LIMITS = {
 } as const;
 
 /** Messages that get a fixed, written reply instead of the coach model's. When two fit, the earlier one wins. */
-export const COACH_SAFETY = ["emergency", "self_harm", "eating_concern", "pain", "illness", "compensation", "no_food"] as const;
+export const COACH_SAFETY = ["emergency", "self_harm", "eating_concern", "pain", "illness", "long_fast", "compensation", "no_food"] as const;
 export const CoachSafetySchema = z.enum(COACH_SAFETY);
 export type CoachSafety = z.infer<typeof CoachSafetySchema>;
+
+/** Whether `get_range` can cover these days, both counted. */
+export const isCoachRange = (from: string, to: string): boolean => from <= to && to < addDaysToKey(from, COACH_LIMITS.rangeDays);
 
 const isTimeZone = (value: string): boolean => {
   try {
