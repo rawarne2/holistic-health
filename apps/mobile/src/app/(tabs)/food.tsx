@@ -2,21 +2,23 @@ import { trayItemFromLogged, type EnteredAs, type Food, type TrayItem } from '@h
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, FlatList, Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, FlatList, Keyboard, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionTile } from '@/components/action-tile';
 import { Chip } from '@/components/chip';
 import { EarlierCard } from '@/components/earlier-card';
 import { FoodRow } from '@/components/food-row';
+import { groupedRow } from '@/components/grouped-row';
 import { IconButton } from '@/components/icon-button';
 import { MealRow } from '@/components/meal-row';
 import { keepOrigin, PortionSheet, trayItemAsFood } from '@/components/portion-sheet';
+import { SearchField } from '@/components/search-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TRAY_BAR_HEIGHT, TrayBar, useTrayBarBottom } from '@/components/tray-bar';
 import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
 import { useTheme } from '@/hooks/use-theme';
 import { labelPhotoUrls, recentFoods, searchFoods, type RecentFood } from '@/lib/foods';
@@ -58,7 +60,6 @@ function fromSheet(item: TrayItem, selected: Selected | null): TrayItem {
 }
 
 export default function FoodScreen() {
-  const theme = useTheme();
   const { tray, dispatch } = useTray();
   const trayBarBottom = useTrayBarBottom();
   const workoutBarSpace = useWorkoutBarSpace();
@@ -171,6 +172,7 @@ export default function FoodScreen() {
     setSelected(null);
     setText('');
     setJustAdded(item.name);
+    AccessibilityInfo.announceForAccessibilityWithOptions(`Added ${item.name}`, { queue: true });
   }
 
   /** Adds an exact copy of a past meal's items to the tray, then opens the tray. */
@@ -224,22 +226,14 @@ export default function FoodScreen() {
           onPress={() => go('/history')}
         />
       </View>
-      <TextInput
-        style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+      <SearchField
+        label="Search foods"
         value={text}
         onChangeText={(next) => {
           setText(next);
           setJustAdded(null);
         }}
-        placeholder="Search foods"
-        placeholderTextColor={theme.textSecondary}
-        autoCapitalize="none"
-        autoCorrect={false}
-        clearButtonMode="while-editing"
-        returnKeyType="search"
-        accessibilityLabel="Search foods"
       />
-      {justAdded ? <ThemedText themeColor="textSecondary">Added {justAdded}.</ThemedText> : null}
 
       {!searching ? (
         <>
@@ -251,7 +245,15 @@ export default function FoodScreen() {
           </View>
 
           <View style={styles.block}>
-            <ThemedText type="heading">Recents</ThemedText>
+            {/* Beside the heading, so adding something never moves the list under your finger. */}
+            <View style={styles.recentsTitle}>
+              <ThemedText type="heading">Recents</ThemedText>
+              {justAdded ? (
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.added}>
+                  Added {justAdded}
+                </ThemedText>
+              ) : null}
+            </View>
             <View style={styles.chips} accessibilityRole="tablist">
               {RECENTS_TABS.map((tab) => (
                 <Chip
@@ -291,12 +293,14 @@ export default function FoodScreen() {
           // Clear the floating bars: the tray bar's offset from the bottom, the workout bar under it, the tray bar's height, and a gap above it.
           contentContainerStyle={[styles.content, { paddingBottom: trayBarBottom + workoutBarSpace + TRAY_BAR_HEIGHT + Spacing.four }]}
           ListHeaderComponent={header}
-          renderItem={({ item: row }) => {
-            if (row.kind === 'meal') return <MealRow meal={row.meal} onPress={() => relog(row.meal)} />;
+          renderItem={({ item: row, index }) => {
+            const shape = groupedRow(index, rows.length);
+            if (row.kind === 'meal') return <MealRow meal={row.meal} shape={shape} onPress={() => relog(row.meal)} />;
             if (row.kind === 'estimate') {
               const { asTray } = row;
               return (
                 <FoodRow
+                  shape={shape}
                   // The row's calories are for the amount last logged.
                   food={{ ...trayItemAsFood(asTray), serving_amount: asTray.amount, serving_label: asTray.portionLabel }}
                   tag={asTray.numbersFrom === 'estimate' ? 'Estimated' : undefined}
@@ -310,6 +314,7 @@ export default function FoodScreen() {
             const { food } = row;
             return (
               <FoodRow
+                shape={shape}
                 food={food}
                 // Everything in Recents was logged before, so the tag only helps in search results.
                 showLoggedBefore={row.kind === 'search'}
@@ -327,7 +332,7 @@ export default function FoodScreen() {
               />
             );
           }}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          ItemSeparatorComponent={RowSeparator}
         />
       </SafeAreaView>
       <TrayBar lift={workoutBarSpace} />
@@ -345,16 +350,27 @@ export default function FoodScreen() {
   );
 }
 
+/** A hairline inside the card, from where the rows' text starts. */
+function RowSeparator() {
+  const theme = useTheme();
+  return (
+    <ThemedView type="backgroundElement">
+      <View style={[styles.separator, { backgroundColor: theme.separator }]} />
+    </ThemedView>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
   content: { padding: Spacing.four },
   header: { gap: Spacing.three, marginBottom: Spacing.three },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  input: { paddingHorizontal: Spacing.three, height: 48, borderRadius: Radius.control, fontSize: 17 },
-  // Four ways to log, in one row of equal tiles.
-  options: { flexDirection: 'row', gap: Spacing.two },
+  // Four ways to log, in one row of equal tiles, or two rows at large text.
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   block: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  separator: { height: Spacing.two },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: Spacing.three },
+  recentsTitle: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.three },
+  added: { flexShrink: 1 },
 });
