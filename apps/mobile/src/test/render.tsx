@@ -65,6 +65,7 @@ jest.mock('expo-router', () => {
     },
   };
 });
+jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 // Its stylesheet is for the web build, and jest cannot read it.
 jest.mock('@/global.css', () => ({}));
 jest.mock('@/components/themed-text', () => ({ ThemedText: ({ children }: { children?: ReactNode }) => <p>{children}</p> }));

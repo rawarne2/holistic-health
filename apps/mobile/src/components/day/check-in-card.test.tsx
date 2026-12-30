@@ -51,9 +51,10 @@ const YESTERDAY = '2026-12-29';
 const at = (hour: number, minute = 0) => new Date(2026, 11, 30, hour, minute);
 
 let screen: Screen;
+const mockShown = jest.fn();
 async function open(options: { focused?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  screen = await render(<CheckInCard today={TODAY} logged={[]} />, { client, focused: options.focused ?? true });
+  screen = await render(<CheckInCard today={TODAY} logged={[]} onShown={mockShown} />, { client, focused: options.focused ?? true });
 }
 
 beforeEach(() => {
@@ -75,6 +76,13 @@ describe('CheckInCard', () => {
     await open();
     expect(mockSaved).toHaveBeenCalledWith({ asked_on: TODAY, day: YESTERDAY, asks_food: true, asks_training: true });
     expect(text()).toContain('Anything to log for food or training?');
+  });
+
+  it('says whether there is something to show', async () => {
+    await open();
+    expect(mockShown).toHaveBeenLastCalledWith(true);
+    await screen.press(button('Close this question'));
+    expect(mockShown).toHaveBeenLastCalledWith(false);
   });
 
   it('does not use up the question of the day behind another tab or screen', async () => {

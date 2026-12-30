@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { AddToDay } from '@/components/day/add-to-day';
 import { CheckInCard } from '@/components/day/check-in-card';
+import { GettingStartedCard } from '@/components/day/getting-started';
 import { PlanCards } from '@/components/day/plan-cards';
 import { TotalsCard } from '@/components/day/totals-card';
 import { IconButton } from '@/components/icon-button';
@@ -20,7 +21,9 @@ import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
 import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { useWorkoutBarSpace } from '@/hooks/use-bar-space';
+import { useGettingStarted } from '@/hooks/use-getting-started';
 import { addDays, clampToToday, dayFromKey, dayKey, dayName, dayRange, isToday } from '@/lib/day';
+import { todayWith } from '@/lib/getting-started-logic';
 import { deleteMeal, mealsForDay, type Meal } from '@/lib/meals';
 import { planQuery } from '@/lib/plan';
 import { targetsQuery } from '@/lib/targets';
@@ -59,7 +62,8 @@ type Props = {
   onChangeDate: (date: Date) => void;
   /**
    * The Today tab's extras, shown only while the day is today: the running or ready workout card,
-   * the plan's cards, Same as last time, Log food and Start workout in the empty state, and Set daily targets before you have any.
+   * the plan's cards, Same as last time, Log food and Start workout in the empty state, Set daily targets before you have any,
+   * and Getting started for a new account.
    */
   showTodayExtras: boolean;
   /** Runs before a past day's Add to sends you to the Food tab, e.g. to close the history screen. */
@@ -89,6 +93,11 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
   const targets = useQuery(targetsQuery);
   // The same for the plan: without it the day just shows no planned sessions.
   const plan = useQuery(planQuery);
+
+  // Getting started, for a new account. `todayWith` says what gives way to what.
+  const { steps, putAway } = useGettingStarted(key, todayExtras);
+  const [checkInShown, setCheckInShown] = useState(false);
+  const first = todayWith(steps, { loaded: meals.isSuccess && workouts.isSuccess, workout: active, checkIn: checkInShown });
 
   // Finishing a workout clears it before the day's workouts have reloaded. Hold today's plan back until they
   // have, or the session just done would flash up again.
@@ -245,7 +254,7 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
           <TotalsCard
             totals={totals}
             target={targetForDay(targets.data ?? [], key)}
-            onSetTargets={todayExtras && targets.isSuccess && targets.data.length === 0 ? () => router.push('/targets') : undefined}
+            onSetTargets={todayExtras && first.targetsLink && targets.isSuccess && targets.data.length === 0 ? () => router.push('/targets') : undefined}
           />
 
           {pendingDelete ? (
@@ -277,8 +286,10 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
             </Pressable>
           ) : null}
 
-          {todayExtras ? <ReviewReady today={key} /> : null}
-          {todayExtras && !active && workouts.data ? <CheckInCard key={`check-in-${key}`} today={key} logged={workouts.data} /> : null}
+          {todayExtras && first.weekReady ? <ReviewReady today={key} /> : null}
+          {todayExtras && !active && workouts.data ? (
+            <CheckInCard key={`check-in-${key}`} today={key} logged={workouts.data} onShown={setCheckInShown} />
+          ) : null}
 
           {plan.data && workouts.data && (!onToday || (todayExtras && !holdPlan)) ? (
             <PlanCards key={key} day={key} plan={plan.data} logged={visibleWorkouts} today={onToday} />
@@ -361,6 +372,8 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
               </ThemedView>
             ),
           )}
+
+          {first.steps.length > 0 ? <GettingStartedCard steps={first.steps} onPutAway={putAway} /> : null}
 
           {onToday ? null : <AddToDay date={date} beforeOpenFood={beforeOpenFood} />}
         </View>
