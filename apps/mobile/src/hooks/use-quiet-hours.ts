@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
+import { useState } from 'react';
 
 import { inQuietHours } from '@/lib/quiet-hours';
 
@@ -23,6 +24,11 @@ export function useQuietHours(): boolean | null {
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });
-  if (!focused || isFetching) return null;
+  // A card that comes later, such as after a week arrow, asks again. Those already answered on this visit stay on
+  // screen meanwhile, and follow the new answer when it is there.
+  const [answered, setAnswered] = useState(false);
+  if (answered && !focused) setAnswered(false);
+  if (!answered && focused && !isFetching) setAnswered(true);
+  if (!focused || (isFetching && !answered)) return null;
   return isError ? true : (data ?? null);
 }
