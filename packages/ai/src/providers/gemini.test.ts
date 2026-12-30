@@ -71,7 +71,7 @@ describe("parseCaptureWithGemini", () => {
     ["incoherent", ok({ text: JSON.stringify({ ...mealDraft, meal: null }) })],
   ])("throws CaptureFailedError(%s)", async (reason, response) => {
     const { client } = fakeClient(response);
-    await expect(parseCaptureWithGemini(client, { text: "x" })).rejects.toMatchObject({ name: "CaptureFailedError", reason });
+    await expect(parseCaptureWithGemini(client, { text: "x" })).rejects.toMatchObject({ name: "CaptureFailedError", reason, spent: { model: GEMINI_CAPTURE_MODEL, usage: { input_tokens: expect.any(Number) } } });
   });
 
   it.each([

@@ -30,6 +30,7 @@ const FAILURE_MESSAGES: Record<string, string> = {
   unauthorized: 'Please sign in again.',
   capture_failed: 'Could not read that. Try another photo or describe it in words.',
   label_failed: 'Could not read that label. Try a sharper photo with the panel filling the frame.',
+  daily_limit: "You've reached today's limit for AI features. Logging by hand still works.",
   busy: 'The service is busy. Try again in a moment.',
   ai_unavailable: 'The AI service is unavailable. Try again in a moment.',
   modify_failed: "Couldn't apply that change. Try describing it another way, or edit the fields yourself.",

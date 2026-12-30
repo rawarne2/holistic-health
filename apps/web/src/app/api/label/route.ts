@@ -1,4 +1,5 @@
 import type { LabelProvider } from "@hh/ai";
+import { overDailyBudget } from "@/lib/ai-budget";
 import { authenticate } from "@/lib/auth";
 import { createLabelProvider } from "@/lib/capture-provider";
 import { handleLabel } from "@/lib/label-handler";
@@ -17,5 +18,10 @@ function labelProvider(): LabelProvider {
 }
 
 export async function POST(request: Request) {
-  return handleLabel(request, { authenticate, recordUsage, read: (input) => labelProvider()(input) });
+  return handleLabel(request, {
+    authenticate,
+    recordUsage,
+    overBudget: overDailyBudget,
+    read: (input) => labelProvider()(input),
+  });
 }

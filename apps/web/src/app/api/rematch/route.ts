@@ -1,4 +1,5 @@
 import type { RerankProvider } from "@hh/ai";
+import { overDailyBudget } from "@/lib/ai-budget";
 import { authenticate } from "@/lib/auth";
 import { createRerankProvider } from "@/lib/capture-provider";
 import { matchFoods } from "@/lib/match";
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
   return handleRematch(request, {
     authenticate,
     recordUsage,
+    overBudget: overDailyBudget,
     match: matchFoods,
     rerank: (items) => rerankProvider()(items),
   });

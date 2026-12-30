@@ -63,7 +63,7 @@ describe("parseCaptureWithClaude", () => {
     ["incoherent", { stop_reason: "end_turn", parsed_output: { ...mealDraft, meal: null } }],
   ])("throws CaptureFailedError(%s)", async (reason, partial) => {
     const { client } = fakeClient({ model: CAPTURE_MODEL, usage, ...partial });
-    await expect(parseCapture(client, { text: "x" })).rejects.toMatchObject({ name: "CaptureFailedError", reason });
+    await expect(parseCapture(client, { text: "x" })).rejects.toMatchObject({ name: "CaptureFailedError", reason, spent: { model: CAPTURE_MODEL, usage } });
     await expect(parseCapture(client, { text: "x" })).rejects.toBeInstanceOf(CaptureFailedError);
   });
 
@@ -116,7 +116,7 @@ describe("rerankWithClaude", () => {
     ["unparseable", { stop_reason: "end_turn", parsed_output: null }],
   ])("throws RerankFailedError(%s)", async (reason, partial) => {
     const { client } = fakeClient({ model: CLAUDE_RERANK_MODEL, usage, ...partial });
-    await expect(rerankWithClaude(client, rerankItems)).rejects.toMatchObject({ name: "RerankFailedError", reason });
+    await expect(rerankWithClaude(client, rerankItems)).rejects.toMatchObject({ name: "RerankFailedError", reason, spent: { model: CLAUDE_RERANK_MODEL, usage } });
   });
 
   it("turns a rate limit into AiProviderError(busy)", async () => {
@@ -174,7 +174,7 @@ describe("modifyItemWithClaude", () => {
     ["unparseable", { stop_reason: "end_turn", parsed_output: null }],
   ])("throws ModifyFailedError(%s)", async (reason, partial) => {
     const { client } = fakeClient({ model: CLAUDE_MODIFY_MODEL, usage, ...partial });
-    await expect(modifyItemWithClaude(client, input)).rejects.toMatchObject({ name: "ModifyFailedError", reason });
+    await expect(modifyItemWithClaude(client, input)).rejects.toMatchObject({ name: "ModifyFailedError", reason, spent: { model: CLAUDE_MODIFY_MODEL, usage } });
   });
 
   it("turns a server error into AiProviderError(unavailable)", async () => {

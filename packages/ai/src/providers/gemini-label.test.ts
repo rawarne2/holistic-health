@@ -75,7 +75,7 @@ describe("readLabelWithGemini", () => {
     ["unparseable", ok({ text: JSON.stringify({ kcal: 100 }) })],
   ])("throws LabelFailedError(%s)", async (reason, response) => {
     const { client } = fakeClient(response);
-    await expect(readLabelWithGemini(client, { label: labelPhoto })).rejects.toMatchObject({ name: "LabelFailedError", reason });
+    await expect(readLabelWithGemini(client, { label: labelPhoto })).rejects.toMatchObject({ name: "LabelFailedError", reason, spent: { model: GEMINI_LABEL_MODEL, usage: { input_tokens: expect.any(Number) } } });
   });
 
   it("turns a 429 into busy and a timeout into unavailable", async () => {

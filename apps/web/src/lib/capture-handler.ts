@@ -7,7 +7,8 @@ import {
   type MatchCandidate,
   type MealItemDraft,
 } from "@hh/shared";
-import { handleAiRoute, recordAiUsage, type AiRouteDeps } from "@/lib/ai-handler";
+import type { BudgetedDeps } from "@/lib/ai-budget";
+import { handleAiRoute, recordAiUsage, recordUnusableAnswer } from "@/lib/ai-handler";
 import type { AuthedUser } from "@/lib/auth";
 
 export type { UsageRow } from "@/lib/ai-handler";
@@ -28,7 +29,7 @@ export type CaptureRow = {
   matches: StoredCandidate[][] | ExerciseCandidate[][];
 };
 
-export type CaptureDeps = AiRouteDeps & {
+export type CaptureDeps = BudgetedDeps & {
   parse: (input: CaptureRequest) => Promise<CaptureResult>;
   /** Up to `perItem` candidates per item for each item's search terms, as the signed-in user. */
   match: (user: AuthedUser, terms: string[][], perItem: number) => Promise<MatchCandidate[][]>;
@@ -122,6 +123,7 @@ export function handleCapture(request: Request, deps: CaptureDeps): Promise<Resp
           await recordAiUsage(deps, user, "rerank", reranked);
         } catch (error) {
           console.error("Could not re-rank capture matches", error);
+          await recordUnusableAnswer(deps, user, "rerank", error);
           picks = null;
         }
       }

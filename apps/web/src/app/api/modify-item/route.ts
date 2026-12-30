@@ -1,4 +1,5 @@
 import type { ModifyProvider, RerankProvider } from "@hh/ai";
+import { overDailyBudget } from "@/lib/ai-budget";
 import { authenticate } from "@/lib/auth";
 import { createModifyProvider, createRerankProvider } from "@/lib/capture-provider";
 import { matchFoods } from "@/lib/match";
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
   return handleModifyItem(request, {
     authenticate,
     recordUsage,
+    overBudget: overDailyBudget,
     modify: (input) => modifyProvider()(input),
     match: matchFoods,
     rerank: (items) => rerankProvider()(items),

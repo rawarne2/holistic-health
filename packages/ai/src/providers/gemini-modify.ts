@@ -3,6 +3,7 @@ import type { ModifyItemRequest } from "@hh/shared";
 import { z } from "zod";
 import { ModifyAnswerSchema, ModifyFailedError, modifyPrompt, revisedItemFromAnswer, type ModifyResult } from "../modify";
 import { MODIFY_SYSTEM_PROMPT } from "../prompts/modify-system";
+import { readAnswer } from "../spent";
 import { generateGeminiJson, type GeminiClient } from "./gemini-json";
 
 // Revising one described item is short text in and out, like the re-rank, so the fast, cheap model
@@ -24,6 +25,8 @@ export async function modifyItemWithGemini(
     schema: MODIFY_JSON_SCHEMA,
     thinking: ThinkingLevel.LOW,
   });
-  if (result.outcome !== "ok") throw new ModifyFailedError(result.outcome);
-  return { draft: revisedItemFromAnswer(result.value), model, usage: result.usage };
+  return readAnswer(model, result.usage, () => {
+    if (result.outcome !== "ok") throw new ModifyFailedError(result.outcome);
+    return { draft: revisedItemFromAnswer(result.value), model, usage: result.usage };
+  });
 }

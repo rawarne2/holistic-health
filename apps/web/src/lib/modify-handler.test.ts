@@ -41,6 +41,7 @@ function deps(overrides: Partial<ModifyDeps> = {}): ModifyDeps {
   return {
     authenticate: vi.fn().mockResolvedValue(user),
     recordUsage: vi.fn().mockResolvedValue(undefined),
+    overBudget: vi.fn().mockResolvedValue(false),
     modify: vi.fn().mockResolvedValue(modified),
     match: vi.fn().mockResolvedValue([[withMilk, plainOats]]),
     rerank: vi.fn().mockResolvedValue(reranked),
@@ -96,6 +97,31 @@ describe("handleModifyItem", () => {
     expect(await response.json()).toEqual({ error: "modify_failed" });
     expect(d.match).not.toHaveBeenCalled();
     expect(d.recordUsage).not.toHaveBeenCalled();
+  });
+
+  it("calls no AI once today's budget is used up", async () => {
+    const d = deps({ overBudget: vi.fn().mockResolvedValue(true) });
+    const response = await handleModifyItem(post(body), d);
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "daily_limit" });
+    expect(d.modify).not.toHaveBeenCalled();
+    expect(d.recordUsage).not.toHaveBeenCalled();
+  });
+
+  it("calls no AI when the budget cannot be read", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const d = deps({ overBudget: vi.fn().mockRejectedValue(new Error("db down")) });
+    const response = await handleModifyItem(post(body), d);
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "ai_unavailable" });
+    expect(d.modify).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("counts a call whose answer was unusable", async () => {
+    const d = deps({ modify: vi.fn().mockRejectedValue(Object.assign(new ModifyFailedError("unparseable"), { spent: { model: "gemini-3.5-flash-lite", usage: { input_tokens: 700, output_tokens: 9 } } })) });
+    expect((await handleModifyItem(post(body), d)).status).toBe(502);
+    expect(d.recordUsage).toHaveBeenCalledWith(user, expect.objectContaining({ route: "modify", input_tokens: 700, output_tokens: 9 }));
   });
 
   it("returns 429 when the AI service is busy", async () => {

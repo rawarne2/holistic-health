@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { TokenUsage } from "./pricing";
+import { UnusableAnswerError } from "./spent";
 
 /** How many database candidates per item the model chooses from. */
 export const RERANK_MAX_CANDIDATES = 10;
@@ -27,7 +28,7 @@ export type RerankProvider = (items: RerankItem[]) => Promise<RerankResult>;
 export type RerankFailureReason = "refusal" | "truncated" | "unparseable";
 
 /** The model answered, but not with picks we can use. */
-export class RerankFailedError extends Error {
+export class RerankFailedError extends UnusableAnswerError {
   constructor(readonly reason: RerankFailureReason) {
     super(`Re-rank failed: ${reason}`);
     this.name = "RerankFailedError";

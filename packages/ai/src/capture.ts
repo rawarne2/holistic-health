@@ -1,10 +1,11 @@
 import { CaptureDraftSchema, isCoherentDraft, normalizeDraft, type CaptureDraft, type CaptureRequest } from "@hh/shared";
 import type { TokenUsage } from "./pricing";
+import { UnusableAnswerError } from "./spent";
 
 export type CaptureFailureReason = "refusal" | "truncated" | "unparseable" | "incoherent";
 
 /** The model answered, but not with a draft we can use. */
-export class CaptureFailedError extends Error {
+export class CaptureFailedError extends UnusableAnswerError {
   constructor(readonly reason: CaptureFailureReason) {
     super(`Capture failed: ${reason}`);
     this.name = "CaptureFailedError";

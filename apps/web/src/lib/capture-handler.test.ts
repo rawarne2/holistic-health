@@ -24,6 +24,7 @@ function deps(overrides: Partial<CaptureDeps> = {}): CaptureDeps {
     authenticate: vi.fn().mockResolvedValue(user),
     parse: vi.fn().mockResolvedValue(result),
     recordUsage: vi.fn().mockResolvedValue(undefined),
+    overBudget: vi.fn().mockResolvedValue(false),
     match: vi.fn().mockResolvedValue([[]]),
     matchExercises: vi.fn().mockResolvedValue([[]]),
     rerank: vi.fn().mockResolvedValue(reranked),
@@ -76,12 +77,12 @@ describe("handleCapture", () => {
     });
   });
 
-  it("returns 422 with the reason when the capture cannot be read", async () => {
-    const d = deps({ parse: vi.fn().mockRejectedValue(new CaptureFailedError("incoherent")) });
+  it("returns 422 with the reason when the capture cannot be read, and counts the call", async () => {
+    const d = deps({ parse: vi.fn().mockRejectedValue(Object.assign(new CaptureFailedError("incoherent"), { spent: { model: "gemini-3.5-flash-lite", usage: { input_tokens: 700, output_tokens: 9 } } })) });
     const response = await handleCapture(post({ text: "???" }), d);
     expect(response.status).toBe(422);
     expect(await response.json()).toEqual({ error: "capture_failed", reason: "incoherent" });
-    expect(d.recordUsage).not.toHaveBeenCalled();
+    expect(d.recordUsage).toHaveBeenCalledWith(user, expect.objectContaining({ route: "capture", input_tokens: 700, output_tokens: 9 }));
   });
 
   it.each([
@@ -93,6 +94,25 @@ describe("handleCapture", () => {
     const response = await handleCapture(post({ text: "an apple" }), d);
     expect(response.status).toBe(status);
     expect(await response.json()).toEqual({ error });
+    spy.mockRestore();
+  });
+
+  it("calls no AI once today's budget is used up", async () => {
+    const d = deps({ overBudget: vi.fn().mockResolvedValue(true) });
+    const response = await handleCapture(post({ text: "an apple" }), d);
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "daily_limit" });
+    expect(d.parse).not.toHaveBeenCalled();
+    expect(d.recordUsage).not.toHaveBeenCalled();
+  });
+
+  it("calls no AI when the budget cannot be read", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const d = deps({ overBudget: vi.fn().mockRejectedValue(new Error("db down")) });
+    const response = await handleCapture(post({ text: "an apple" }), d);
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "ai_unavailable" });
+    expect(d.parse).not.toHaveBeenCalled();
     spy.mockRestore();
   });
 

@@ -67,7 +67,7 @@ describe("rerankWithGemini", () => {
     ["unparseable", ok({ text: JSON.stringify({ picks: ["cooked"] }) })],
   ])("throws RerankFailedError(%s)", async (reason, response) => {
     const { client } = fakeClient(response);
-    await expect(rerankWithGemini(client, items)).rejects.toMatchObject({ name: "RerankFailedError", reason });
+    await expect(rerankWithGemini(client, items)).rejects.toMatchObject({ name: "RerankFailedError", reason, spent: { model: GEMINI_RERANK_MODEL, usage: { input_tokens: expect.any(Number) } } });
   });
 
   it("turns a 429 into AiProviderError(busy)", async () => {

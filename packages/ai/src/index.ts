@@ -6,6 +6,7 @@ export * from "./label";
 export * from "./modify";
 export * from "./pricing";
 export * from "./rerank";
+export * from "./spent";
 export * from "./providers/claude";
 export * from "./providers/gemini";
 export * from "./providers/gemini-json";

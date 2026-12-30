@@ -33,6 +33,7 @@ function deps(overrides: Partial<LabelDeps> = {}): LabelDeps {
     authenticate: vi.fn().mockResolvedValue(user),
     read: vi.fn().mockResolvedValue(result),
     recordUsage: vi.fn().mockResolvedValue(undefined),
+    overBudget: vi.fn().mockResolvedValue(false),
     ...overrides,
   };
 }
@@ -74,12 +75,31 @@ describe("handleLabel", () => {
     });
   });
 
-  it("returns 422 with the reason when the photo is not a label", async () => {
-    const d = deps({ read: vi.fn().mockRejectedValue(new LabelFailedError("not_a_label")) });
+  it("returns 422 with the reason when the photo is not a label, and counts the call", async () => {
+    const d = deps({ read: vi.fn().mockRejectedValue(Object.assign(new LabelFailedError("not_a_label"), { spent: { model: "gemini-3.5-flash-lite", usage: { input_tokens: 700, output_tokens: 9 } } })) });
     const response = await handleLabel(post({ label: photo }), d);
     expect(response.status).toBe(422);
     expect(await response.json()).toEqual({ error: "label_failed", reason: "not_a_label" });
+    expect(d.recordUsage).toHaveBeenCalledWith(user, expect.objectContaining({ route: "label", input_tokens: 700, output_tokens: 9 }));
+  });
+
+  it("calls no AI once today's budget is used up", async () => {
+    const d = deps({ overBudget: vi.fn().mockResolvedValue(true) });
+    const response = await handleLabel(post({ label: photo }), d);
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "daily_limit" });
+    expect(d.read).not.toHaveBeenCalled();
     expect(d.recordUsage).not.toHaveBeenCalled();
+  });
+
+  it("calls no AI when the budget cannot be read", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const d = deps({ overBudget: vi.fn().mockRejectedValue(new Error("db down")) });
+    const response = await handleLabel(post({ label: photo }), d);
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "ai_unavailable" });
+    expect(d.read).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it("returns 429 when the AI is busy", async () => {

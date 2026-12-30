@@ -1,4 +1,5 @@
 import type { CaptureProvider, RerankProvider } from "@hh/ai";
+import { overDailyBudget } from "@/lib/ai-budget";
 import { authenticate } from "@/lib/auth";
 import { handleCapture } from "@/lib/capture-handler";
 import { createCaptureProvider, createRerankProvider } from "@/lib/capture-provider";
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
   return handleCapture(request, {
     authenticate,
     recordUsage,
+    overBudget: overDailyBudget,
     match: matchFoods,
     matchExercises,
     storeCapture,

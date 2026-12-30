@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AiProviderError, type RerankResult } from "@hh/ai";
+import { AiProviderError, RerankFailedError, type RerankResult } from "@hh/ai";
 import { candidate } from "@hh/shared/src/test-fixtures";
 import type { AuthedUser } from "@/lib/auth";
 import { handleRematch, type RematchDeps } from "./rematch-handler";
@@ -14,6 +14,7 @@ function deps(overrides: Partial<RematchDeps> = {}): RematchDeps {
   return {
     authenticate: vi.fn().mockResolvedValue(user),
     recordUsage: vi.fn().mockResolvedValue(undefined),
+    overBudget: vi.fn().mockResolvedValue(false),
     match: vi.fn().mockResolvedValue([[skim, evaporated]]),
     rerank: vi.fn().mockResolvedValue(reranked),
     ...overrides,
@@ -67,6 +68,26 @@ describe("handleRematch", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ candidates: [skim, evaporated], pick: null, reranked: false });
     expect(d.recordUsage).not.toHaveBeenCalled();
+  });
+
+  it("counts a re-rank whose answer was unusable", async () => {
+    const d = deps({ rerank: vi.fn().mockRejectedValue(Object.assign(new RerankFailedError("unparseable"), { spent: { model: "gemini-3.5-flash-lite", usage: { input_tokens: 700, output_tokens: 9 } } })) });
+    expect(await (await handleRematch(post(body), d)).json()).toMatchObject({ reranked: false });
+    expect(d.recordUsage).toHaveBeenCalledWith(user, expect.objectContaining({ route: "rerank", input_tokens: 700, output_tokens: 9 }));
+  });
+
+  // An answer must still find its food: the app cannot apply one that fails, and asks for another try.
+  it.each([
+    ["is used up", vi.fn().mockResolvedValue(true)],
+    ["cannot be read", vi.fn().mockRejectedValue(new Error("db down"))],
+  ])("returns the database foods with no AI call when the budget %s", async (_, overBudget) => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const d = deps({ overBudget });
+    const response = await handleRematch(post(body), d);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ candidates: [skim, evaporated], pick: null, reranked: false });
+    expect(d.rerank).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it("makes no AI call when nothing matches", async () => {

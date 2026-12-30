@@ -13,6 +13,7 @@ import { CAPTURE_SYSTEM_PROMPT } from "../prompts/capture-system";
 import { MODIFY_SYSTEM_PROMPT } from "../prompts/modify-system";
 import { RERANK_SYSTEM_PROMPT } from "../prompts/rerank-system";
 import { picksFromAnswer, RerankAnswerSchema, RerankFailedError, rerankPrompt, type RerankItem, type RerankResult } from "../rerank";
+import { readAnswer } from "../spent";
 
 export const CLAUDE_CAPTURE_MODEL = "claude-opus-5-5";
 // The only Claude model with a listed price in pricing.ts; the re-rank runs it at low effort.
@@ -58,10 +59,11 @@ export async function parseCaptureWithClaude(
     throw providerError(error);
   }
 
-  if (response.stop_reason === "refusal") throw new CaptureFailedError("refusal");
-  if (response.stop_reason === "max_tokens") throw new CaptureFailedError("truncated");
-
-  return { draft: validateDraft(response.parsed_output), model: response.model, usage: response.usage };
+  return readAnswer(response.model, response.usage, () => {
+    if (response.stop_reason === "refusal") throw new CaptureFailedError("refusal");
+    if (response.stop_reason === "max_tokens") throw new CaptureFailedError("truncated");
+    return { draft: validateDraft(response.parsed_output), model: response.model, usage: response.usage };
+  });
 }
 
 /** One call for the whole meal: the candidate that fits each item, or null. */
@@ -81,10 +83,11 @@ export async function rerankWithClaude(client: ClaudeCaptureClient, items: Reran
     throw providerError(error);
   }
 
-  if (response.stop_reason === "refusal") throw new RerankFailedError("refusal");
-  if (response.stop_reason === "max_tokens") throw new RerankFailedError("truncated");
-
-  return { picks: picksFromAnswer(items, response.parsed_output), model: response.model, usage: response.usage };
+  return readAnswer(response.model, response.usage, () => {
+    if (response.stop_reason === "refusal") throw new RerankFailedError("refusal");
+    if (response.stop_reason === "max_tokens") throw new RerankFailedError("truncated");
+    return { picks: picksFromAnswer(items, response.parsed_output), model: response.model, usage: response.usage };
+  });
 }
 
 /** The item revised as the person described. */
@@ -104,8 +107,9 @@ export async function modifyItemWithClaude(client: ClaudeCaptureClient, input: M
     throw providerError(error);
   }
 
-  if (response.stop_reason === "refusal") throw new ModifyFailedError("refusal");
-  if (response.stop_reason === "max_tokens") throw new ModifyFailedError("truncated");
-
-  return { draft: revisedItemFromAnswer(response.parsed_output), model: response.model, usage: response.usage };
+  return readAnswer(response.model, response.usage, () => {
+    if (response.stop_reason === "refusal") throw new ModifyFailedError("refusal");
+    if (response.stop_reason === "max_tokens") throw new ModifyFailedError("truncated");
+    return { draft: revisedItemFromAnswer(response.parsed_output), model: response.model, usage: response.usage };
+  });
 }
