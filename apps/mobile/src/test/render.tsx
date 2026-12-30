@@ -30,7 +30,9 @@ jest.mock('react-native', () => {
     ScrollView: plain,
     Pressable: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) => <button onClick={onPress}>{children}</button>,
     Platform: { select: (by: Record<string, unknown>) => by.ios ?? by.default, OS: 'ios' },
-    StyleSheet: { create: (styles: unknown) => styles },
+    StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
+    useColorScheme: () => 'light',
+    useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
     AppState: {
       currentState: 'active',
       addEventListener: (_: 'change', listener: (state: AppStateName) => void) => {

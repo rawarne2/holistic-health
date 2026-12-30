@@ -6,6 +6,9 @@ import { button, render, text, type Screen } from '@/test/render';
 
 /** The newest week opened on this phone. */
 let mockSeen: string | null = null;
+// The Progress tab reaches the database client through its weight and best sets cards.
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/components/weight/weight-card', () => ({ WeightCard: () => null }));
 jest.mock('@/lib/review', () => ({
   weekQuery: (start: string) => ({ queryKey: ['meals', 'week', start], queryFn: async () => [] }),
   withTargets: () => [{ day: '2026-12-21', eaten: null, target: null, workouts: [] }],
