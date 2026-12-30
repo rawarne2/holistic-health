@@ -1,7 +1,7 @@
 import { COACH_LIMITS, CoachRequestSchema, type CoachMessage } from '@hh/shared';
 import { describe, expect, it } from '@jest/globals';
 
-import { arrivals, attemptFor, isWaiting, joinThread, sendableText, textAfterSend, uuidFrom, withSent } from './coach-logic';
+import { arrivals, attemptFor, hasSafetyReply, isWaiting, joinThread, sendableText, textAfterSend, uuidFrom, withSent } from './coach-logic';
 
 const SENT = '2026-12-23T14:00:00.000Z';
 const sentMs = Date.parse(SENT);
@@ -150,6 +150,25 @@ describe('arrivals', () => {
   it('includes one that failed', () => {
     const before = joinThread([yours('a')], sentMs);
     expect(arrivals(before, joinThread([reply('a', 'failed'), yours('a')], sentMs))).toMatchObject([{ kind: 'failed' }]);
+  });
+});
+
+describe('hasSafetyReply', () => {
+  const safe = (to: string, safety: CoachMessage['safety']): CoachMessage => ({ ...reply(to, 'done', 'Fixed'), safety });
+  const arrived = (rows: CoachMessage[]) => arrivals(joinThread([yours('b'), yours('a')], sentMs), joinThread(rows, sentMs));
+
+  it('is true when a fixed safety reply has just arrived, whichever row it is', () => {
+    for (const safety of ['eating_concern', 'self_harm'] as const) {
+      const rows = [safe('b', safety), yours('b'), yours('a')];
+      expect(hasSafetyReply(arrived(rows), rows)).toBe(true);
+    }
+  });
+
+  it('is false for an ordinary reply, and for a safety reply from before', () => {
+    const ordinary = [reply('b', 'done', 'New'), yours('b'), yours('a')];
+    expect(hasSafetyReply(arrived(ordinary), ordinary)).toBe(false);
+    const old = [reply('b', 'done', 'New'), yours('b'), safe('x', 'eating_concern'), yours('x'), yours('a')];
+    expect(hasSafetyReply(arrived(old), old)).toBe(false);
   });
 });
 

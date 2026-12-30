@@ -73,6 +73,13 @@ export function arrivals(before: ThreadItem[], after: ThreadItem[]): Extract<Thr
   return after.filter((item) => item.kind === 'reply' || item.kind === 'failed').filter((item) => waiting.has(item.key));
 }
 
+/**
+ * Whether one of these arrivals is a fixed safety reply: the quiet hours may have started. Any of them counts, since
+ * an eating concern can be behind a graver one.
+ */
+export const hasSafetyReply = (arrived: Pick<ThreadItem, 'messageId'>[], rows: CoachMessage[]): boolean =>
+  rows.some((row) => row.role === 'coach' && row.safety !== null && arrived.some(({ messageId }) => messageId === row.reply_to));
+
 /** A version 4 UUID from 16 random bytes. React Native has crypto.getRandomValues here, but not crypto.randomUUID. */
 export function uuidFrom(random: Uint8Array): string {
   const bytes = Uint8Array.from(random);

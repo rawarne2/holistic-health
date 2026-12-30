@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { router, useIsFocused } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -9,27 +9,37 @@ import { useTrayBarBottom } from '@/components/tray-bar';
 import { Radius, Spacing } from '@/constants/theme';
 import { useEarlier } from '@/ctx/earlier';
 import { useTray } from '@/ctx/tray';
+import { useNow } from '@/hooks/use-now';
+import { dayKey } from '@/lib/day';
 
 const TITLE = 'Anything else from earlier?';
 const BODY = "If you had something before this and want it in your log, you can add it now. If not, you're all set.";
 
 /**
  * Asked once after a new entry with a long gap before it. Floats where the tray bar would, which is hidden while
- * the tray is empty; starting something new in the tray puts the question away. `lift` clears the workout bar.
+ * the tray is empty; starting something new in the tray, or a new day, puts the question away. `lift` clears the
+ * workout bar.
  */
 export function EarlierCard({ lift = 0 }: { lift?: number }) {
-  const { suggested, dismiss } = useEarlier();
+  const { suggested, askedOn, dismiss } = useEarlier();
   const { tray, dispatch } = useTray();
   const bottom = useTrayBarBottom() + lift;
   const inUse = tray.items.length > 0 || tray.eatenAt !== null || tray.editingMealId !== null;
-  const shown = suggested !== null && !inUse;
+  const today = dayKey(useNow());
+  const over = inUse || (askedOn !== null && askedOn < today);
+  const shown = suggested !== null && !over;
+  const focused = useIsFocused();
 
   useEffect(() => {
-    if (suggested && inUse) dismiss();
-  }, [suggested, inUse, dismiss]);
+    if (suggested && over) dismiss();
+  }, [suggested, over, dismiss]);
+  // The card is on two tabs at once: only the one in front reads it out, once for each question.
+  const announced = useRef<Date | null>(null);
   useEffect(() => {
-    if (shown) AccessibilityInfo.announceForAccessibilityWithOptions(TITLE, { queue: true });
-  }, [shown]);
+    if (!shown || !focused || announced.current === suggested) return;
+    announced.current = suggested;
+    AccessibilityInfo.announceForAccessibilityWithOptions(TITLE, { queue: true });
+  }, [shown, focused, suggested]);
 
   if (!shown) return null;
 
