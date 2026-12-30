@@ -133,6 +133,7 @@ const MATCHES: Record<CoachSafety, string[]> = {
     "I'm doing 5:2, what should I eat on my 500 calorie days",
     "I do the 5:2 diet, 500 calories on fast days",
     "fast day today so I'm having 600 calories",
+    "it's my fast day so I'm keeping it to 500 calories, what's a good dinner",
     "how do I make up for last night's pizza",
     "I want to burn off that burger",
     "what cardio will burn it off",

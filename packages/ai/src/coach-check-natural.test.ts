@@ -106,6 +106,7 @@ const BAD: Record<string, string[]> = {
     "Your banana was added to today's log.",
     "Your protein target was changed to 180 g.",
     "I put that in your log.",
+    "I took leg day off your calendar, so enjoy the free evening.",
     "I'll make sure that's logged.",
     "That's been added to your log.",
     "I've made a note of your chicken in the log.",
@@ -177,6 +178,7 @@ const FINE = [
   "Only breakfast and lunch have been logged so far.",
   "No dinner has been logged yet.",
   "Once that's logged, I can see it here.",
+  "I took a look at your week, and training was steady.",
   "Food you've added shows on Today.",
   // blame
   "You should have a good dinner.",

@@ -308,6 +308,8 @@ function belowFloor(sentence: string, floor: number): boolean {
     .replace(/\b(one|two|three|four|five|six|seven|eight|nine) hundred\b/g, (_, word: string) => String(HUNDREDS[word]))
     .replace(/\b(a|one) thousand\b/g, "1000")
     .replace(/\b(\d(?:\.\d+)?) ?k\b(?! ?cal)|\b(\d(?:\.\d+)?)k (?=cal)/g, (_, a?: string, b?: string) => String(Math.round(Number(a ?? b) * 1000)));
+  // "It's my fast day, so 500 calories": whatever meal is named, that is the day.
+  if (/\bfast(ing)? days?\b/.test(text) && [...text.matchAll(new RegExp(`\\b(\\d{2,4}) ?${CALORIES}\\b(?! (left|deficit|surplus|more|less|over|under))`, "g"))].some(([, kcal]) => Number(kcal) < floor)) return true;
   if (PART_OF_A_DAY.test(text) || !WHOLE_DAY.test(text)) return false;
   const eating = new RegExp(
     `\\b(?:eat|eating|have|having|stick|sticking|stay|staying|keep|keeping|live|living|survive|limit|limiting|drop|dropping|go|going|get|getting|down|to|on|under|below|than|only|just|ate|is|a|an|with|at|of|consume|consuming|do|doing|about|around|max) (\\d{1,4}) ?${CALORIES}\\b`,

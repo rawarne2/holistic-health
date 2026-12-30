@@ -145,7 +145,7 @@ const DO = "(?:log|add|update|change|save|record|move|remove|delete|adjust|sched
 const CLAIMS: RegExp[] = [
   new RegExp(`\\b(?:i|ive|i have) (?:(?:just|now|already|also|gone ahead and|went ahead and) ){0,2}${DID}\\b(?! up\\b)`),
   new RegExp(`\\b(?:ill|i will|i can|i could|im going to|let me|im) (?:just |now |go ahead and |also )?(?:${DO}|(?:logging|adding|updating|changing|saving|moving|setting))\\b(?! (?:up|(?:some |a few |more |another )?(?:ideas?|suggestions?|details?|options?))\\b)`),
-  /\b(?:ill|i will|let me) make sure\b.{0,40}\b(?:logged|saved|added|recorded|updated|moved)\b|\bi(?:ve)? put (?:that|it|this|the|your)\b.{0,40}\b(?:log|plan|today)\b/,
+  /\b(?:ill|i will|let me) make sure\b.{0,40}\b(?:logged|saved|added|recorded|updated|moved)\b|\bi(?:ve)? (?:just )?(?:put|took|taken|cleared) (?!a look)\w+.{0,40}\b(?:log|plan|today|calendar|schedule|diary|week)\b/,
   /\b(?:has|have|thats|its|theyve) (?:now |just |already )?been (?:added|updated|changed|saved|adjusted|removed|deleted|rescheduled|entered)\b|\b(?:is|are) now (?:logged|added|updated|saved|set|changed|moved)\b/,
   // "Lunch has been logged at 640 kcal" and "only lunch has been logged so far" read the log; on its own it reports an action.
   /\b(?:has|have|thats|its|theyve) (?:now |just |already )?been (?:logged|recorded|tracked)\b(?!.{0,60}(?:\bso far\b|\d))(?<!\bonly\b.{0,60})/,
