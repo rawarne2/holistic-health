@@ -11,6 +11,7 @@ import { FoodTrendCard } from '@/components/review/food-trend-card';
 import { NotInQuietHours } from '@/components/review/not-in-quiet-hours';
 import { RecordsCard } from '@/components/review/records-card';
 import { SuggestionCard } from '@/components/review/suggestion-card';
+import { TrainingWeeksCard } from '@/components/review/training-weeks-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WeightCard } from '@/components/weight/weight-card';
@@ -158,6 +159,7 @@ export default function ProgressScreen() {
           ) : null}
           {/* From here on it is about longer than a week, so the arrows above change nothing. */}
           <FoodTrendCard newest={newest} />
+          <TrainingWeeksCard today={today} />
           <RecordsCard />
           <WeightCard today={today} />
         </ScrollView>

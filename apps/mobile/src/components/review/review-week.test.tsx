@@ -25,6 +25,7 @@ jest.mock('@/lib/plan', () => ({ planQuery: { queryKey: ['plan'], queryFn: async
 jest.mock('@/lib/targets', () => ({ targetsQuery: { queryKey: ['targets'], queryFn: async () => [] } }));
 jest.mock('@/components/review/food-trend-card', () => ({ FoodTrendCard: () => null }));
 jest.mock('@/components/review/records-card', () => ({ RecordsCard: () => null }));
+jest.mock('@/components/review/training-weeks-card', () => ({ TrainingWeeksCard: () => <p>By week</p> }));
 jest.mock('@/components/review/suggestion-card', () => ({ SuggestionCard: (_: { suggestion: TargetSuggestion }) => null }));
 jest.mock('@/components/workout/workout-bar', () => ({ WorkoutBar: () => null, useWorkoutBarSpace: () => 0 }));
 
@@ -106,5 +107,6 @@ describe('ProgressScreen', () => {
     expect(text()).not.toContain('Food');
     expect(text()).not.toContain('food');
     expect(text()).toContain('Training');
+    expect(text()).toContain('By week');
   });
 });
