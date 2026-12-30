@@ -1,6 +1,7 @@
 import { progress, type Nutrients, type TargetNumbers } from '@hh/shared';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { NotInQuietHours } from '@/components/review/not-in-quiet-hours';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
@@ -12,7 +13,7 @@ type Props = {
   totals: Nutrients;
   /** The targets for the day shown, or null for plain totals. */
   target: TargetNumbers | null;
-  /** Shows a "Set daily targets" link when there is no target. */
+  /** Shows a "Set daily targets" link when there is no target, except in the quiet hours. */
   onSetTargets?: () => void;
 };
 
@@ -51,9 +52,11 @@ export function TotalsCard({ totals, target, onSetTargets }: Props) {
         </View>
       </View>
       {!target && onSetTargets ? (
-        <Pressable accessibilityRole="button" onPress={onSetTargets} hitSlop={Spacing.two} style={styles.link}>
-          <ThemedText type="linkPrimary">Set daily targets</ThemedText>
-        </Pressable>
+        <NotInQuietHours>
+          <Pressable accessibilityRole="button" onPress={onSetTargets} hitSlop={Spacing.two} style={styles.link}>
+            <ThemedText type="linkPrimary">Set daily targets</ThemedText>
+          </Pressable>
+        </NotInQuietHours>
       ) : null}
     </ThemedView>
   );
