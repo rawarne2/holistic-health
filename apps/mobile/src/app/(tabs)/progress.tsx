@@ -7,6 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Button } from '@/components/button';
 import { IconButton } from '@/components/icon-button';
+import { RecordsCard } from '@/components/review/records-card';
 import { SuggestionCard } from '@/components/review/suggestion-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -22,7 +23,7 @@ import { targetsQuery } from '@/lib/targets';
 /** How many weeks before the newest one the arrows go back. */
 const WEEKS_BACK = 8;
 
-/** The weekly review: a finished week in a few plain numbers, and at most one suggested change to your targets. */
+/** The weekly review, with at most one suggested change to your targets, and your best set of each exercise. */
 export default function ProgressScreen() {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
@@ -129,9 +130,7 @@ export default function ProgressScreen() {
               />
             </>
           ) : null}
-          <ThemedText type="small" themeColor="textSecondary">
-            Records and trends come later.
-          </ThemedText>
+          <RecordsCard />
         </ScrollView>
       </SafeAreaView>
       <WorkoutBar />
