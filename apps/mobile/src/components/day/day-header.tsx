@@ -1,9 +1,9 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/icon-button';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
@@ -86,10 +86,8 @@ export function DayHeader({ date, onChangeDate, trailing }: Props) {
 
       <Modal visible={choosing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setChoosing(false)}>
         <ThemedView style={styles.sheet}>
-          <SafeAreaView style={styles.sheetContent}>
-            <Pressable accessibilityRole="button" onPress={() => setChoosing(false)}>
-              <ThemedText type="linkPrimary">Close</ThemedText>
-            </Pressable>
+          <SheetHeader onClose={() => setChoosing(false)} />
+          <View style={styles.sheetContent}>
             <ThemedText type="subtitle">Choose a day</ThemedText>
             {/* iOS only for now: Android needs DateTimePickerAndroid.open before Android ships (pre-release checklist). */}
             <DateTimePicker
@@ -103,7 +101,7 @@ export function DayHeader({ date, onChangeDate, trailing }: Props) {
                 onChangeDate(clampToToday(picked));
               }}
             />
-          </SafeAreaView>
+          </View>
         </ThemedView>
       </Modal>
     </View>
@@ -118,5 +116,5 @@ const styles = StyleSheet.create({
   end: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   todayButton: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: Radius.pill },
   sheet: { flex: 1 },
-  sheetContent: { flex: 1, padding: Spacing.four, gap: Spacing.three },
+  sheetContent: { flex: 1, padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three },
 });

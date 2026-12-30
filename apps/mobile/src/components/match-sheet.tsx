@@ -1,10 +1,11 @@
 import type { Food, MatchCandidate, TrayItem } from '@hh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
+import { Modal, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FoodRow } from '@/components/food-row';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -78,11 +79,9 @@ function MatchSheetBody({ item, onClose, onPick }: { item: TrayItem } & Omit<Pro
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Pressable accessibilityRole="button" onPress={close}>
-            <ThemedText type="linkPrimary">Close</ThemedText>
-          </Pressable>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+        <SheetHeader onClose={close} />
+        <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <ThemedText type="subtitle">Match “{item.name}”</ThemedText>
           {candidates.length > 0 ? <ThemedText type="smallBold">Best matches</ThemedText> : null}
           {candidates.map((food) => (
@@ -115,6 +114,6 @@ function MatchSheetBody({ item, onClose, onPick }: { item: TrayItem } & Omit<Pro
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.three },
+  content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
 });

@@ -24,11 +24,12 @@ import {
 } from '@hh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Keyboard, Modal, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -406,18 +407,16 @@ function PortionForm({
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+        <SheetHeader label="Cancel" onClose={onClose} />
         <ScrollView
           ref={scroll}
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           // The number pads have no Done key, so a drag closes them; the inset leaves room to scroll above them.
           keyboardDismissMode="on-drag"
           automaticallyAdjustKeyboardInsets>
-          <Pressable accessibilityRole="button" onPress={onClose}>
-            <ThemedText type="linkPrimary">Cancel</ThemedText>
-          </Pressable>
-
           {edit ? (
             <View style={styles.block}>
               <View style={styles.field}>
@@ -616,7 +615,7 @@ function PortionForm({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.four },
+  content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.four },
   block: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   fields: { flexDirection: 'row', gap: Spacing.three },

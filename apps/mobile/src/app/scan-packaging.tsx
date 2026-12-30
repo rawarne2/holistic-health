@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -12,13 +13,13 @@ export default function ScanPackagingScreen() {
   const { replace } = useLocalSearchParams<{ replace?: string }>();
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.content}>
-        <Pressable accessibilityRole="button" onPress={() => router.back()}>
-          <ThemedText type="linkPrimary">Close</ThemedText>
-        </Pressable>
-        <ThemedText type="subtitle">Scan packaging</ThemedText>
-        <Button label="Scan barcode" onPress={() => router.replace({ pathname: '/barcode-scan', params: replace ? { replace } : {} })} />
-        <Button label="Scan nutrition label" kind="secondary" onPress={() => router.replace({ pathname: '/label-scan', params: replace ? { replace } : {} })} />
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
+        <SheetHeader onClose={() => router.back()} />
+        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+          <ThemedText type="subtitle">Scan packaging</ThemedText>
+          <Button label="Scan barcode" icon="barcode.viewfinder" onPress={() => router.replace({ pathname: '/barcode-scan', params: replace ? { replace } : {} })} />
+          <Button label="Scan nutrition label" icon="doc.text.viewfinder" kind="secondary" onPress={() => router.replace({ pathname: '/label-scan', params: replace ? { replace } : {} })} />
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -26,5 +27,5 @@ export default function ScanPackagingScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { flex: 1, padding: Spacing.four, gap: Spacing.three },
+  content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three },
 });

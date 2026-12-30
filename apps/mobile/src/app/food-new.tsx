@@ -2,12 +2,13 @@ import type { Food } from '@hh/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { FoodForm, type FoodFormValues } from '@/components/food-form';
 import { PortionSheet } from '@/components/portion-sheet';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -29,12 +30,10 @@ export default function NewFoodScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+        <SheetHeader label="Cancel" onClose={() => router.back()} />
         <KeyboardAvoidingView behavior="padding" style={styles.safeArea}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <Pressable accessibilityRole="button" onPress={() => router.back()}>
-              <ThemedText type="linkPrimary">Cancel</ThemedText>
-            </Pressable>
+          <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <ThemedText type="subtitle">Create a food</ThemedText>
             <ThemedText themeColor="textSecondary">
               Be specific: the more exact the name and detail, the easier it is to find again.
@@ -66,5 +65,5 @@ export default function NewFoodScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.three },
+  content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three },
 });

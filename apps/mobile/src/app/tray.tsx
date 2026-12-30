@@ -12,16 +12,18 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { MatchSheet } from '@/components/match-sheet';
 import { ItemEditSheet } from '@/components/portion-sheet';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TrayItemRow } from '@/components/tray-item-row';
+import { TextLink } from '@/components/workout/exercise-choices';
 import { Spacing } from '@/constants/theme';
 import { useEarlier } from '@/ctx/earlier';
 import { useTray } from '@/ctx/tray';
@@ -152,24 +154,16 @@ export default function TrayScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.header}>
-            <Pressable accessibilityRole="button" onPress={() => router.back()}>
-              <ThemedText type="linkPrimary">Close</ThemedText>
-            </Pressable>
-            {isEdit ? (
-              <Pressable accessibilityRole="button" onPress={cancelEdit}>
-                <ThemedText type="linkPrimary">Discard changes</ThemedText>
-              </Pressable>
-            ) : tray.items.length > 0 || tray.eatenAt ? (
-              // Also on an empty tray with a time set, so that time can be dropped.
-              <Pressable accessibilityRole="button" onPress={() => dispatch({ type: 'clear' })}>
-                <ThemedText type="linkPrimary">Clear</ThemedText>
-              </Pressable>
-            ) : null}
-          </View>
-
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+        <SheetHeader onClose={() => router.back()}>
+          {isEdit ? (
+            <TextLink label="Discard changes" onPress={cancelEdit} />
+          ) : tray.items.length > 0 || tray.eatenAt ? (
+            // Also on an empty tray with a time set, so that time can be dropped.
+            <TextLink label="Clear" onPress={() => dispatch({ type: 'clear' })} />
+          ) : null}
+        </SheetHeader>
+        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
           <ThemedText type="subtitle">{title}</ThemedText>
 
           {tray.items.length === 0 ? (
@@ -274,8 +268,7 @@ export default function TrayScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.three },
-  header: { flexDirection: 'row', justifyContent: 'space-between' },
+  content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three },
   block: { gap: Spacing.two, alignItems: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   summary: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
