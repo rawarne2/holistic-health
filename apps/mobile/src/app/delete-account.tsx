@@ -16,6 +16,7 @@ const DELETED = [
   'Meals, and the foods you added',
   'Workouts, and the exercises you added',
   'Your weekly plan and daily targets',
+  'Your body weights',
   'The chat with the coach, and your answers to check-ins',
   'Photos of nutrition labels',
   'Your email and sign-in',

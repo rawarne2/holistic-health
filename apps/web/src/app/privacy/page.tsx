@@ -33,6 +33,7 @@ export default function PrivacyPage() {
           <li>Your email address, and your password in a scrambled form that we cannot read.</li>
           <li>Meals, foods and portions you log or add, with their times.</li>
           <li>Workouts, sets and exercises you log or add, and your weekly plan.</li>
+          <li>Body weights you log, with their days.</li>
           <li>
             If you set daily targets: your sex, birth date, height, weight, activity, goal and pace, and the targets worked
             out from them. Also what you decided about suggested changes to them.
@@ -101,7 +102,7 @@ export default function PrivacyPage() {
       <Section title="How long we keep it, and how to delete it">
         <List>
           <li>We keep your data for as long as you have an account.</li>
-          <li>You can delete single meals and workouts, and clear the chat with the coach, in the app.</li>
+          <li>You can delete single meals, workouts and body weights, and clear the chat with the coach, in the app.</li>
           <li>
             To delete everything, open Profile, then Delete account. Your account, all your entries and your label photos are
             deleted at once and cannot be brought back.

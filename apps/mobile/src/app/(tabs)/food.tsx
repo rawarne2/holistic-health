@@ -17,9 +17,10 @@ import { SearchField } from '@/components/search-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TRAY_BAR_HEIGHT, TrayBar, useTrayBarBottom } from '@/components/tray-bar';
-import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
+import { WorkoutBar } from '@/components/workout/workout-bar';
 import { Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
+import { useBarGrowth, useWorkoutBarSpace } from '@/hooks/use-bar-space';
 import { useTheme } from '@/hooks/use-theme';
 import { labelPhotoUrls, recentFoods, searchFoods, type RecentFood } from '@/lib/foods';
 import { recentMeals, recentUnmatchedItems, type Meal, type UnmatchedItem } from '@/lib/meals';
@@ -63,6 +64,7 @@ export default function FoodScreen() {
   const { tray, dispatch } = useTray();
   const trayBarBottom = useTrayBarBottom();
   const workoutBarSpace = useWorkoutBarSpace();
+  const trayBarHeight = TRAY_BAR_HEIGHT + useBarGrowth();
   const [text, setText] = useState('');
   const [selected, setSelected] = useState<Selected | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
@@ -293,7 +295,7 @@ export default function FoodScreen() {
           // Search results run under the keyboard: a drag puts it away.
           keyboardDismissMode="on-drag"
           // Clear the floating bars: the tray bar's offset from the bottom, the workout bar under it, the tray bar's height, and a gap above it.
-          contentContainerStyle={[styles.content, { paddingBottom: trayBarBottom + workoutBarSpace + TRAY_BAR_HEIGHT + Spacing.four }]}
+          contentContainerStyle={[styles.content, { paddingBottom: trayBarBottom + workoutBarSpace + trayBarHeight + Spacing.four }]}
           ListHeaderComponent={header}
           renderItem={({ item: row, index }) => {
             const shape = groupedRow(index, rows.length);

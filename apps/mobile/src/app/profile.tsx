@@ -1,14 +1,17 @@
 import { targetForDay } from '@hh/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { useSession } from '@/ctx/session';
+import { useTheme } from '@/hooks/use-theme';
 import { aiConsentQuery } from '@/lib/ai-consent';
 import { checkInsOnQuery, saveCheckInsOn } from '@/lib/check-ins';
 import { dayKey } from '@/lib/day';
@@ -34,74 +37,90 @@ export default function ProfileScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.container}>
+        <SheetHeader onClose={() => router.back()} />
         <ScrollView contentContainerStyle={styles.content}>
-        <ThemedText type="subtitle">Profile</ThemedText>
-        <ThemedView type="backgroundElement" style={styles.card}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Signed in as
+          <ThemedText type="subtitle" accessibilityRole="header">
+            Profile
           </ThemedText>
-          <ThemedText>{session?.user.email ?? 'Unknown email'}</ThemedText>
-        </ThemedView>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={targetText ? `Daily targets, ${targetText}` : 'Daily targets'}
-          accessibilityHint="Opens your daily targets"
-          onPress={() => router.push('/targets')}>
-          <ThemedView type="backgroundElement" style={[styles.card, styles.row]}>
-            <ThemedText>Daily targets</ThemedText>
-            <ThemedText themeColor="textSecondary">{targetText}</ThemedText>
-          </ThemedView>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={consentText ? `AI features, ${consentText}` : 'AI features'}
-          accessibilityHint="Opens what the AI is sent, and lets you turn it on or off"
-          onPress={() => router.navigate('/ai-consent')}>
-          <ThemedView type="backgroundElement" style={[styles.card, styles.row]}>
-            <ThemedText>AI features</ThemedText>
-            <ThemedText themeColor="textSecondary">{consentText}</ThemedText>
-          </ThemedView>
-        </Pressable>
-        {checkIns.data !== undefined ? (
-          <ThemedView type="backgroundElement" style={[styles.card, styles.row, styles.switchRow]}>
-            <View style={styles.grow}>
-              <ThemedText>Check-ins</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                A short question on Today about what may be missing from your log. Once a day at most.
-              </ThemedText>
-            </View>
-            <Switch
-              accessibilityLabel="Check-ins"
-              // Shows the choice at once while it saves, and goes back if it could not be saved.
-              value={switchCheckIns.isPending ? switchCheckIns.variables : checkIns.data}
-              disabled={switchCheckIns.isPending}
-              onValueChange={(on) => switchCheckIns.mutate(on)}
-            />
-          </ThemedView>
-        ) : null}
-        {switchCheckIns.error ? <ThemedText themeColor="danger">{switchCheckIns.error.message}</ThemedText> : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="About"
-          accessibilityHint="Opens the version, privacy policy, terms and credits"
-          onPress={() => router.push('/about')}>
           <ThemedView type="backgroundElement" style={styles.card}>
-            <ThemedText>About</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Signed in as
+            </ThemedText>
+            <ThemedText>{session?.user.email ?? 'Unknown email'}</ThemedText>
           </ThemedView>
-        </Pressable>
-        <Button label="Sign out" kind="destructive" onPress={() => supabase.auth.signOut()} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Delete account"
-          accessibilityHint="Opens what is deleted. Nothing is deleted yet."
-          onPress={() => router.push('/delete-account')}>
-          <ThemedView type="backgroundElement" style={styles.card}>
-            <ThemedText themeColor="danger">Delete account</ThemedText>
-          </ThemedView>
-        </Pressable>
+          <OpenRow
+            title="Daily targets"
+            value={targetText}
+            hint="Opens your daily targets"
+            onPress={() => router.push('/targets')}
+          />
+          <OpenRow
+            title="AI features"
+            value={consentText}
+            hint="Opens what the AI is sent, and lets you turn it on or off"
+            onPress={() => router.navigate('/ai-consent')}
+          />
+          {checkIns.data !== undefined ? (
+            <ThemedView type="backgroundElement" style={[styles.card, styles.row, styles.switchRow]}>
+              <View style={styles.grow}>
+                <ThemedText>Check-ins</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  A short question on Today about what may be missing from your log. Once a day at most.
+                </ThemedText>
+              </View>
+              <Switch
+                accessibilityLabel="Check-ins"
+                // Shows the choice at once while it saves, and goes back if it could not be saved.
+                value={switchCheckIns.isPending ? switchCheckIns.variables : checkIns.data}
+                disabled={switchCheckIns.isPending}
+                onValueChange={(on) => switchCheckIns.mutate(on)}
+              />
+            </ThemedView>
+          ) : null}
+          {switchCheckIns.error ? <ThemedText themeColor="danger">{switchCheckIns.error.message}</ThemedText> : null}
+          <OpenRow
+            title="About"
+            hint="Opens the version, privacy policy, terms and credits"
+            onPress={() => router.push('/about')}
+          />
+          <Button label="Sign out" kind="destructive" onPress={() => supabase.auth.signOut()} />
+          <OpenRow
+            title="Delete account"
+            color="danger"
+            hint="Opens what is deleted. Nothing is deleted yet."
+            onPress={() => router.push('/delete-account')}
+          />
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
+  );
+}
+
+type OpenRowProps = { title: string; value?: string; hint: string; color?: ThemeColor; onPress: () => void };
+
+/** A row that opens another screen. The chevron says so, next to rows that only show or switch something. */
+function OpenRow({ title, value = '', hint, color = 'text', onPress }: OpenRowProps) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${title}, ${value}` : title}
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={({ pressed }) => (pressed ? styles.pressed : null)}>
+      <ThemedView type="backgroundElement" style={[styles.card, styles.openRow]}>
+        <View style={[styles.row, styles.grow]}>
+          <ThemedText themeColor={color}>{title}</ThemedText>
+          <ThemedText themeColor="textSecondary">{value}</ThemedText>
+        </View>
+        <SymbolView
+          name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+          size={14}
+          weight="semibold"
+          tintColor={theme.textSecondary}
+        />
+      </ThemedView>
+    </Pressable>
   );
 }
 
@@ -111,6 +130,8 @@ const styles = StyleSheet.create({
   card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.half },
   // Wraps, so a large text size puts the value under its name.
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  openRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  pressed: { opacity: 0.5 },
   switchRow: { flexWrap: 'nowrap', alignItems: 'center', gap: Spacing.three },
   grow: { flex: 1 },
 });

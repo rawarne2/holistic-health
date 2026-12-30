@@ -12,8 +12,9 @@ import { SuggestionCard } from '@/components/review/suggestion-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WeightCard } from '@/components/weight/weight-card';
-import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
+import { WorkoutBar } from '@/components/workout/workout-bar';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
+import { useWorkoutBarSpace } from '@/hooks/use-bar-space';
 import { useNow } from '@/hooks/use-now';
 import { dayKey } from '@/lib/day';
 import { planQuery } from '@/lib/plan';
@@ -115,6 +116,11 @@ export default function ProgressScreen() {
                 ) : (
                   <ThemedText themeColor="textSecondary">No food was logged this week.</ThemedText>
                 )}
+                {back === 0 && suggested.data?.decision === 'approved' ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    You approved a change to your targets for this week. You can edit them any time in Profile.
+                  </ThemedText>
+                ) : null}
               </ThemedView>
 
               <ThemedView type="backgroundElement" style={styles.card}>
@@ -126,9 +132,6 @@ export default function ProgressScreen() {
               </ThemedView>
 
               {suggestion ? <SuggestionCard key={start} start={start} suggestion={suggestion} /> : null}
-              {back === 0 && suggested.data?.decision === 'approved' ? (
-                <ThemedText themeColor="textSecondary">You approved a change to your targets for this week. You can edit them any time in Profile.</ThemedText>
-              ) : null}
               {back === 0 && review.average && review.daysLogged < REVIEW_LIMITS.loggedDays ? (
                 <ThemedText type="small" themeColor="textSecondary">
                   There aren&apos;t enough logged days here to suggest anything, and that&apos;s fine.
