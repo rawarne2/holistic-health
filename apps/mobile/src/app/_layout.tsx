@@ -15,6 +15,9 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
+// A link that starts the app on another screen gets the tabs below it, so its Close has somewhere to go.
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   // A file of your data is still here when the app was closed on the export screen.
