@@ -60,6 +60,18 @@ describe('deleteAccount', () => {
     expect(await AsyncStorage.getAllKeys()).toHaveLength(3);
   });
 
+  it('touches no photo while the database has no such function', async () => {
+    // What the API answers before the migration is applied.
+    mockRpc.mockResolvedValue({ error: { message: 'Could not find the function public.delete_my_account', code: 'PGRST202' } });
+
+    await expect(deleteAccount()).rejects.toThrow('Could not find the function');
+
+    expect(mockList).not.toHaveBeenCalled();
+    expect(mockRemove).not.toHaveBeenCalled();
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getAllKeys()).toHaveLength(3);
+  });
+
   it('does not report a failure once the account is gone', async () => {
     mockRpc.mockResolvedValue({ error: null });
     mockSignOut.mockRejectedValue(new Error('keychain'));

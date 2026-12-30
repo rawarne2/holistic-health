@@ -13,6 +13,9 @@ export const DELETE_WORD = 'DELETE';
 /** Any letter case, because dictation and some keyboards choose their own. */
 export const isDeleteWord = (typed: string) => typed.trim().toUpperCase() === DELETE_WORD;
 
+/** The account is still there, or may be, but photos of it are gone. */
+export class PhotosDeletedError extends Error {}
+
 /** Another phone can add a photo in between, so the account is asked for more than once, but not forever. */
 const TRIES = 3;
 
@@ -28,12 +31,23 @@ async function deleteAllPhotos(server: AccountServer): Promise<void> {
 
 /**
  * Deletes the photos and then the account. It asks for the account first: the server refuses while photos are stored,
- * and any other failure shows up before a photo is gone. Throws unless the account was deleted.
+ * and any other failure shows up before a photo is gone. Throws unless the account was deleted: PhotosDeletedError when
+ * photos may be gone by then.
  */
 export async function deleteEverything(server: AccountServer): Promise<void> {
-  for (let left = TRIES; left > 0; left -= 1) {
-    if ((await server.deleteAccount()) === 'deleted') return;
-    if (left > 1) await deleteAllPhotos(server);
+  let deleting = false;
+  const deletePhotos = (paths: string[]) => {
+    deleting = true;
+    return server.deletePhotos(paths);
+  };
+  try {
+    for (let left = TRIES; left > 0; left -= 1) {
+      if ((await server.deleteAccount()) === 'deleted') return;
+      if (left > 1) await deleteAllPhotos({ ...server, deletePhotos });
+    }
+    throw new Error('Some photos could not be deleted.');
+  } catch (reason) {
+    if (!deleting) throw reason;
+    throw new PhotosDeletedError(reason instanceof Error ? reason.message : 'Unknown error');
   }
-  throw new Error('Some photos could not be deleted.');
 }

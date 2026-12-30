@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { deleteEverything, isDeleteWord, type AccountServer } from './delete-account-logic';
+import { deleteEverything, isDeleteWord, PhotosDeletedError, type AccountServer } from './delete-account-logic';
 
 /** A pretend server holding photos, that writes down what it was asked, and deletes only once they are gone. */
 function fakeServer({ photos = [] as string[], page = 2, ...over }: { photos?: string[]; page?: number } & Partial<AccountServer> = {}) {
@@ -65,6 +65,30 @@ describe('deleteEverything', () => {
     });
     await expect(deleteEverything(server)).rejects.toThrow('offline');
     expect(state().account).toBe(true);
+  });
+
+  it('says so when the photos went but the account did not', async () => {
+    let asked = 0;
+    const { server, state } = fakeServer({
+      photos: ['a'],
+      deleteAccount: async () => {
+        asked += 1;
+        if (asked === 1) return 'photos_left';
+        throw new Error('offline');
+      },
+    });
+    await expect(deleteEverything(server)).rejects.toBeInstanceOf(PhotosDeletedError);
+    expect(state().left).toEqual([]);
+  });
+
+  it('does not say photos are gone when none were', async () => {
+    const { server } = fakeServer({
+      photos: ['a'],
+      somePhotos: async () => {
+        throw new Error('offline');
+      },
+    });
+    await expect(deleteEverything(server)).rejects.not.toBeInstanceOf(PhotosDeletedError);
   });
 
   it('stops, instead of going round forever, when a photo does not go', async () => {

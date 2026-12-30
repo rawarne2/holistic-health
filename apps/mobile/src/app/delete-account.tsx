@@ -10,7 +10,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useSession } from '@/ctx/session';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteAccount } from '@/lib/delete-account';
-import { DELETE_WORD, isDeleteWord } from '@/lib/delete-account-logic';
+import { DELETE_WORD, isDeleteWord, PhotosDeletedError } from '@/lib/delete-account-logic';
 
 const DELETED = [
   'Meals, and the foods you added',
@@ -38,8 +38,9 @@ export default function DeleteAccountScreen() {
       // By now signing out has closed this screen, so the news comes as an alert.
       Alert.alert('Your account is deleted', 'Everything in it is gone, and you are signed out.');
     } catch (reason) {
+      const gone = reason instanceof PhotosDeletedError ? ', but label photos may be' : '';
       setError(
-        `Your account may not be deleted yet. Check your connection and try again. (${reason instanceof Error ? reason.message : 'Unknown error'})`,
+        `Your account may not be deleted yet${gone}. Check your connection and try again. (${reason instanceof Error ? reason.message : 'Unknown error'})`,
       );
       setBusy(false);
     }
