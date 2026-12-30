@@ -222,8 +222,10 @@ export const EXPORT_SECTIONS: readonly ExportSection[] = [
   },
 ];
 
-/** Tables that are not exported, each with the reason. Empty: all of them hold a person's data. */
-export const LEFT_OUT: Readonly<Record<string, string>> = {};
+/** Tables that are not exported, each with the reason. */
+export const LEFT_OUT: Readonly<Record<string, string>> = {
+  food_nutrients: 'Vitamins and minerals of the shared USDA foods. It holds nothing about a person.',
+};
 
 /**
  * What each fixed reply of the coach is about. The export has these and not the marks in the database, which would

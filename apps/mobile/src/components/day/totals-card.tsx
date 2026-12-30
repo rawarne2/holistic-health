@@ -1,4 +1,5 @@
 import { progress, type Nutrients, type TargetNumbers } from '@hh/shared';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { NotInQuietHours } from '@/components/review/not-in-quiet-hours';
@@ -15,10 +16,12 @@ type Props = {
   target: TargetNumbers | null;
   /** Shows a "Set daily targets" link when there is no target, except in the quiet hours. */
   onSetTargets?: () => void;
+  /** Shown last in the card, such as the link to the day's vitamins and minerals. */
+  children?: ReactNode;
 };
 
 /** A day's calories and macros, against its targets when it has them. */
-export function TotalsCard({ totals, target, onSetTargets }: Props) {
+export function TotalsCard({ totals, target, onSetTargets, children }: Props) {
   const theme = useTheme();
   const largeText = useLargeText();
   return (
@@ -58,6 +61,7 @@ export function TotalsCard({ totals, target, onSetTargets }: Props) {
           </Pressable>
         </NotInQuietHours>
       ) : null}
+      {children}
     </ThemedView>
   );
 }
@@ -107,7 +111,7 @@ function Macro({ label, grams, target }: { label: string; grams: number; target?
 }
 
 /** How much of a target is eaten. Full at the target, and no different past it. */
-function Bar({ eaten, target, height }: { eaten: number; target: number; height: number }) {
+export function Bar({ eaten, target, height }: { eaten: number; target: number; height: number }) {
   return (
     <ThemedView type="backgroundSelected" style={[styles.bar, { height }]}>
       <ThemedView type="accent" style={[styles.barFill, { width: `${progress(eaten, target).fraction * 100}%` }]} />

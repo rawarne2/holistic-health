@@ -24,3 +24,4 @@ export * from "./weight";
 export * from "./chart";
 export * from "./food-trend";
 export * from "./training-weeks";
+export * from "./micronutrients";
