@@ -493,7 +493,7 @@ function PortionForm({
                   {modifyError ? <ThemedText themeColor="danger">{modifyError}</ThemedText> : null}
                 </>
               ) : (
-                <Button label="AI modify" kind="secondary" onPress={() => setModifyOpen(true)} />
+                <Button label="Change it with AI" icon="sparkles" kind="secondary" onPress={() => setModifyOpen(true)} />
               )}
             </View>
           ) : null}

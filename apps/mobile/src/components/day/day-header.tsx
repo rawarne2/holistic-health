@@ -7,6 +7,7 @@ import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { addDays, clampToToday, dayLine, dayTitle, isToday } from '@/lib/day';
 
 type Props = {
@@ -19,6 +20,7 @@ type Props = {
 
 /** A day's title with ‹ and › to step a day, the calendar behind the title, and a Today button on any other day. */
 export function DayHeader({ date, onChangeDate, trailing }: Props) {
+  const theme = useTheme();
   const [choosing, setChoosing] = useState(false);
   const now = new Date();
   const onToday = isToday(date, now);
@@ -89,6 +91,7 @@ export function DayHeader({ date, onChangeDate, trailing }: Props) {
               value={date.getTime() > now.getTime() ? now : date}
               mode="date"
               display="inline"
+              accentColor={theme.accent}
               maximumDate={now}
               onValueChange={(_, picked) => {
                 setChoosing(false);
