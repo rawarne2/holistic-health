@@ -6,6 +6,8 @@ import { button, render, text, type Screen } from '@/test/render';
 
 /** The newest week opened on this phone. */
 let mockSeen: string | null = null;
+let mockQuiet = false;
+jest.mock('@/lib/quiet-hours', () => ({ inQuietHours: async () => mockQuiet }));
 // The Progress tab reaches the database client through its weight and best sets cards.
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/components/weight/weight-card', () => ({ WeightCard: () => null }));
@@ -39,6 +41,7 @@ const open = async (element: React.ReactElement) => {
 };
 beforeEach(() => {
   mockSeen = null;
+  mockQuiet = false;
   jest.useFakeTimers({ now: sunday(16), doNotFake: ['queueMicrotask', 'nextTick'] });
 });
 afterEach(async () => {
@@ -89,5 +92,19 @@ describe('ProgressScreen', () => {
     await screen.focus(false);
     await screen.focus(true);
     expect(text()).toContain('Dec 7 – 13');
+  });
+
+  it('shows the food of the week outside the quiet hours', async () => {
+    await open(<ProgressScreen />);
+    expect(text()).toContain('No food was logged this week.');
+    expect(text()).toContain('Training');
+  });
+
+  it('leaves the food out in the quiet hours, and keeps the training', async () => {
+    mockQuiet = true;
+    await open(<ProgressScreen />);
+    expect(text()).not.toContain('Food');
+    expect(text()).not.toContain('food');
+    expect(text()).toContain('Training');
   });
 });

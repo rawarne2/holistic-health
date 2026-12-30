@@ -8,6 +8,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button } from '@/components/button';
 import { IconButton } from '@/components/icon-button';
 import { FoodTrendCard } from '@/components/review/food-trend-card';
+import { NotInQuietHours } from '@/components/review/not-in-quiet-hours';
 import { RecordsCard } from '@/components/review/records-card';
 import { SuggestionCard } from '@/components/review/suggestion-card';
 import { ThemedText } from '@/components/themed-text';
@@ -99,33 +100,35 @@ export default function ProgressScreen() {
           {!review && !error ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
           {review ? (
             <>
-              <ThemedView type="backgroundElement" style={styles.card}>
-                <ThemedText type="heading">Food</ThemedText>
-                {review.average ? (
-                  <>
-                    <Fact
-                      value={`${grouped(review.average.kcal)} kcal a day`}
-                      detail={review.target ? againstTarget(review.average.kcal, review.target.kcal, 'kcal') : null}
-                    />
-                    <Fact
-                      value={`${grouped(review.average.protein_g)} g protein a day`}
-                      detail={review.target ? againstTarget(review.average.protein_g, review.target.protein_g, 'g') : null}
-                    />
+              <NotInQuietHours>
+                <ThemedView type="backgroundElement" style={styles.card}>
+                  <ThemedText type="heading">Food</ThemedText>
+                  {review.average ? (
+                    <>
+                      <Fact
+                        value={`${grouped(review.average.kcal)} kcal a day`}
+                        detail={review.target ? againstTarget(review.average.kcal, review.target.kcal, 'kcal') : null}
+                      />
+                      <Fact
+                        value={`${grouped(review.average.protein_g)} g protein a day`}
+                        detail={review.target ? againstTarget(review.average.protein_g, review.target.protein_g, 'g') : null}
+                      />
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {review.daysLogged === 7
+                          ? 'Averages over all 7 days.'
+                          : `Averages over the ${review.daysLogged} ${review.daysLogged === 1 ? 'day' : 'days'} with food logged. The others are not counted.`}
+                      </ThemedText>
+                    </>
+                  ) : (
+                    <ThemedText themeColor="textSecondary">No food was logged this week.</ThemedText>
+                  )}
+                  {back === 0 && suggested.data?.decision === 'approved' ? (
                     <ThemedText type="small" themeColor="textSecondary">
-                      {review.daysLogged === 7
-                        ? 'Averages over all 7 days.'
-                        : `Averages over the ${review.daysLogged} ${review.daysLogged === 1 ? 'day' : 'days'} with food logged. The others are not counted.`}
+                      You approved a change to your targets for this week. You can edit them any time in Profile.
                     </ThemedText>
-                  </>
-                ) : (
-                  <ThemedText themeColor="textSecondary">No food was logged this week.</ThemedText>
-                )}
-                {back === 0 && suggested.data?.decision === 'approved' ? (
-                  <ThemedText type="small" themeColor="textSecondary">
-                    You approved a change to your targets for this week. You can edit them any time in Profile.
-                  </ThemedText>
-                ) : null}
-              </ThemedView>
+                  ) : null}
+                </ThemedView>
+              </NotInQuietHours>
 
               <ThemedView type="backgroundElement" style={styles.card}>
                 <ThemedText type="heading">Training</ThemedText>
@@ -137,9 +140,11 @@ export default function ProgressScreen() {
 
               {suggestion ? <SuggestionCard key={start} start={start} suggestion={suggestion} /> : null}
               {back === 0 && review.average && review.daysLogged < REVIEW_LIMITS.loggedDays ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  There aren&apos;t enough logged days here to suggest anything, and that&apos;s fine.
-                </ThemedText>
+                <NotInQuietHours>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    There aren&apos;t enough logged days here to suggest anything, and that&apos;s fine.
+                  </ThemedText>
+                </NotInQuietHours>
               ) : null}
 
               <Button
