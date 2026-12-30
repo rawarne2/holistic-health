@@ -101,3 +101,10 @@ it('shows no totals in the quiet hours, also when opened by a link', async () =>
   expect(text()).toContain("There's nothing to show here right now.");
   expect(text()).not.toContain('Iron');
 });
+
+it('still opens by a link before the table is there, with what foods themselves hold', async () => {
+  mockTables.food_nutrients = { data: null, error: { message: 'Could not find the table', code: 'PGRST205' } };
+  await open(<NutrientsScreen />);
+  expect(text()).toContain('Fiber4 g · 14%');
+  expect(text()).not.toContain('Could not find the table');
+});
