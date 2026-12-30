@@ -26,6 +26,8 @@ export type ExportSection = {
 };
 
 const EXERCISE_NAME = '*, exercises(name)';
+/** The key is named because favorites also reach foods through the items of a meal. */
+const FAVORITE_FOOD_NAME = '*, foods!favorites_food_id_fkey(name)';
 
 /**
  * Every table with a person's data. A new table goes here, or in LEFT_OUT with the reason; a test compares both with
@@ -73,6 +75,23 @@ export const EXPORT_SECTIONS: readonly ExportSection[] = [
     owner: 'foods.owner_id',
     select: '*, foods!inner(owner_id)',
     sort: ['food_id', 'position'],
+  },
+  {
+    table: 'favorites',
+    name: 'favorites',
+    about: 'Foods and meals you marked as favorites. A food has a food_name; the foods of a meal are in favorite_meal_items.',
+    key: 'id',
+    owner: 'user_id',
+    select: FAVORITE_FOOD_NAME,
+    sort: ['created_at'],
+  },
+  {
+    table: 'favorite_items',
+    name: 'favorite_meal_items',
+    about: 'The foods in your favorite meals, as they were when you marked the meal. favorite_id is the id of the favorite.',
+    key: 'id',
+    owner: 'user_id',
+    sort: ['favorite_id', 'position'],
   },
   {
     table: 'workouts',
@@ -265,7 +284,9 @@ export function shapeRow({ owner, drop = [], rename = {}, select }: ExportSectio
         ? (FIXED_REPLY_ABOUT[value as CoachSafety] ?? 'something else')
         : value;
   }
-  return select === EXERCISE_NAME ? { ...shaped, exercise_name: exerciseName(row) } : shaped;
+  if (select === EXERCISE_NAME) return { ...shaped, exercise_name: exerciseName(row) };
+  if (select === FAVORITE_FOOD_NAME) return { ...shaped, food_name: (row.foods as { name: string } | null | undefined)?.name ?? null };
+  return shaped;
 }
 
 function compare(a: unknown, b: unknown): number {

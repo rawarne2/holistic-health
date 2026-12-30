@@ -27,6 +27,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
+    alignItems: 'center',
     columnGap: Spacing.three,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,

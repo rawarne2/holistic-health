@@ -11,16 +11,18 @@ type Props = {
   onPress: () => void;
   disabled?: boolean;
   color?: ThemeColor;
+  /** For a button that is on or off, such as a heart: which it is, for VoiceOver. */
+  selected?: boolean;
 };
 
 /** A small icon-only button, such as the trash can that removes a set. */
-export function IconButton({ icon, label, onPress, disabled = false, color = 'textSecondary' }: Props) {
+export function IconButton({ icon, label, onPress, disabled = false, color = 'textSecondary', selected }: Props) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, selected }}
       disabled={disabled}
       hitSlop={Spacing.two}
       onPress={onPress}

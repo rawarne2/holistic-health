@@ -30,6 +30,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
+import { FavoriteFoodButton } from '@/components/favorites/favorite-button';
 import { NutrientSummary } from '@/components/nutrient-summary';
 import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
@@ -424,7 +425,10 @@ function PortionForm({
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-        <SheetHeader label="Cancel" onClose={onClose} />
+        <SheetHeader label="Cancel" onClose={onClose}>
+          {/* Only a database food can be a favorite; an item logged without one, or being edited, is not that food. */}
+          {fetchPortions && !edit ? <FavoriteFoodButton food={food} /> : null}
+        </SheetHeader>
         <ScrollView
           ref={scroll}
           contentInsetAdjustmentBehavior="automatic"

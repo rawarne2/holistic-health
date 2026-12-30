@@ -70,12 +70,14 @@ jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@/global.css', () => ({}));
 jest.mock('@/components/themed-text', () => ({ ThemedText: ({ children }: { children?: ReactNode }) => <p>{children}</p> }));
 jest.mock('@/components/themed-view', () => ({ ThemedView: ({ children }: { children?: ReactNode }) => <div>{children}</div> }));
-type MockButton = { label: string; onPress: () => void; disabled?: boolean };
+type MockButton = { label: string; onPress: () => void; disabled?: boolean; selected?: boolean };
 jest.mock('@/components/button', () => ({
   Button: ({ label, onPress, disabled }: MockButton) => <button aria-label={label} disabled={disabled} onClick={onPress} />,
 }));
 jest.mock('@/components/icon-button', () => ({
-  IconButton: ({ label, onPress, disabled }: MockButton) => <button aria-label={label} disabled={disabled} onClick={onPress} />,
+  IconButton: ({ label, onPress, disabled, selected }: MockButton) => (
+    <button aria-label={label} aria-pressed={selected} disabled={disabled} onClick={onPress} />
+  ),
 }));
 
 export type Screen = Awaited<ReturnType<typeof render>>;

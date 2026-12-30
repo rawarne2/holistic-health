@@ -21,6 +21,7 @@ import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
 import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { useWorkoutBarSpace } from '@/hooks/use-bar-space';
+import { useFavorites } from '@/hooks/use-favorites';
 import { useGettingStarted } from '@/hooks/use-getting-started';
 import { addDays, clampToToday, dayFromKey, dayKey, dayName, dayRange, isToday } from '@/lib/day';
 import { todayWith } from '@/lib/getting-started-logic';
@@ -93,6 +94,8 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
   const targets = useQuery(targetsQuery);
   // The same for the plan: without it the day just shows no planned sessions.
   const plan = useQuery(planQuery);
+
+  const favorites = useFavorites();
 
   // Getting started, for a new account. `todayWith` says what gives way to what.
   const { steps, putAway } = useGettingStarted(key, todayExtras);
@@ -330,7 +333,7 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
               <ThemedView key={`m-${entry.meal.id}`} type="backgroundElement" style={styles.mealCard}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={spokenMeal(entry.meal)}
+                  accessibilityLabel={`${spokenMeal(entry.meal)}${favorites.meal(entry.meal)?.on ? ', favorite' : ''}`}
                   accessibilityHint="Opens this entry to edit"
                   onPress={() => openForEdit(entry.meal)}
                   style={({ pressed }) => [styles.mealBody, pressed ? styles.pressed : null]}>
@@ -338,6 +341,7 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
                     <ThemedText type="heading">{capitalize(entry.meal.meal_type)}</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
                       {timeOf(entry.meal.eaten_at)} · {Math.round(sumNutrients(entry.meal.meal_items).kcal)} kcal
+                      {favorites.meal(entry.meal)?.on ? ' · Favorite' : ''}
                     </ThemedText>
                   </View>
                   {entry.meal.meal_items.map((item) => (
@@ -360,13 +364,21 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
                   <IconButton
                     icon={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
                     label={`More for ${entry.meal.meal_type}`}
-                    onPress={() =>
-                      Alert.alert(capitalize(entry.meal.meal_type), undefined, [
-                        { text: 'Edit', onPress: () => openForEdit(entry.meal) },
-                        { text: 'Delete', style: 'destructive', onPress: () => startDelete({ kind: 'meal', meal: entry.meal }) },
-                        { text: 'Cancel', style: 'cancel' },
-                      ])
-                    }
+                    onPress={() => {
+                      const favorite = favorites.meal(entry.meal);
+                      Alert.alert(
+                        capitalize(entry.meal.meal_type),
+                        undefined,
+                        [
+                          { text: 'Edit', onPress: () => openForEdit(entry.meal) },
+                          ...(favorite ? [{ text: favorite.on ? 'Remove from favorites' : 'Add to favorites', onPress: favorite.toggle }] : []),
+                          { text: 'Delete', style: 'destructive', onPress: () => startDelete({ kind: 'meal', meal: entry.meal }) },
+                          { text: 'Cancel', style: 'cancel' },
+                        ],
+                        // Android shows three buttons at most: there a tap outside stands in for Cancel.
+                        { cancelable: true },
+                      );
+                    }}
                   />
                 </View>
               </ThemedView>
