@@ -11,6 +11,7 @@ import { RecordsCard } from '@/components/review/records-card';
 import { SuggestionCard } from '@/components/review/suggestion-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { WeightCard } from '@/components/weight/weight-card';
 import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { dayKey } from '@/lib/day';
@@ -23,7 +24,7 @@ import { targetsQuery } from '@/lib/targets';
 /** How many weeks before the newest one the arrows go back. */
 const WEEKS_BACK = 8;
 
-/** The weekly review, with at most one suggested change to your targets, and your best set of each exercise. */
+/** The weekly review, with at most one suggested change to your targets, your best set of each exercise, and your weight if you log it. */
 export default function ProgressScreen() {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
@@ -131,6 +132,7 @@ export default function ProgressScreen() {
             </>
           ) : null}
           <RecordsCard />
+          <WeightCard today={today} />
         </ScrollView>
       </SafeAreaView>
       <WorkoutBar />
