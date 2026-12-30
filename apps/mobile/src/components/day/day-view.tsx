@@ -9,8 +9,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { AddToDay } from '@/components/day/add-to-day';
+import { CheckInCard } from '@/components/day/check-in-card';
 import { PlanCards } from '@/components/day/plan-cards';
 import { TotalsCard } from '@/components/day/totals-card';
+import { ReviewReady } from '@/components/review/review-ready';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useWorkoutBarSpace } from '@/components/workout/workout-bar';
@@ -272,6 +274,9 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
               </ThemedView>
             </Pressable>
           ) : null}
+
+          {todayExtras ? <ReviewReady today={key} /> : null}
+          {todayExtras && !active && workouts.data ? <CheckInCard key={`check-in-${key}`} today={key} logged={workouts.data} /> : null}
 
           {plan.data && workouts.data && (!onToday || (todayExtras && !holdPlan)) ? (
             <PlanCards key={key} day={key} plan={plan.data} logged={visibleWorkouts} today={onToday} />

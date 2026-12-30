@@ -91,6 +91,17 @@ export function trayPastDay(eatenAt: string | null, now: Date = new Date()): Dat
 }
 
 /**
+ * The time a tray is dated to, for its bar: "Tue, Dec 8", or "today, 1:15 PM". Null while it logs at the current
+ * time. Shown wherever the tray is, so a time set for one entry never lands on the next unnoticed.
+ */
+export function trayWhen(eatenAt: string | null, now: Date = new Date()): string | null {
+  if (!eatenAt) return null;
+  const pastDay = trayPastDay(eatenAt, now);
+  if (pastDay) return dayName(pastDay, now);
+  return `today, ${new Date(eatenAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+}
+
+/**
  * When a one-hour workout logged after the fact on `day` starts: an hour before `now`'s clock time on that day,
  * but not before the day began, and never so late that the hour would run past `now` (today, or a later day).
  */

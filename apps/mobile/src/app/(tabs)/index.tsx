@@ -6,8 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DayHeader } from '@/components/day/day-header';
 import { DayView } from '@/components/day/day-view';
+import { EarlierCard } from '@/components/earlier-card';
 import { ThemedView } from '@/components/themed-view';
-import { WorkoutBar } from '@/components/workout/workout-bar';
+import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { dayKey } from '@/lib/day';
@@ -15,6 +16,7 @@ import { dayKey } from '@/lib/day';
 /** Today, or any earlier day: arrows, a swipe or the calendar move between days. */
 export default function TodayScreen() {
   const theme = useTheme();
+  const workoutBarSpace = useWorkoutBarSpace();
   const [date, setDate] = useState(() => new Date());
 
   // Coming back to the app on a new calendar day moves "Today" on to it; another day on screen stays put.
@@ -52,6 +54,7 @@ export default function TodayScreen() {
         </View>
         <DayView date={date} onChangeDate={setDate} showTodayExtras />
       </SafeAreaView>
+      <EarlierCard lift={workoutBarSpace} />
       <WorkoutBar />
     </ThemedView>
   );

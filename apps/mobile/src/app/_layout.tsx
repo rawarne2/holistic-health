@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { EarlierProvider, useEarlier } from '@/ctx/earlier';
 import { SessionProvider, useSession } from '@/ctx/session';
 import { TrayProvider, useTray } from '@/ctx/tray';
 import { WorkoutProvider, useWorkout } from '@/ctx/workout';
@@ -23,7 +24,9 @@ export default function RootLayout() {
           <SessionProvider>
             <TrayProvider>
               <WorkoutProvider>
-                <RootNavigator />
+                <EarlierProvider>
+                  <RootNavigator />
+                </EarlierProvider>
               </WorkoutProvider>
             </TrayProvider>
           </SessionProvider>
@@ -37,15 +40,17 @@ function RootNavigator() {
   const { session, isLoading } = useSession();
   const { dispatch } = useTray();
   const { dispatch: dispatchWorkout } = useWorkout();
+  const { dismiss: dismissEarlier } = useEarlier();
 
   // Clear the tray, the live workout and cached data on sign-out, so the next person to sign in doesn't see them.
   useEffect(() => {
     if (!isLoading && session === null) {
       dispatch({ type: 'clear' });
       dispatchWorkout({ type: 'clear' });
+      dismissEarlier();
       queryClient.clear();
     }
-  }, [isLoading, session, dispatch, dispatchWorkout]);
+  }, [isLoading, session, dispatch, dispatchWorkout, dismissEarlier]);
 
   useEffect(() => {
     if (!isLoading) {
@@ -75,6 +80,7 @@ function RootNavigator() {
         <Stack.Screen name="targets" options={{ presentation: 'modal' }} />
         <Stack.Screen name="weekly-plan" options={{ presentation: 'modal' }} />
         <Stack.Screen name="plan-day" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="ai-consent" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={session === null}>
         <Stack.Screen name="sign-in" />

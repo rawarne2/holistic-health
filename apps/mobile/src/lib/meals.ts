@@ -102,6 +102,22 @@ export async function mealsForDay(date: Date): Promise<Meal[]> {
   return MealSchema.array().parse(data).map(sortItems);
 }
 
+/**
+ * When the entry before a new one was eaten, or null when there is none. Also null when something was eaten
+ * later than the new entry: then it fills in an earlier part of the day.
+ */
+export async function entryBefore(id: string, eatenAt: Date): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('meal_logs')
+    .select('eaten_at')
+    .neq('id', id)
+    .order('eaten_at', { ascending: false })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const latest = z.array(z.object({ eaten_at: z.string() })).parse(data)[0]?.eaten_at;
+  return latest && new Date(latest) <= eatenAt ? latest : null;
+}
+
 /** Your most recent meals, newest first, with repeats of a newer meal left out. */
 export async function recentMeals(limit = 40): Promise<Meal[]> {
   const { data, error } = await supabase

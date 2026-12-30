@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionTile } from '@/components/action-tile';
 import { Chip } from '@/components/chip';
+import { EarlierCard } from '@/components/earlier-card';
 import { FoodRow } from '@/components/food-row';
 import { IconButton } from '@/components/icon-button';
 import { MealRow } from '@/components/meal-row';
@@ -330,6 +331,7 @@ export default function FoodScreen() {
         />
       </SafeAreaView>
       <TrayBar lift={workoutBarSpace} />
+      <EarlierCard lift={workoutBarSpace} />
       <WorkoutBar />
       <PortionSheet
         food={selected?.food ?? null}
