@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
+import { useLargeText } from '@/hooks/use-large-text';
 import { useTheme } from '@/hooks/use-theme';
 import { grouped, leftText, totalsLabel } from '@/lib/target-text';
 
@@ -18,6 +19,7 @@ type Props = {
 /** A day's calories and macros, against its targets when it has them. */
 export function TotalsCard({ totals, target, onSetTargets }: Props) {
   const theme = useTheme();
+  const largeText = useLargeText();
   return (
     <ThemedView type="backgroundElement" style={styles.card}>
       {/* VoiceOver reads the numbers as one element. The link stays outside it, or VoiceOver could not reach it. */}
@@ -42,7 +44,7 @@ export function TotalsCard({ totals, target, onSetTargets }: Props) {
             <ThemedText themeColor="textSecondary">kcal eaten</ThemedText>
           </View>
         )}
-        <View style={[styles.macros, target && styles.macrosWithBars, { borderTopColor: theme.separator }]}>
+        <View style={[styles.macros, target && styles.macrosWithBars, largeText && styles.macrosStacked, { borderTopColor: theme.separator }]}>
           <Macro label="Protein" grams={totals.protein_g} target={target?.protein_g} />
           <Macro label="Carbs" grams={totals.carbs_g} target={target?.carbs_g} />
           <Macro label="Fat" grams={totals.fat_g} target={target?.fat_g} />
@@ -57,8 +59,23 @@ export function TotalsCard({ totals, target, onSetTargets }: Props) {
   );
 }
 
-/** One macro: grams over its name, or grams of its target over a bar over its name. */
+/** One macro: grams over its name, or grams of its target over a bar over its name. A row of its own at large text. */
 function Macro({ label, grams, target }: { label: string; grams: number; target?: number }) {
+  const largeText = useLargeText();
+  if (largeText) {
+    const amount = target === undefined ? `${Math.round(grams)} g` : `${grouped(grams)} / ${grouped(target)} g`;
+    return (
+      <View style={styles.macroRow}>
+        <View style={styles.macroRowText}>
+          <ThemedText themeColor="textSecondary">{label}</ThemedText>
+          <ThemedText type="smallBold" style={styles.macroValue}>
+            {amount}
+          </ThemedText>
+        </View>
+        {target === undefined ? null : <Bar eaten={grams} target={target} height={4} />}
+      </View>
+    );
+  }
   return (
     <View style={[styles.macro, target !== undefined && styles.macroWithBar]}>
       {target === undefined ? (
@@ -107,6 +124,9 @@ const styles = StyleSheet.create({
   macros: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.three },
   macrosWithBars: { gap: Spacing.three },
   macro: { flex: 1, gap: Spacing.half },
+  macrosStacked: { flexDirection: 'column', gap: Spacing.two },
+  macroRow: { gap: Spacing.one },
+  macroRowText: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: Spacing.two },
   macroWithBar: { gap: Spacing.one },
   macroValue: { fontSize: 17, fontVariant: ['tabular-nums'] },
   macroOfTarget: { fontVariant: ['tabular-nums'] },
