@@ -17,7 +17,7 @@ type Props = {
 export function NutrientSummary({ nutrients, children }: Props) {
   return (
     <ThemedView type="backgroundElement" style={styles.card}>
-      <ThemedText type="heading" style={styles.kcal}>
+      <ThemedText type="heading" accessibilityRole="text" style={styles.kcal}>
         {grouped(nutrients.kcal)} kcal
       </ThemedText>
       <ThemedText themeColor="textSecondary">
