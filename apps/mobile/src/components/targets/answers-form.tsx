@@ -250,7 +250,15 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   fields: { flexDirection: 'row', gap: Spacing.three },
   birthCard: { borderRadius: Radius.card, paddingHorizontal: Spacing.three },
-  birthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, minHeight: 48 },
+  birthRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: Spacing.two,
+    minHeight: 48,
+    paddingVertical: Spacing.two,
+  },
   birthValue: { fontSize: 16 },
   activityRow: {
     flexDirection: 'row',
