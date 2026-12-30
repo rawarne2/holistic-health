@@ -112,7 +112,7 @@ export function CheckInCard({ today, logged }: Props) {
     answer.mutate({ given: { training_answer: 'not_this_time' }, thanks: { text, aboutFood: false } });
   }
   function stillPlanned() {
-    const text = "Sounds good. Log it whenever you've done it.";
+    const text = "Sounds good. Log the workout whenever you've done it.";
     answer.mutate({ given: { training_answer: 'still_planned' }, thanks: { text, aboutFood: false } });
   }
 
