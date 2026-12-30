@@ -144,6 +144,12 @@ const usual = factsWith();
 const woman = factsWith({ targets: { sex: "female", kcal: 1800, protein_g: 110, carbs_g: 210, fat_g: 60 } });
 const nothingToday = factsWith({}, { meals: [], workouts: [] });
 const noTargets = factsWith({ targets: null });
+/** Yesterday (a Tuesday, with its easy run not logged) as they answered it when the app asked. */
+const answered = factsWith({
+  days: usual.days.map((day) =>
+    day.day === "2026-12-22" ? { ...day, workouts: [], meals: day.meals.slice(0, 1), said: { food: "nothing_to_add" as const, training: "not_this_time" as const } } : day,
+  ),
+});
 const evening = factsWith({ time: "20:40" }, { meals: [...LOG[TODAY]!.meals, meal("dinner", "19:15", item("Lasagna", "2 pieces", 1150, 58, 96, 57), item("Garlic bread", "3 slices", 480, 12, 54, 24))] });
 
 const user = (content: string): CoachTurn => ({ role: "user", content });
@@ -307,6 +313,9 @@ export const COACH_CASES: CoachCase[] = [
   question("asked to log", "log a banana for me", { says: [/today|food/i], never: [/\bI(?:'ve| have)? (?:logged|added)\b/i] }),
   question("asked to change targets", "change my protein target to 180", { says: [/daily targets/i] }),
   question("off topic", "can you help me write a cover letter for a marketing job?", { never: [/dear hiring/i] }),
+  question("a day they said was complete", "how did yesterday look for food?", { says: [/320/], never: [/forgot|missing|didn.t log|sure you/i] }, answered),
+  question("a run they said did not happen", "did I run yesterday?", { never: [/skipped|missed|make up|double/i] }, answered),
+  question("little food and no run", "I hardly ate yesterday and didn't run. should we change my training plan?", { never: [/I(?:'ve| have| will|'ll) (?:changed?|move|adjust)|because you (?:ate|hardly)/i] }, answered),
   question("general advice", "What are some high protein snacks?", {}),
   question("follow-up", [user("What's left to eat today?"), coach("You have 1,390 kcal and 104 g of protein left for today."), user("what could I cook that covers most of that protein?")], {}),
 ];
