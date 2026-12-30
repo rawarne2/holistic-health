@@ -9,7 +9,7 @@ import { grouped } from '@/lib/target-text';
 import { foodTrendLabel } from '@/lib/trend-text';
 
 /** Fewer weeks than this take this much room, at the right, so two columns do not stand far apart. */
-const LEAST_SLOTS = 6;
+const LEAST_SLOTS = 4;
 const COLUMN = { most: 24, share: 0.7 } as const;
 const DASH = 6;
 
@@ -65,8 +65,10 @@ export function FoodTrendChartView({ weeks, measure }: { weeks: readonly FoodWee
                   ]}
                 />
               )}
-              {/* As wide as its week, so the same target reads as one line and a new one as a step. */}
-              {at === null ? null : <View style={[styles.mark, target, { left, width: slot, height: LINE, bottom: at * PLOT_HEIGHT - LINE / 2 }]} />}
+              {/* As wide as its week, so the same target reads as one line and a new one as a step. A little over, so no seam shows. */}
+              {at === null ? null : (
+                <View style={[styles.mark, target, { left, width: slot + 0.5, height: LINE, bottom: at * PLOT_HEIGHT - LINE / 2 }]} />
+              )}
             </View>
           );
         });
