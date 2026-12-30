@@ -1,25 +1,15 @@
-import { AiProviderError, estimateCostUsd, UnusableAnswerError, type Spent, type TokenUsage } from "@hh/ai";
+import { AiProviderError, type TokenUsage } from "@hh/ai";
 import type { z } from "zod";
-import { budgetRefusal, type BudgetedDeps } from "@/lib/ai-budget";
+import { budgetRefusal, callWithinBudget, type BudgetDeps, type BudgetedRoute } from "@/lib/ai-budget";
 import type { AuthedUser } from "@/lib/auth";
 
-export type UsageRow = {
-  route: string;
-  model: string;
-  input_tokens: number;
-  output_tokens: number;
-  cache_read_tokens: number;
-  cost_usd: number | null;
-};
-
-export type AiRouteDeps = {
+export type AiRouteDeps = BudgetDeps & {
   authenticate: (request: Request) => Promise<AuthedUser | null>;
-  recordUsage: (user: AuthedUser, row: UsageRow) => Promise<void>;
 };
 
 type AiRouteSpec<Input, Draft> = {
   /** Name recorded in ai_usage.route. */
-  route: string;
+  route: BudgetedRoute;
   schema: z.ZodType<Input>;
   run: (input: Input) => Promise<{ draft: Draft; model: string; usage: TokenUsage }>;
   /** Turns a "the model answered, but unusably" error into the response body; null for any other error. */
@@ -54,26 +44,24 @@ export async function authedInput<Input>(
 }
 
 /**
- * The steps every AI route shares: check the caller is signed in, validate the body, check the daily
- * budget, call the model, map failures to HTTP statuses, and record tokens and cost without ever
- * losing the draft.
+ * The steps every AI route shares: check the caller is signed in, validate the body, call the
+ * model within the daily budget, and map failures to HTTP statuses.
  */
 export async function handleAiRoute<Input, Draft>(
   request: Request,
-  deps: BudgetedDeps,
+  deps: AiRouteDeps,
   spec: AiRouteSpec<Input, Draft>,
 ): Promise<Response> {
   const accepted = await authedInput(request, deps, spec.schema);
   if (accepted instanceof Response) return accepted;
   const { user, input } = accepted;
-  const refusal = await budgetRefusal(deps, user);
-  if (refusal) return refusal;
 
   let result: Awaited<ReturnType<typeof spec.run>>;
   try {
-    result = await spec.run(input);
+    result = await callWithinBudget(deps, user, spec.route, () => spec.run(input));
   } catch (error) {
-    await recordUnusableAnswer(deps, user, spec.route, error);
+    const refusal = budgetRefusal(error);
+    if (refusal) return refusal;
     const failure = spec.describeFailure(error);
     if (failure) return Response.json(failure, { status: 422 });
     if (error instanceof AiProviderError) {
@@ -85,42 +73,6 @@ export async function handleAiRoute<Input, Draft>(
     throw error;
   }
 
-  await recordAiUsage(deps, user, spec.route, result);
-
   const extra = spec.extend ? await spec.extend(user, input, result) : {};
   return Response.json({ draft: result.draft, ...extra });
-}
-
-/**
- * Records one AI call's tokens and list-price cost in ai_usage under `route`. Never throws: the
- * user already has their answer, and a failed usage write must not take it away.
- */
-export async function recordAiUsage(
-  deps: Pick<AiRouteDeps, "recordUsage">,
-  user: AuthedUser,
-  route: string,
-  result: Spent,
-): Promise<void> {
-  try {
-    await deps.recordUsage(user, {
-      route,
-      model: result.model,
-      input_tokens: result.usage.input_tokens,
-      output_tokens: result.usage.output_tokens,
-      cache_read_tokens: result.usage.cache_read_input_tokens ?? 0,
-      cost_usd: estimateCostUsd(result.model, result.usage),
-    });
-  } catch (error) {
-    console.error("Could not record AI usage", route, error);
-  }
-}
-
-/** Records a call whose answer was unusable: it was made and used tokens, so it counts like any other. */
-export async function recordUnusableAnswer(
-  deps: Pick<AiRouteDeps, "recordUsage">,
-  user: AuthedUser,
-  route: string,
-  error: unknown,
-): Promise<void> {
-  if (error instanceof UnusableAnswerError && error.spent) await recordAiUsage(deps, user, route, error.spent);
 }

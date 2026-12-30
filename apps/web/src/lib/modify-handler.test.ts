@@ -40,8 +40,8 @@ const reranked: RerankResult = { picks: ["oats-milk"], model: "gemini-3.5-flash-
 function deps(overrides: Partial<ModifyDeps> = {}): ModifyDeps {
   return {
     authenticate: vi.fn().mockResolvedValue(user),
-    recordUsage: vi.fn().mockResolvedValue(undefined),
-    overBudget: vi.fn().mockResolvedValue(false),
+    reserveCall: vi.fn().mockResolvedValue(7),
+    fillUsage: vi.fn().mockResolvedValue(undefined),
     modify: vi.fn().mockResolvedValue(modified),
     match: vi.fn().mockResolvedValue([[withMilk, plainOats]]),
     rerank: vi.fn().mockResolvedValue(reranked),
@@ -83,8 +83,9 @@ describe("handleModifyItem", () => {
     expect(d.rerank).toHaveBeenCalledWith([
       { name: "Oatmeal", detail: "made with whole milk", brand: null, quantity: 1, unit: "large bowl", grams: 360, candidates: [withMilk, plainOats] },
     ]);
-    expect(d.recordUsage).toHaveBeenCalledWith(user, expect.objectContaining({ route: "modify", model: "gemini-3.5-flash-lite", input_tokens: 500, output_tokens: 120 }));
-    expect(d.recordUsage).toHaveBeenCalledWith(user, expect.objectContaining({ route: "rerank" }));
+    expect(d.fillUsage).toHaveBeenCalledWith(user, 7, expect.objectContaining({ model: "gemini-3.5-flash-lite", input_tokens: 500, output_tokens: 120 }));
+    expect(d.fillUsage).toHaveBeenCalledWith(user, 7, expect.objectContaining({ input_tokens: 300, output_tokens: 10 }));
+    expect(vi.mocked(d.reserveCall).mock.calls.map(([, route]) => route)).toEqual(["modify", "rerank"]);
   });
 
   it.each([
@@ -96,21 +97,21 @@ describe("handleModifyItem", () => {
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({ error: "modify_failed" });
     expect(d.match).not.toHaveBeenCalled();
-    expect(d.recordUsage).not.toHaveBeenCalled();
+    expect(d.fillUsage).not.toHaveBeenCalled();
   });
 
   it("calls no AI once today's budget is used up", async () => {
-    const d = deps({ overBudget: vi.fn().mockResolvedValue(true) });
+    const d = deps({ reserveCall: vi.fn().mockResolvedValue(null) });
     const response = await handleModifyItem(post(body), d);
     expect(response.status).toBe(429);
     expect(await response.json()).toEqual({ error: "daily_limit" });
     expect(d.modify).not.toHaveBeenCalled();
-    expect(d.recordUsage).not.toHaveBeenCalled();
+    expect(d.fillUsage).not.toHaveBeenCalled();
   });
 
-  it("calls no AI when the budget cannot be read", async () => {
+  it("calls no AI when the call cannot be counted", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const d = deps({ overBudget: vi.fn().mockRejectedValue(new Error("db down")) });
+    const d = deps({ reserveCall: vi.fn().mockRejectedValue(new Error("db down")) });
     const response = await handleModifyItem(post(body), d);
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({ error: "ai_unavailable" });
@@ -121,7 +122,7 @@ describe("handleModifyItem", () => {
   it("counts a call whose answer was unusable", async () => {
     const d = deps({ modify: vi.fn().mockRejectedValue(Object.assign(new ModifyFailedError("unparseable"), { spent: { model: "gemini-3.5-flash-lite", usage: { input_tokens: 700, output_tokens: 9 } } })) });
     expect((await handleModifyItem(post(body), d)).status).toBe(502);
-    expect(d.recordUsage).toHaveBeenCalledWith(user, expect.objectContaining({ route: "modify", input_tokens: 700, output_tokens: 9 }));
+    expect(d.fillUsage).toHaveBeenCalledWith(user, 7, expect.objectContaining({ input_tokens: 700, output_tokens: 9 }));
   });
 
   it("returns 429 when the AI service is busy", async () => {
@@ -136,8 +137,8 @@ describe("handleModifyItem", () => {
     const response = await handleModifyItem(post(body), d);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ draft, candidates: [withMilk, plainOats], pick: null, reranked: false });
-    expect(d.recordUsage).toHaveBeenCalledTimes(1);
-    expect(d.recordUsage).toHaveBeenCalledWith(user, expect.objectContaining({ route: "modify" }));
+    expect(d.fillUsage).toHaveBeenCalledTimes(1);
+    expect(d.fillUsage).toHaveBeenCalledWith(user, 7, expect.objectContaining({ input_tokens: 500 }));
   });
 
   it("makes no re-rank call when nothing matches", async () => {

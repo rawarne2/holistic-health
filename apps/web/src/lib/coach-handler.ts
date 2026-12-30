@@ -1,9 +1,10 @@
 import type { CoachAnswer, CoachTools, CoachTurn } from "@hh/ai";
 import { COACH_LIMITS, CoachRequestSchema, QUIET_HOURS_MS, type CoachFacts } from "@hh/shared";
-import { authedInput, recordAiUsage, type AiRouteDeps } from "@/lib/ai-handler";
+import { authedInput, type AiRouteDeps } from "@/lib/ai-handler";
 import type { AuthedUser } from "@/lib/auth";
 import type { Attempt, CoachMessages } from "@/lib/coach-messages";
 import { errorKind } from "@/lib/db-error";
+import { usageOf, type UsageRow } from "@/lib/usage";
 
 /** The longest reply `coach_messages` holds. */
 const REPLY_LENGTH = 4000;
@@ -14,7 +15,9 @@ const SAVE_TRIES = 3;
 
 type AnswerInput = { turns: CoachTurn[]; facts: CoachFacts; tools: CoachTools; quiet: boolean };
 
-export type CoachDeps = AiRouteDeps & {
+export type CoachDeps = Pick<AiRouteDeps, "authenticate"> & {
+  /** Outside the daily AI budget: a message always gets its safety check. */
+  recordUsage: (user: AuthedUser, row: UsageRow) => Promise<void>;
   hasConsent: (user: AuthedUser) => Promise<boolean>;
   messages: CoachMessages;
   loadFacts: (user: AuthedUser, timeZone: string, now: Date) => Promise<CoachFacts>;
@@ -96,13 +99,22 @@ async function findAnswer(deps: CoachDeps, user: AuthedUser, { message, timeZone
   return deps.answer({ turns, facts, tools: deps.tools(user, timeZone, facts), quiet }, deadline);
 }
 
+/** Records one AI call. Never throws: a failed usage write must not take the reply away. */
+async function recordCall({ recordUsage }: CoachDeps, user: AuthedUser, row: UsageRow): Promise<void> {
+  try {
+    await recordUsage(user, row);
+  } catch (error) {
+    console.error("Could not record AI usage:", row.route, errorKind(error));
+  }
+}
+
 /** Works out the reply and saves it. Never throws: whatever goes wrong, the reply ends as failed. */
 async function writeReply(deps: CoachDeps, user: AuthedUser, job: Job): Promise<void> {
   const { messages, now } = deps;
   const { attempt, message } = job;
   try {
     const { text, safety, eatingConcern, model, usage } = await within(ANSWER_MS, (deadline) => findAnswer(deps, user, job, deadline));
-    for (const call of usage) await recordAiUsage(deps, user, call.route, { model, usage: call.usage });
+    for (const call of usage) await recordCall(deps, user, { route: call.route, ...usageOf({ model, usage: call.usage }) });
 
     // By characters, as the database counts them, so an emoji is never cut in half.
     const content = Array.from(text.trim()).slice(0, REPLY_LENGTH).join("");

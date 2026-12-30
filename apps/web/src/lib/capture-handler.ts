@@ -7,11 +7,9 @@ import {
   type MatchCandidate,
   type MealItemDraft,
 } from "@hh/shared";
-import type { BudgetedDeps } from "@/lib/ai-budget";
-import { handleAiRoute, recordAiUsage, recordUnusableAnswer } from "@/lib/ai-handler";
+import { callWithinBudget } from "@/lib/ai-budget";
+import { handleAiRoute, type AiRouteDeps } from "@/lib/ai-handler";
 import type { AuthedUser } from "@/lib/auth";
-
-export type { UsageRow } from "@/lib/ai-handler";
 
 /** Candidates per item from `match_foods` (its maximum), so the re-rank has a wide list to choose from. */
 export const CAPTURE_CANDIDATES = 10;
@@ -29,7 +27,7 @@ export type CaptureRow = {
   matches: StoredCandidate[][] | ExerciseCandidate[][];
 };
 
-export type CaptureDeps = BudgetedDeps & {
+export type CaptureDeps = AiRouteDeps & {
   parse: (input: CaptureRequest) => Promise<CaptureResult>;
   /** Up to `perItem` candidates per item for each item's search terms, as the signed-in user. */
   match: (user: AuthedUser, terms: string[][], perItem: number) => Promise<MatchCandidate[][]>;
@@ -118,12 +116,9 @@ export function handleCapture(request: Request, deps: CaptureDeps): Promise<Resp
       let picks: (string | null)[] | null = items.map(() => null);
       if (hasCandidates(rerankItems)) {
         try {
-          const reranked = await deps.rerank(rerankItems);
-          picks = reranked.picks;
-          await recordAiUsage(deps, user, "rerank", reranked);
+          picks = (await callWithinBudget(deps, user, "rerank", () => deps.rerank(rerankItems))).picks;
         } catch (error) {
           console.error("Could not re-rank capture matches", error);
-          await recordUnusableAnswer(deps, user, "rerank", error);
           picks = null;
         }
       }

@@ -1,9 +1,8 @@
 import { LabelFailedError, type LabelResult } from "@hh/ai";
 import { LabelRequestSchema, type LabelRequest } from "@hh/shared";
-import type { BudgetedDeps } from "@/lib/ai-budget";
-import { handleAiRoute } from "@/lib/ai-handler";
+import { handleAiRoute, type AiRouteDeps } from "@/lib/ai-handler";
 
-export type LabelDeps = BudgetedDeps & {
+export type LabelDeps = AiRouteDeps & {
   read: (input: LabelRequest) => Promise<LabelResult>;
 };
 

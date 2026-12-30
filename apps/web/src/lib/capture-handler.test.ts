@@ -23,8 +23,8 @@ function deps(overrides: Partial<CaptureDeps> = {}): CaptureDeps {
   return {
     authenticate: vi.fn().mockResolvedValue(user),
     parse: vi.fn().mockResolvedValue(result),
-    recordUsage: vi.fn().mockResolvedValue(undefined),
-    overBudget: vi.fn().mockResolvedValue(false),
+    reserveCall: vi.fn().mockResolvedValue(7),
+    fillUsage: vi.fn().mockResolvedValue(undefined),
     match: vi.fn().mockResolvedValue([[]]),
     matchExercises: vi.fn().mockResolvedValue([[]]),
     rerank: vi.fn().mockResolvedValue(reranked),
@@ -67,8 +67,7 @@ describe("handleCapture", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ draft: result.draft, matches: [[]], capture_id: "cap-1", picks: [null], exercise_matches: [] });
     expect(d.parse).toHaveBeenCalledWith({ text: "an apple" });
-    expect(d.recordUsage).toHaveBeenCalledWith(user, {
-      route: "capture",
+    expect(d.fillUsage).toHaveBeenCalledWith(user, 7, {
       model: "gemini-3.8-flash",
       input_tokens: 1000,
       output_tokens: 500,
@@ -82,7 +81,7 @@ describe("handleCapture", () => {
     const response = await handleCapture(post({ text: "???" }), d);
     expect(response.status).toBe(422);
     expect(await response.json()).toEqual({ error: "capture_failed", reason: "incoherent" });
-    expect(d.recordUsage).toHaveBeenCalledWith(user, expect.objectContaining({ route: "capture", input_tokens: 700, output_tokens: 9 }));
+    expect(d.fillUsage).toHaveBeenCalledWith(user, 7, expect.objectContaining({ input_tokens: 700, output_tokens: 9 }));
   });
 
   it.each([
@@ -98,17 +97,17 @@ describe("handleCapture", () => {
   });
 
   it("calls no AI once today's budget is used up", async () => {
-    const d = deps({ overBudget: vi.fn().mockResolvedValue(true) });
+    const d = deps({ reserveCall: vi.fn().mockResolvedValue(null) });
     const response = await handleCapture(post({ text: "an apple" }), d);
     expect(response.status).toBe(429);
     expect(await response.json()).toEqual({ error: "daily_limit" });
     expect(d.parse).not.toHaveBeenCalled();
-    expect(d.recordUsage).not.toHaveBeenCalled();
+    expect(d.fillUsage).not.toHaveBeenCalled();
   });
 
-  it("calls no AI when the budget cannot be read", async () => {
+  it("calls no AI when the call cannot be counted", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const d = deps({ overBudget: vi.fn().mockRejectedValue(new Error("db down")) });
+    const d = deps({ reserveCall: vi.fn().mockRejectedValue(new Error("db down")) });
     const response = await handleCapture(post({ text: "an apple" }), d);
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({ error: "ai_unavailable" });
@@ -118,7 +117,7 @@ describe("handleCapture", () => {
 
   it("still returns the draft when recording usage fails", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const d = deps({ recordUsage: vi.fn().mockRejectedValue(new Error("db down")) });
+    const d = deps({ fillUsage: vi.fn().mockRejectedValue(new Error("db down")) });
     const response = await handleCapture(post({ text: "an apple" }), d);
     expect(response.status).toBe(200);
     spy.mockRestore();
@@ -150,8 +149,7 @@ describe("matching and storing", () => {
   it("records the re-rank's tokens and cost under its own route", async () => {
     const d = deps({ match: vi.fn().mockResolvedValue([[apple]]) });
     await handleCapture(post({ text: "an apple" }), d);
-    expect(d.recordUsage).toHaveBeenCalledWith(user, {
-      route: "rerank",
+    expect(d.fillUsage).toHaveBeenCalledWith(user, 7, {
       model: "gemini-3.5-flash-lite",
       input_tokens: 400,
       output_tokens: 20,
@@ -167,14 +165,14 @@ describe("matching and storing", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ draft: result.draft, matches: [[apple]], capture_id: "cap-1", picks: null, exercise_matches: [] });
     expect(spy).toHaveBeenCalled();
-    expect(d.recordUsage).toHaveBeenCalledTimes(1);
+    expect(d.fillUsage).toHaveBeenCalledTimes(1);
     spy.mockRestore();
   });
 
   it("still returns the picks when recording the re-rank's usage fails", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const recordUsage = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("db down"));
-    const d = deps({ match: vi.fn().mockResolvedValue([[apple]]), recordUsage });
+    const fillUsage = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("db down"));
+    const d = deps({ match: vi.fn().mockResolvedValue([[apple]]), fillUsage });
     const response = await handleCapture(post({ text: "an apple" }), d);
     expect(await response.json()).toMatchObject({ picks: ["apple"] });
     spy.mockRestore();
@@ -265,7 +263,7 @@ describe("matching a workout capture", () => {
     await handleCapture(post({ text: "squats and bench" }), d);
     expect(d.match).not.toHaveBeenCalled();
     expect(d.rerank).not.toHaveBeenCalled();
-    expect(d.recordUsage).toHaveBeenCalledTimes(1);
+    expect(d.fillUsage).toHaveBeenCalledTimes(1);
   });
 
   it("stores the exercise candidates as the capture's matches", async () => {

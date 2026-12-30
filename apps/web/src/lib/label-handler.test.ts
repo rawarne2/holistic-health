@@ -32,8 +32,8 @@ function deps(overrides: Partial<LabelDeps> = {}): LabelDeps {
   return {
     authenticate: vi.fn().mockResolvedValue(user),
     read: vi.fn().mockResolvedValue(result),
-    recordUsage: vi.fn().mockResolvedValue(undefined),
-    overBudget: vi.fn().mockResolvedValue(false),
+    reserveCall: vi.fn().mockResolvedValue(7),
+    fillUsage: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
@@ -65,8 +65,7 @@ describe("handleLabel", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ draft: result.draft });
     expect(d.read).toHaveBeenCalledWith({ label: photo, front: photo });
-    expect(d.recordUsage).toHaveBeenCalledWith(user, {
-      route: "label",
+    expect(d.fillUsage).toHaveBeenCalledWith(user, 7, {
       model: "gemini-3.5-flash-lite",
       input_tokens: 1465,
       output_tokens: 132,
@@ -80,21 +79,21 @@ describe("handleLabel", () => {
     const response = await handleLabel(post({ label: photo }), d);
     expect(response.status).toBe(422);
     expect(await response.json()).toEqual({ error: "label_failed", reason: "not_a_label" });
-    expect(d.recordUsage).toHaveBeenCalledWith(user, expect.objectContaining({ route: "label", input_tokens: 700, output_tokens: 9 }));
+    expect(d.fillUsage).toHaveBeenCalledWith(user, 7, expect.objectContaining({ input_tokens: 700, output_tokens: 9 }));
   });
 
   it("calls no AI once today's budget is used up", async () => {
-    const d = deps({ overBudget: vi.fn().mockResolvedValue(true) });
+    const d = deps({ reserveCall: vi.fn().mockResolvedValue(null) });
     const response = await handleLabel(post({ label: photo }), d);
     expect(response.status).toBe(429);
     expect(await response.json()).toEqual({ error: "daily_limit" });
     expect(d.read).not.toHaveBeenCalled();
-    expect(d.recordUsage).not.toHaveBeenCalled();
+    expect(d.fillUsage).not.toHaveBeenCalled();
   });
 
-  it("calls no AI when the budget cannot be read", async () => {
+  it("calls no AI when the call cannot be counted", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const d = deps({ overBudget: vi.fn().mockRejectedValue(new Error("db down")) });
+    const d = deps({ reserveCall: vi.fn().mockRejectedValue(new Error("db down")) });
     const response = await handleLabel(post({ label: photo }), d);
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({ error: "ai_unavailable" });
@@ -111,7 +110,7 @@ describe("handleLabel", () => {
 
   it("still returns the draft when recording usage fails", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const response = await handleLabel(post({ label: photo }), deps({ recordUsage: vi.fn().mockRejectedValue(new Error("db down")) }));
+    const response = await handleLabel(post({ label: photo }), deps({ fillUsage: vi.fn().mockRejectedValue(new Error("db down")) }));
     expect(response.status).toBe(200);
     spy.mockRestore();
   });

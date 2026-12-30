@@ -2,6 +2,13 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import {
   AiProviderError,
+  CLAUDE_CAPTURE_MODEL,
+  CLAUDE_MODIFY_MODEL,
+  CLAUDE_RERANK_MODEL,
+  GEMINI_CAPTURE_MODEL,
+  GEMINI_LABEL_MODEL,
+  GEMINI_MODIFY_MODEL,
+  GEMINI_RERANK_MODEL,
   modifyItemWithClaude,
   modifyItemWithGemini,
   parseCaptureWithClaude,
@@ -14,6 +21,7 @@ import {
   type ModifyProvider,
   type RerankProvider,
 } from "@hh/ai";
+import { reserveCall, type BudgetDeps, type BudgetedRoute } from "@/lib/ai-budget";
 
 const GEMINI_TIMEOUT_MS = 45_000;
 // The re-rank runs after a capture that may have taken most of the route's minute, and it is
@@ -95,3 +103,24 @@ export function createModifyProvider(env: ProviderEnv): ModifyProvider {
   const model = env.GEMINI_MODIFY_MODEL || undefined;
   return (input) => modifyItemWithGemini(client, input, model);
 }
+
+/** The model that the providers above ask for each kind of call. */
+export function modelFor(route: BudgetedRoute, env: ProviderEnv): string {
+  const claude = env.AI_PROVIDER === "claude";
+  switch (route) {
+    case "capture":
+      return claude ? CLAUDE_CAPTURE_MODEL : env.GEMINI_MODEL || GEMINI_CAPTURE_MODEL;
+    case "label":
+      return env.GEMINI_LABEL_MODEL || GEMINI_LABEL_MODEL;
+    case "rerank":
+      return claude ? CLAUDE_RERANK_MODEL : env.GEMINI_RERANK_MODEL || GEMINI_RERANK_MODEL;
+    case "modify":
+      return claude ? CLAUDE_MODIFY_MODEL : env.GEMINI_MODIFY_MODEL || GEMINI_MODIFY_MODEL;
+  }
+}
+
+/** Reserves a call under the name of the model it will ask, so one that never comes back still says which it was. */
+export const reserveCallIn =
+  (env: ProviderEnv): BudgetDeps["reserveCall"] =>
+  (user, route) =>
+    reserveCall(user, route, modelFor(route, env));

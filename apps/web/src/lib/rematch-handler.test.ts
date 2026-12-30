@@ -13,8 +13,8 @@ const reranked: RerankResult = { picks: ["milk-skim"], model: "gemini-3.5-flash-
 function deps(overrides: Partial<RematchDeps> = {}): RematchDeps {
   return {
     authenticate: vi.fn().mockResolvedValue(user),
-    recordUsage: vi.fn().mockResolvedValue(undefined),
-    overBudget: vi.fn().mockResolvedValue(false),
+    reserveCall: vi.fn().mockResolvedValue(7),
+    fillUsage: vi.fn().mockResolvedValue(undefined),
     match: vi.fn().mockResolvedValue([[skim, evaporated]]),
     rerank: vi.fn().mockResolvedValue(reranked),
     ...overrides,
@@ -54,7 +54,7 @@ describe("handleRematch", () => {
     expect(d.rerank).toHaveBeenCalledWith([
       { name: "Milk", detail: "fat free skim", brand: null, quantity: 1, unit: "glass", grams: 244, candidates: [skim, evaporated] },
     ]);
-    expect(d.recordUsage).toHaveBeenCalledWith(user, expect.objectContaining({ route: "rerank", model: "gemini-3.5-flash-lite", input_tokens: 300, output_tokens: 10 }));
+    expect(d.fillUsage).toHaveBeenCalledWith(user, 7, expect.objectContaining({ model: "gemini-3.5-flash-lite", input_tokens: 300, output_tokens: 10 }));
   });
 
   it("passes on the AI's none as a null pick", async () => {
@@ -67,22 +67,22 @@ describe("handleRematch", () => {
     const response = await handleRematch(post(body), d);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ candidates: [skim, evaporated], pick: null, reranked: false });
-    expect(d.recordUsage).not.toHaveBeenCalled();
+    expect(d.fillUsage).not.toHaveBeenCalled();
   });
 
   it("counts a re-rank whose answer was unusable", async () => {
     const d = deps({ rerank: vi.fn().mockRejectedValue(Object.assign(new RerankFailedError("unparseable"), { spent: { model: "gemini-3.5-flash-lite", usage: { input_tokens: 700, output_tokens: 9 } } })) });
     expect(await (await handleRematch(post(body), d)).json()).toMatchObject({ reranked: false });
-    expect(d.recordUsage).toHaveBeenCalledWith(user, expect.objectContaining({ route: "rerank", input_tokens: 700, output_tokens: 9 }));
+    expect(d.fillUsage).toHaveBeenCalledWith(user, 7, expect.objectContaining({ input_tokens: 700, output_tokens: 9 }));
   });
 
   // An answer must still find its food: the app cannot apply one that fails, and asks for another try.
   it.each([
-    ["is used up", vi.fn().mockResolvedValue(true)],
-    ["cannot be read", vi.fn().mockRejectedValue(new Error("db down"))],
-  ])("returns the database foods with no AI call when the budget %s", async (_, overBudget) => {
+    ["is used up", vi.fn().mockResolvedValue(null)],
+    ["cannot be checked", vi.fn().mockRejectedValue(new Error("db down"))],
+  ])("returns the database foods with no AI call when the budget %s", async (_, reserveCall) => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const d = deps({ overBudget });
+    const d = deps({ reserveCall });
     const response = await handleRematch(post(body), d);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ candidates: [skim, evaporated], pick: null, reranked: false });

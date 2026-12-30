@@ -1,11 +1,10 @@
 import type { CaptureProvider, RerankProvider } from "@hh/ai";
-import { overDailyBudget } from "@/lib/ai-budget";
+import { fillUsage } from "@/lib/ai-budget";
 import { authenticate } from "@/lib/auth";
 import { handleCapture } from "@/lib/capture-handler";
-import { createCaptureProvider, createRerankProvider } from "@/lib/capture-provider";
+import { createCaptureProvider, createRerankProvider, reserveCallIn } from "@/lib/capture-provider";
 import { storeCapture } from "@/lib/captures";
 import { matchExercises, matchFoods } from "@/lib/match";
-import { recordUsage } from "@/lib/usage";
 
 // High-effort reading of a photo can take a while; allow up to a minute.
 export const maxDuration = 60;
@@ -31,8 +30,8 @@ function rerankProvider(): RerankProvider {
 export async function POST(request: Request) {
   return handleCapture(request, {
     authenticate,
-    recordUsage,
-    overBudget: overDailyBudget,
+    reserveCall: reserveCallIn(providerEnv()),
+    fillUsage,
     match: matchFoods,
     matchExercises,
     storeCapture,
