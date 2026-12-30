@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { dayMicronutrients, dvPercent, MICRONUTRIENTS, type FoodMicronutrients } from "./micronutrients";
+import {
+  dayMicronutrients,
+  dvPercent,
+  isPossiblePer100,
+  MICRONUTRIENTS,
+  micronutrientsPer100,
+  STORED_MICRONUTRIENTS,
+  type FoodMicronutrients,
+} from "./micronutrients";
 
 const food = (id: string, per_100: Record<string, number> | null, more: Partial<FoodMicronutrients> = {}): FoodMicronutrients => ({
   id,
@@ -68,5 +76,48 @@ describe("dvPercent", () => {
     expect(dvPercent(calcium, 325)).toBe(25);
     expect(dvPercent(calcium, 2600)).toBe(200);
     expect(dvPercent(calcium, 0)).toBe(0);
+  });
+});
+
+describe("STORED_MICRONUTRIENTS", () => {
+  it("has every one that foods has no column for", () => {
+    const keys = STORED_MICRONUTRIENTS.map(({ key }) => key);
+    expect(keys).toHaveLength(MICRONUTRIENTS.length - 3);
+    expect(keys).toContain("cholesterol_mg");
+    for (const key of ["sodium_mg", "fiber_g", "saturated_fat_g"]) expect(keys).not.toContain(key);
+  });
+
+  it("has keys the database accepts", () => {
+    // food_nutrients_valid in the food_nutrients_own_foods migration.
+    for (const { key } of STORED_MICRONUTRIENTS) expect(key).toMatch(/^[a-z][a-z0-9_]{0,40}_(mg|mcg)$/);
+  });
+});
+
+describe("micronutrientsPer100", () => {
+  it("converts what a label states per serving", () => {
+    expect(micronutrientsPer100({ calcium_mg: 260, iron_mg: 8, vitamin_d_mcg: 2 }, 55)).toEqual({
+      calcium_mg: 472.727,
+      iron_mg: 14.545,
+      vitamin_d_mcg: 3.636,
+    });
+  });
+
+  it("keeps a printed 0, and leaves out what is not known", () => {
+    expect(micronutrientsPer100({ vitamin_d_mcg: 0 }, 28)).toEqual({ vitamin_d_mcg: 0 });
+    expect(micronutrientsPer100({}, 28)).toEqual({});
+  });
+});
+
+describe("isPossiblePer100", () => {
+  it("refuses a nutrient that weighs more than its food, in that nutrient's own unit", () => {
+    expect(isPossiblePer100("calcium_mg", 100_000)).toBe(true);
+    expect(isPossiblePer100("calcium_mg", 100_001)).toBe(false);
+    expect(isPossiblePer100("vitamin_b12_mcg", 333_333)).toBe(true);
+    expect(isPossiblePer100("vitamin_b12_mcg", 100_000_001)).toBe(false);
+  });
+
+  it("refuses what is not an amount", () => {
+    for (const value of [-0.1, Number.NaN, Number.POSITIVE_INFINITY]) expect(isPossiblePer100("iron_mg", value)).toBe(false);
+    expect(isPossiblePer100("iron_mg", 0)).toBe(true);
   });
 });

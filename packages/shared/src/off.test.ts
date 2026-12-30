@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { foodFromOffProduct, isNormalizedBarcode, isStoreBarcode as functionIsStoreBarcode } from "../../../supabase/functions/barcode-lookup/off";
-import { isStoreBarcode } from "./index";
+import {
+  foodFromOffProduct,
+  isNormalizedBarcode,
+  isStoreBarcode as functionIsStoreBarcode,
+  nutrientsFromOffProduct,
+  OFF_NUTRIENTS,
+} from "../../../supabase/functions/barcode-lookup/off";
+import { isStoreBarcode, STORED_MICRONUTRIENTS } from "./index";
 
 const CODE = "0036000291452";
 
@@ -85,6 +91,51 @@ describe("foodFromOffProduct", () => {
     expect(foodFromOffProduct(CODE, product({}, { "energy-kcal_100g": 1200 }))).toBeNull();
     expect(foodFromOffProduct(CODE, product({}, { fat_100g: -1 }))).toBeNull();
     expect(foodFromOffProduct(CODE, product({}, { proteins_100g: 60, carbohydrates_100g: 60 }))).toBeNull();
+  });
+});
+
+describe("nutrientsFromOffProduct", () => {
+  const from = (nutriments: Record<string, unknown>) => nutrientsFromOffProduct(product({}, nutriments));
+
+  it("turns grams per 100 into each nutrient's own unit", () => {
+    // Almond milk with 450 mg calcium and 0.7 mg iron in 240 ml, as Open Food Facts lists it.
+    expect(
+      from({ calcium_100g: 0.1875, iron_100g: 0.000291666666666667, "vitamin-d_100g": 0.0000020833, potassium_100g: "0.0666666666666667" }),
+    ).toEqual({ calcium_mg: 187.5, iron_mg: 0.292, vitamin_d_mcg: 2.083, potassium_mg: 66.667 });
+  });
+
+  it("leaves out what is not listed: unknown, never 0", () => {
+    expect(from({})).toEqual({});
+    expect(from({ calcium_100g: "", iron_100g: null })).toEqual({});
+    for (const nothing of [null, undefined, {}, { nutriments: null }]) expect(nutrientsFromOffProduct(nothing)).toEqual({});
+  });
+
+  it("believes a 0 only for what every US label prints", () => {
+    const zeros = Object.fromEntries(OFF_NUTRIENTS.map(({ off }) => [`${off}_100g`, 0]));
+    expect(from(zeros)).toEqual({ vitamin_d_mcg: 0, calcium_mg: 0, iron_mg: 0, potassium_mg: 0, cholesterol_mg: 0 });
+  });
+
+  it("makes a value no food has unknown, such as milligrams entered as grams", () => {
+    expect(from({ calcium_100g: 50, iron_100g: 2, "vitamin-d_100g": 0.0025, zinc_100g: -0.001, magnesium_100g: 0.05 })).toEqual({ magnesium_mg: 50 });
+  });
+
+  it("keeps the richest real foods", () => {
+    // Nutritional yeast, cod liver oil's vitamin D, and Brazil nuts.
+    expect(from({ "vitamin-b1_100g": 0.06, "vitamin-d_100g": 0.00025, selenium_100g: 0.001917 })).toEqual({
+      thiamin_mg: 60,
+      vitamin_d_mcg: 250,
+      selenium_mcg: 1917,
+    });
+  });
+
+  it("does not take vitamins A and C, which it may have worked out from outdated Daily Values", () => {
+    expect(from({ "vitamin-a_100g": 0.00015, "vitamin-c_100g": 0.006 })).toEqual({});
+  });
+
+  it("knows the same nutrients and Daily Values as the app (off.ts cannot import them)", () => {
+    const theirs = OFF_NUTRIENTS.map(({ key, dailyValue }) => ({ key, dailyValue }));
+    const ours = STORED_MICRONUTRIENTS.filter(({ key }) => key !== "vitamin_a_mcg" && key !== "vitamin_c_mg");
+    expect(theirs).toEqual(ours.map(({ key, dailyValue }) => ({ key, dailyValue })));
   });
 });
 

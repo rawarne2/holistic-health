@@ -67,6 +67,26 @@ describe("readLabelWithGemini", () => {
     expect(parts[1].text).not.toContain("second photo");
   });
 
+  it("asks for the vitamins and minerals as printed, and returns them in the app's units", async () => {
+    const vitamins_and_minerals = [
+      { nutrient: "Calcium", amount: 260, unit: "mg", percent_dv: 20 },
+      { nutrient: "Vitamin C", amount: null, unit: null, percent_dv: 10 },
+    ];
+    const { client, generateContent } = fakeClient(ok({ text: JSON.stringify({ ...draft, vitamins_and_minerals }) }));
+    const result = await readLabelWithGemini(client, { label: labelPhoto });
+    expect(result.draft).toEqual({ ...draft, micronutrients: { calcium_mg: 260, vitamin_c_mg: 9 } });
+    const { systemInstruction, responseJsonSchema } = generateContent.mock.calls[0][0].config;
+    const { nutrient } = responseJsonSchema.properties.vitamins_and_minerals.items.properties;
+    expect(nutrient.enum).toEqual(expect.arrayContaining(["Vitamin D", "Calcium", "Iron", "Potassium", "Cholesterol"]));
+    expect(responseJsonSchema.properties.micronutrients).toBeUndefined();
+    expect(systemInstruction).toContain('"vitamins_and_minerals"');
+  });
+
+  it("still reads the label when the vitamins and minerals make no sense", async () => {
+    const { client } = fakeClient(ok({ text: JSON.stringify({ ...draft, vitamins_and_minerals: [{ nutrient: "Chromium" }] }) }));
+    await expect(readLabelWithGemini(client, { label: labelPhoto })).resolves.toMatchObject({ draft });
+  });
+
   it.each([
     ["not_a_label", ok({ text: JSON.stringify({ ...draft, is_nutrition_label: false }) })],
     ["truncated", ok({ candidates: [{ finishReason: "MAX_TOKENS" }] })],

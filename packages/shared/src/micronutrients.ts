@@ -1,4 +1,4 @@
-import type { ExtraPer100 } from "./food";
+import { per100Factor, type ExtraPer100 } from "./food";
 
 /**
  * The vitamins and minerals the app adds up, with USDA FoodData Central's nutrient ids and the FDA's Daily Values for
@@ -56,6 +56,32 @@ type MicronutrientInfo = {
 
 export type MicronutrientKey = (typeof MICRONUTRIENTS)[number]["key"];
 export type Micronutrient = MicronutrientInfo & { key: MicronutrientKey };
+
+type StoredMicronutrient = Exclude<(typeof MICRONUTRIENTS)[number], { column: string }>;
+export type StoredMicronutrientKey = StoredMicronutrient["key"];
+
+/** The ones in `food_nutrients`: all that `foods` has no column for. */
+export const STORED_MICRONUTRIENTS = MICRONUTRIENTS.filter((nutrient): nutrient is StoredMicronutrient => !("column" in nutrient));
+
+/** Amounts by nutrient, each in the unit its key ends with. One that is not there is unknown, which is not zero. */
+export type MicronutrientAmounts = Partial<Record<StoredMicronutrientKey, number>>;
+
+/** Micrograms in each unit. */
+export const MICROGRAMS = { g: 1e6, mg: 1e3, mcg: 1 } as const;
+
+const round3 = (value: number) => Math.round(value * 1000) / 1000;
+
+/** What a label states per serving, per 100 g or ml. Three decimals, since some are fractions of a milligram. */
+export function micronutrientsPer100(perServing: MicronutrientAmounts, servingAmount: number): MicronutrientAmounts {
+  const factor = per100Factor(servingAmount);
+  return Object.fromEntries(Object.entries(perServing).map(([key, amount]) => [key, round3(amount * factor)]));
+}
+
+/** Whether 100 g or ml of a food can hold this much: 0 or more, and no more than its own weight. The database checks the same. */
+export function isPossiblePer100(key: StoredMicronutrientKey, amount: number): boolean {
+  const micrograms = amount * (key.endsWith("_mcg") ? MICROGRAMS.mcg : MICROGRAMS.mg);
+  return micrograms >= 0 && micrograms <= 100 * MICROGRAMS.g;
+}
 
 /** What is known of a food per 100 g or ml. A nutrient that is not there is unknown, which is not zero. */
 export type FoodMicronutrients = Pick<ExtraPer100, ExtraColumn> & {

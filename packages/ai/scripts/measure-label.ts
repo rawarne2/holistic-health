@@ -25,7 +25,9 @@ try {
     model,
   );
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  for (const [field, value] of Object.entries(result.draft)) console.log(`${field.padEnd(24)} ${value ?? "(not read)"}`);
+  for (const [field, value] of Object.entries(result.draft)) {
+    console.log(`${field.padEnd(24)} ${typeof value === "object" && value ? JSON.stringify(value) : (value ?? "(not read)")}`);
+  }
   console.log(
     `\n${model}: ${seconds}s | tokens in/out ${result.usage.input_tokens}/${result.usage.output_tokens} | list-price cost $${estimateCostUsd(result.model, result.usage)?.toFixed(5) ?? "unknown"}`,
   );

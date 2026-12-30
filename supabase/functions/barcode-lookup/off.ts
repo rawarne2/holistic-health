@@ -131,3 +131,58 @@ export function foodFromOffProduct(barcode: string, product: unknown): OffMapped
     portion: { label: servingLabel, amount: servingAmount },
   };
 }
+
+/**
+ * The vitamins and minerals of `food_nutrients`, by their names on Open Food Facts. Copy of those in
+ * packages/shared/src/micronutrients.ts (this file cannot import); a test checks they agree.
+ *
+ * Vitamins A and C are left out: on US products Open Food Facts asks for them as % Daily Value, converts them with
+ * Daily Values from before 2016, and does not say so in its answer.
+ */
+export const OFF_NUTRIENTS: readonly { key: string; off: string; dailyValue: number; alwaysPrinted?: true }[] = [
+  { key: "vitamin_d_mcg", off: "vitamin-d", dailyValue: 20, alwaysPrinted: true },
+  { key: "vitamin_e_mg", off: "vitamin-e", dailyValue: 15 },
+  { key: "vitamin_k_mcg", off: "vitamin-k", dailyValue: 120 },
+  { key: "thiamin_mg", off: "vitamin-b1", dailyValue: 1.2 },
+  { key: "riboflavin_mg", off: "vitamin-b2", dailyValue: 1.3 },
+  { key: "niacin_mg", off: "vitamin-pp", dailyValue: 16 },
+  { key: "pantothenic_acid_mg", off: "pantothenic-acid", dailyValue: 5 },
+  { key: "vitamin_b6_mg", off: "vitamin-b6", dailyValue: 1.7 },
+  { key: "biotin_mcg", off: "biotin", dailyValue: 30 },
+  { key: "folate_mcg", off: "folates", dailyValue: 400 },
+  { key: "vitamin_b12_mcg", off: "vitamin-b12", dailyValue: 2.4 },
+  { key: "choline_mg", off: "choline", dailyValue: 550 },
+  { key: "calcium_mg", off: "calcium", dailyValue: 1300, alwaysPrinted: true },
+  { key: "iron_mg", off: "iron", dailyValue: 18, alwaysPrinted: true },
+  { key: "magnesium_mg", off: "magnesium", dailyValue: 420 },
+  { key: "phosphorus_mg", off: "phosphorus", dailyValue: 1250 },
+  { key: "potassium_mg", off: "potassium", dailyValue: 4700, alwaysPrinted: true },
+  { key: "zinc_mg", off: "zinc", dailyValue: 11 },
+  { key: "copper_mg", off: "copper", dailyValue: 0.9 },
+  { key: "manganese_mg", off: "manganese", dailyValue: 2.3 },
+  { key: "selenium_mcg", off: "selenium", dailyValue: 55 },
+  { key: "iodine_mcg", off: "iodine", dailyValue: 150 },
+  { key: "cholesterol_mg", off: "cholesterol", dailyValue: 300, alwaysPrinted: true },
+];
+
+/** More than this in 100 g or ml is a slip of a unit, such as milligrams entered as grams. */
+const MOST_DAILY_VALUES = 100;
+const MOST_GRAMS = 10;
+
+/**
+ * What a product lists of them per 100 g or ml, in each one's own unit. Open Food Facts gives `_100g` in grams for
+ * all of them. What is missing or implausible is left out, which means unknown.
+ */
+export function nutrientsFromOffProduct(product: unknown): Record<string, number> {
+  const per100: Record<string, number> = {};
+  if (!isObject(product) || !isObject(product.nutriments)) return per100;
+  for (const { key, off, dailyValue, alwaysPrinted } of OFF_NUTRIENTS) {
+    const grams = num(product.nutriments[`${off}_100g`]);
+    if (grams === null || grams < 0 || grams > MOST_GRAMS) continue;
+    // Products come with zeros for nutrients their label does not print, so only these zeros are real.
+    if (grams === 0 && !alwaysPrinted) continue;
+    const amount = grams * (key.endsWith("_mcg") ? 1e6 : 1e3);
+    if (amount <= MOST_DAILY_VALUES * dailyValue) per100[key] = Math.round(amount * 1000) / 1000;
+  }
+  return per100;
+}

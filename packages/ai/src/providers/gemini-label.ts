@@ -1,5 +1,5 @@
 import { ThinkingLevel, type Part } from "@google/genai";
-import { LabelDraftSchema, type LabelRequest } from "@hh/shared";
+import { labelDraftFromRead, LabelReadSchema, type LabelRequest } from "@hh/shared";
 import { z } from "zod";
 import { LabelFailedError, type LabelResult } from "../label";
 import { LABEL_SYSTEM_PROMPT } from "../prompts/label-system";
@@ -11,7 +11,7 @@ import { generateGeminiJson, type GeminiClient } from "./gemini-json";
 // labels is measured with `packages/ai/scripts/measure-label.ts` before relying on it.
 export const GEMINI_LABEL_MODEL = "gemini-3.5-flash-lite";
 
-const LABEL_JSON_SCHEMA = z.toJSONSchema(LabelDraftSchema);
+const LABEL_JSON_SCHEMA = z.toJSONSchema(LabelReadSchema);
 
 export async function readLabelWithGemini(
   client: GeminiClient,
@@ -38,10 +38,10 @@ export async function readLabelWithGemini(
   return readAnswer(model, result.usage, () => {
     if (result.outcome !== "ok") throw new LabelFailedError(result.outcome);
 
-    const parsed = LabelDraftSchema.safeParse(result.value);
-    if (!parsed.success) throw new LabelFailedError("unparseable");
-    if (!parsed.data.is_nutrition_label) throw new LabelFailedError("not_a_label");
+    const draft = labelDraftFromRead(result.value);
+    if (!draft) throw new LabelFailedError("unparseable");
+    if (!draft.is_nutrition_label) throw new LabelFailedError("not_a_label");
 
-    return { draft: parsed.data, model, usage: result.usage };
+    return { draft, model, usage: result.usage };
   });
 }
