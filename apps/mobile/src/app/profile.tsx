@@ -80,7 +80,25 @@ export default function ProfileScreen() {
           </ThemedView>
         ) : null}
         {switchCheckIns.error ? <ThemedText themeColor="danger">{switchCheckIns.error.message}</ThemedText> : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="About"
+          accessibilityHint="Opens the version, privacy policy, terms and credits"
+          onPress={() => router.push('/about')}>
+          <ThemedView type="backgroundElement" style={styles.card}>
+            <ThemedText>About</ThemedText>
+          </ThemedView>
+        </Pressable>
         <Button label="Sign out" kind="destructive" onPress={() => supabase.auth.signOut()} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Delete account"
+          accessibilityHint="Opens what is deleted. Nothing is deleted yet."
+          onPress={() => router.push('/delete-account')}>
+          <ThemedView type="backgroundElement" style={styles.card}>
+            <ThemedText themeColor="danger">Delete account</ThemedText>
+          </ThemedView>
+        </Pressable>
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
