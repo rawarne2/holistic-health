@@ -94,5 +94,9 @@ export const Spacing = {
 /** Corner radius of cards, fields and buttons. */
 export const Radius = { card: 16, control: 12, pill: 999 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+/**
+ * What a tab screen adds to `insets.bottom` to clear the tab bar. Nothing on iOS: the native tabs already count the
+ * bar in the insets of the screens inside them.
+ */
+export const BottomTabInset = Platform.select({ ios: 0, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

@@ -231,7 +231,7 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
   return (
     <ScrollView
       style={styles.scroll}
-      // In a tab, the tab bar sits on top of the home-indicator area, so clear both, and the workout bar when it shows.
+      // In a tab, clear the tab bar, and the workout bar when it shows.
       // In the history modal none of those bars is drawn, so only the home indicator needs clearing.
       contentContainerStyle={[
         styles.scrollContent,

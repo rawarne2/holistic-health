@@ -16,7 +16,7 @@ export const TRAY_BAR_HEIGHT = 20 + 2 * Spacing.three;
 /** How far the bar sits above the bottom of the screen. */
 export function useTrayBarBottom(): number {
   const insets = useSafeAreaInsets();
-  // The tab bar is BottomTabInset tall and sits on top of the home-indicator area (insets.bottom); float a small gap above both.
+  // Together these clear the tab bar; float a small gap above it.
   return insets.bottom + BottomTabInset + Spacing.two;
 }
 
