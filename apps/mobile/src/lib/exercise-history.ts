@@ -47,6 +47,8 @@ export type ExerciseHistory = {
 
 /** Every workout with an exercise in the last twelve months, or null when there is no such exercise. */
 async function exerciseHistory(id: string): Promise<ExerciseHistory | null> {
+  // A link can open the screen without an id, or with anything in its place.
+  if (!z.guid().safeParse(id).success) return null;
   const from = yearAgo(new Date()).toISOString();
   const [exercise, rows] = await Promise.all([
     supabase.from('exercises').select('name, kind').eq('id', id).maybeSingle(),
