@@ -3,7 +3,7 @@ export type UsdaFood = {
   dataType?: string;
   fdcId?: number;
   description?: string;
-  foodNutrients?: { nutrient?: { id?: number }; amount?: number | null }[];
+  foodNutrients?: { nutrient?: { id?: number; unitName?: string }; amount?: number | null }[];
   foodPortions?: {
     sequenceNumber?: number;
     amount?: number;
