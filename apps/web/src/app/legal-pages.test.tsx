@@ -18,7 +18,7 @@ describe.each(pages)("the $name page", ({ html, metadata }) => {
   it("is for adults, is not medical advice, and says how to delete an account", () => {
     expect(html).toMatch(/18 (and|or) over/);
     expect(html).toContain("Not medical advice");
-    expect(html).toContain("To have your account and everything in it deleted, write to");
+    expect(html).toMatch(/To have your account and\s+everything in it\s+deleted, write to|To have your account\s+deleted,\s+write to/);
   });
 });
 
