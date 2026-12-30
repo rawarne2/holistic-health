@@ -6,10 +6,11 @@ import {
   dryFromCooked,
   INSTRUCTION_MAX,
   itemNutrients,
+  lastPortion,
   modeNames,
   nutrientsFor,
   parseCookedCups,
-  parsePortionLabel,
+  portionText,
   rememberEditedPortion,
   resolveCookedKind,
   trayItemFromFood,
@@ -68,7 +69,7 @@ export function trayItemAsFood(item: TrayItem): Food {
     source: item.numbersFrom === 'database' ? 'usda_sr_legacy' : 'manual',
     basis_unit: item.basisUnit,
     ...item.per100,
-    // No serving chip: the sheet already starts on the item's current label and amount.
+    // No serving: the sheet offers the item's current label and amount as a portion itself.
     serving_label: null,
     serving_amount: null,
     label_photo_path: null,
@@ -109,6 +110,12 @@ export function finishEdit(edited: TrayItem, original: TrayItem, edits: { name: 
 }
 
 type Initial = { amount: number; portionLabel: string | null; key?: string; enteredAs?: EnteredAs };
+
+/** The portion an `initial` amount was logged with, and how many; null for a cooked amount or a plain weight. */
+function startingPortion(initial: Initial | null, food: Food, own: Portion[]) {
+  if (!initial?.portionLabel || initial.enteredAs === 'cooked') return null;
+  return lastPortion(initial.portionLabel, initial.amount, food.basis_unit, own);
+}
 
 /** Editing a tray item: what the sheet needs beyond choosing a portion. */
 type Edit = {
@@ -268,14 +275,12 @@ function PortionForm({
         }
         return;
       }
-      // Preselect the portion the starting label names ("2 x 1 large"), so "How many" can be edited.
+      // Preselect the portion the starting label names ("3 large"), so "How many" can be edited.
       // The amount stays as it was: `untouched` below keeps it until something changes.
-      const parsed = initial.portionLabel ? parsePortionLabel(initial.portionLabel) : null;
-      const match =
-        parsed && portionChoices(food, portions.data ?? []).find((c) => c.label.toLowerCase() === parsed.portion.toLowerCase());
-      if (parsed && match) {
-        setPortion(match);
-        setQuantityText(String(parsed.quantity));
+      const last = startingPortion(initial, food, portionChoices(food, portions.data ?? []));
+      if (last) {
+        setPortion(last.portion);
+        setQuantityText(String(last.quantity));
       }
       return;
     }
@@ -289,7 +294,11 @@ function PortionForm({
     }
   }, [portions.data, food, initial, touched, cooking, kind]);
 
-  const choices = cooking && kind ? [cupPortion(kind)] : portionChoices(food, portions.data ?? []);
+  const own = portionChoices(food, portions.data ?? []);
+  const last = startingPortion(initial, food, own);
+  // The portion you last used comes first, unless the food already has it.
+  const asSold = last && !own.includes(last.portion) ? [last.portion, ...own] : own;
+  const choices = cooking && kind ? [cupPortion(kind)] : asSold;
   const quantity = Number.parseFloat(quantityText);
   const untouched = initial !== null && !touched;
   const shown = Number.parseFloat(amountText);
@@ -317,7 +326,9 @@ function PortionForm({
     setTouched(true);
     setTyping(null);
     setPortion(next);
-    setAmountText(trimNumber(next.amount * (Number.isFinite(quantity) && quantity > 0 ? quantity : 1)));
+    const count = quantity > 0 ? quantity : 1;
+    setQuantityText(String(count));
+    setAmountText(trimNumber(next.amount * count));
   }
 
   function changeQuantity(text: string) {
@@ -357,7 +368,8 @@ function PortionForm({
       const entry = portion && Number.isFinite(quantity) && quantity > 0 ? { cups: quantity } : { cookedAmount: shown };
       return trayItemFromFood(shownFood, amount, cookedEntryLabel(kind, entry, amount, food.basis_unit), key, 'cooked');
     }
-    const label = portion ? `${quantityText.trim() || '1'} x ${portion.label}` : `${trimNumber(amount)} ${food.basis_unit}`;
+    // With no usable count the amount is still the one shown, so the label says that instead.
+    const label = portion && quantity > 0 ? portionText(portion.label, quantity) : `${trimNumber(amount)} ${food.basis_unit}`;
     return trayItemFromFood(shownFood, amount, label, key, 'as_sold');
   }
 
@@ -532,6 +544,8 @@ function PortionForm({
                 onBlur={blurNumber}
                 keyboardType="decimal-pad"
                 editable={portion !== null && !modifying}
+                // So a tap and a digit replace the count.
+                selectTextOnFocus
                 accessibilityLabel="How many portions"
               />
             </View>
