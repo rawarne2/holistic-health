@@ -65,7 +65,7 @@ export function AnswersForm({ form, onChange, onChangeUnits, unitsNotSaved, onFo
 
   return (
     <View style={styles.form}>
-      <Question title="Goal">
+      <Question title="Weight goal">
         <View style={styles.chips}>
           {GoalSchema.options.map((goal) => (
             <Chip
@@ -93,7 +93,7 @@ export function AnswersForm({ form, onChange, onChangeUnits, unitsNotSaved, onFo
         </Question>
       ) : null}
 
-      <Question title="Sex" note="Only used by the formula.">
+      <Question title="Sex" note="Only used to estimate the calories you burn.">
         <View style={styles.chips}>
           {SexSchema.options.map((sex) => (
             <Chip

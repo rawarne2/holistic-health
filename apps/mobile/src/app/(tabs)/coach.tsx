@@ -34,11 +34,12 @@ import {
   type OutgoingMessage,
   type ThreadItem,
 } from '@/lib/coach-logic';
+import { GETTING_STARTED_KEY } from '@/lib/getting-started-logic';
 
 /** How often to look for a reply that is being written. */
 const POLL_MS = 2000;
-/** What is asked, suggested or shown only outside the quiet hours: check-ins, the weekly suggestion, and weight. */
-const QUIET_QUERIES = [['meals', 'check-in'], ['target-suggestion'], QUIET_HOURS_KEY];
+/** What is asked, suggested or shown only outside the quiet hours: check-ins, the weekly suggestion, setting targets, and weight. */
+const QUIET_QUERIES = [['meals', 'check-in'], ['target-suggestion'], GETTING_STARTED_KEY, QUIET_HOURS_KEY];
 
 /** One ongoing conversation with the coach, once you have allowed AI features. */
 export default function CoachScreen() {

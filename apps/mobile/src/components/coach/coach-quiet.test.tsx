@@ -40,8 +40,8 @@ const row = (over: Partial<CoachMessage>): CoachMessage => ({
 });
 const reply = (over: Partial<CoachMessage>) => row({ id: 'reply', role: 'coach', reply_to: 'question', ...over });
 
-/** What the other tabs know: a check-in question, a weekly suggestion, and that weight may be shown. */
-const OTHERS = [['meals', 'check-in', '2026-12-30'], ['target-suggestion', '2026-12-21'], ['quiet-hours']];
+/** What the other tabs know: a check-in question, a weekly suggestion, the first steps, and that weight may be shown. */
+const OTHERS = [['meals', 'check-in', '2026-12-30'], ['target-suggestion', '2026-12-21'], ['getting-started', 'me', '2026-12-30'], ['quiet-hours']];
 
 let screen: Screen;
 let client: QueryClient;
@@ -66,13 +66,13 @@ describe('a reply that arrives while another tab is open', () => {
   it('drops what the other tabs ask, suggest or show when it is a safety reply', async () => {
     mockRows = [reply({ content: 'Fixed reply', safety: 'eating_concern' }), row({})];
     await screen.wait(5000);
-    expect(OTHERS.map((queryKey) => client.getQueryData(queryKey))).toEqual([undefined, undefined, undefined]);
+    expect(OTHERS.map((queryKey) => client.getQueryData(queryKey))).toEqual(OTHERS.map(() => undefined));
   });
 
   it('leaves them alone when it is an ordinary reply', async () => {
     mockRows = [reply({ content: 'Ordinary reply' }), row({})];
     await screen.wait(5000);
-    expect(OTHERS.map((queryKey) => client.getQueryData(queryKey))).toEqual([{}, {}, {}]);
+    expect(OTHERS.map((queryKey) => client.getQueryData(queryKey))).toEqual(OTHERS.map(() => ({})));
   });
 
   it('is read out on coming back to the coach, not over the other tab', async () => {

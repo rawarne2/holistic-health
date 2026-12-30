@@ -158,7 +158,14 @@ function TargetsEditor({ saved, savedUnits }: EditorProps) {
       // The number pads have no Done key, so a drag closes them.
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets>
-      <ThemedText type="subtitle">Daily targets</ThemedText>
+      <View style={styles.title}>
+        <ThemedText type="subtitle">Daily targets</ThemedText>
+        {saved.length === 0 ? (
+          <ThemedText themeColor="textSecondary">
+            A few questions give you an estimate of calories, protein, carbs and fat for a day. You can change any number.
+          </ThemedText>
+        ) : null}
+      </View>
       <AnswersForm
         form={form}
         onChange={setForm}
@@ -202,4 +209,5 @@ function TargetsEditor({ saved, savedUnits }: EditorProps) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.four },
+  title: { gap: Spacing.two },
 });

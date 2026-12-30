@@ -28,13 +28,15 @@ type Props = {
   today: string;
   /** Today's workouts, to name the next session. */
   logged: LoggedWorkout[];
+  /** Told whether there is something to show, so Today can put less beside it. */
+  onShown?: (shown: boolean) => void;
 };
 
 /**
  * "Anything to log for food or training?", at most once a day, naming only the part that looks open. The rules are
  * `checkInFor` in @hh/shared. An answer is only remembered: it never changes the plan or the targets.
  */
-export function CheckInCard({ today, logged }: Props) {
+export function CheckInCard({ today, logged, onShown }: Props) {
   const queryClient = useQueryClient();
   const focused = useIsFocused();
   const now = useNow();
@@ -93,7 +95,12 @@ export function CheckInCard({ today, logged }: Props) {
   };
 
   const said = on.data && thanks && (!thanks.aboutFood || state.data?.quiet === false) ? thanks.text : null;
-  if (!said && (!asked || asked.isNew)) return null;
+  const shown = said !== null || (asked !== null && !asked.isNew);
+  useEffect(() => {
+    onShown?.(shown);
+    return () => onShown?.(false);
+  }, [shown, onShown]);
+  if (!shown) return null;
 
   const date = asked ? dayFromKey(asked.day) : null;
   const isToday = asked?.day === today;
