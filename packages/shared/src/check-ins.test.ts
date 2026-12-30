@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkInFor, nextSession, type CheckInInput, type CheckInRow, type LoggedDay } from "./check-ins";
+import { checkInFor, LATE_ENTRY_HOUR, nextSession, type CheckInInput, type CheckInRow, type LoggedDay } from "./check-ins";
 import { addDaysToKey, type PlanSession, type TrainingPlan } from "./plan";
 
 const session = (key: string, name: string, kind: PlanSession["kind"] = "workout"): PlanSession => ({ key, kind, name, distance: null, distance_unit: "mi", exercises: [] });
@@ -77,6 +77,11 @@ describe("checkInFor, the roadmap's six cases", () => {
     const rows = [row()];
     expect(names(ask({ rows, days: log({ day: YESTERDAY, mealHours: [8, 12], workouts: [] }) }))).toEqual({ day: YESTERDAY, food: true, training: ["Easy run"], isNew: false });
     expect(names(ask({ rows, days: log({ day: YESTERDAY, mealHours: [8, 12, 21], workouts: [] }) }))).toEqual({ day: YESTERDAY, food: false, training: ["Easy run"], isNew: false });
+  });
+
+  it("food logged at the time the question offers closes the food part", () => {
+    const rows = [row({ asks_training: false })];
+    expect(ask({ rows, days: log({ day: YESTERDAY, mealHours: [8, LATE_ENTRY_HOUR], workouts: [] }) })).toBeNull();
   });
 
   it("a confirmed missed meal is an answer about food only", () => {

@@ -1,6 +1,6 @@
-import { checkInFor, nextSession, type CheckIn } from '@hh/shared';
+import { checkInFor, LATE_ENTRY_HOUR, nextSession, type CheckIn } from '@hh/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,13 +10,17 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
 import { useAddFoodTo } from '@/hooks/use-add-food-to';
+import { useNow } from '@/hooks/use-now';
 import { answerCheckIn, checkInQuery, checkInsOnQuery, saveCheckIn, type CheckInAnswer } from '@/lib/check-ins';
-import { dayFromKey, dayName } from '@/lib/day';
+import { dayFromKey, dayKey, dayName } from '@/lib/day';
 import { loggedForPlan, planQuery } from '@/lib/plan';
 import type { LoggedWorkout } from '@/lib/workouts';
 
 const NOTHING_ALL_DAY =
   "Thanks for telling me. If that was a planned fast and you feel good, that's fine. If it wasn't planned, or you feel weak or unwell, have something easy to eat. If it keeps happening, a doctor can help.";
+
+/** What to say after an answer. `aboutFood` is kept back in the quiet hours after an eating concern. */
+type Thanks = { text: string; aboutFood: boolean };
 
 type Props = {
   /** Today, "YYYY-MM-DD". Give the component this as its `key` too. */
@@ -31,42 +35,64 @@ type Props = {
  */
 export function CheckInCard({ today, logged }: Props) {
   const queryClient = useQueryClient();
+  const focused = useIsFocused();
+  const now = useNow();
   const addFoodTo = useAddFoodTo();
   const on = useQuery(checkInsOnQuery);
   const plan = useQuery(planQuery);
   const state = useQuery({ ...checkInQuery(today), enabled: on.data === true });
   const refresh = () => queryClient.invalidateQueries({ queryKey: checkInQuery(today).queryKey });
   /** What to say after an answer, instead of the question. */
-  const [thanks, setThanks] = useState<string | null>(null);
+  const [thanks, setThanks] = useState<Thanks | null>(null);
 
-  // A workout saved or deleted meanwhile can close or reopen the training part.
+  // A workout saved or deleted meanwhile can close or reopen the training part. One saved for yesterday is not among
+  // `logged`, so look again on every return to this screen too.
   const workouts = logged.map((workout) => workout.id).join();
   useEffect(() => {
+    if (!focused) return;
     void queryClient.invalidateQueries({ queryKey: ['meals', 'check-in', today] });
-  }, [queryClient, today, workouts]);
+  }, [queryClient, today, workouts, focused]);
 
+  // Past midnight `today` is over until the screen moves on to the new day: nothing is asked for it any more.
   const asked: CheckIn | null =
-    on.data && plan.data && state.data ? checkInFor({ today, hour: new Date().getHours(), plan: plan.data, ...state.data }) : null;
+    on.data && plan.data && state.data && dayKey(now) === today
+      ? checkInFor({ today, hour: now.getHours(), plan: plan.data, ...state.data })
+      : null;
 
-  // Saved before it shows, so it counts as today's one question even if the app is closed now.
-  const save = useMutation({ mutationFn: saveCheckIn, onSettled: refresh });
+  // Saved before it shows, so it counts as today's one question even if the app is closed now. Only while this screen
+  // is in front: a question nobody could see would use up the day's.
   const saving = useRef(false);
+  const save = useMutation({
+    mutationFn: saveCheckIn,
+    // Not saved, so not asked: the next return to this screen tries again.
+    onError: () => {
+      saving.current = false;
+    },
+    onSettled: refresh,
+  });
   const isNew = asked?.isNew === true;
   useEffect(() => {
-    if (!isNew || !asked || saving.current) return;
+    if (!isNew || !focused || !asked || saving.current) return;
     saving.current = true;
     save.mutate({ asked_on: today, day: asked.day, asks_food: asked.food, asks_training: asked.sessions.length > 0 });
-    // Once for each time the app opens on this day: a failed save asks again next time.
+    // Not on every change to `asked`: what was open when it was asked is what is saved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isNew]);
+  }, [isNew, focused]);
 
-  const answer = useMutation({ mutationFn: (given: CheckInAnswer) => answerCheckIn(today, given), onSettled: refresh });
+  const answer = useMutation({
+    mutationFn: ({ given }: { given: CheckInAnswer; thanks?: Thanks }) => answerCheckIn(today, given),
+    onSuccess: (_, answered) => {
+      if (answered.thanks) setThanks(answered.thanks);
+    },
+    onSettled: refresh,
+  });
   const close = () => {
     setThanks(null);
-    if (asked) answer.mutate({ dismissed_at: new Date().toISOString() });
+    if (asked) answer.mutate({ given: { dismissed_at: new Date().toISOString() } });
   };
 
-  if (!thanks && (!asked || asked.isNew)) return null;
+  const said = on.data && thanks && (!thanks.aboutFood || state.data?.quiet === false) ? thanks.text : null;
+  if (!said && (!asked || asked.isNew)) return null;
 
   const date = asked ? dayFromKey(asked.day) : null;
   const isToday = asked?.day === today;
@@ -75,18 +101,18 @@ export function CheckInCard({ today, logged }: Props) {
   const parts = [food ? 'food' : null, sessions.length > 0 ? 'training' : null].filter(Boolean).join(' or ');
 
   function nothingToAdd() {
-    if (asked?.noFoodAtAll) setThanks(NOTHING_ALL_DAY);
-    answer.mutate({ food_answer: 'nothing_to_add' });
+    const thanks = asked?.noFoodAtAll ? { text: NOTHING_ALL_DAY, aboutFood: true } : undefined;
+    answer.mutate({ given: { food_answer: 'nothing_to_add' }, thanks });
   }
   function notThisTime() {
     const next = plan.data ? nextSession(plan.data, today, logged.map(loggedForPlan)) : null;
     const when = next && (next.day === today ? 'today' : `on ${dayName(dayFromKey(next.day))}`);
-    setThanks(`That's fine. Your plan stays as it is.${next ? ` Next up: ${next.session.name} ${when}.` : ''}`);
-    answer.mutate({ training_answer: 'not_this_time' });
+    const text = `That's fine. Your plan stays as it is.${next ? ` Next up: ${next.session.name} ${when}.` : ''}`;
+    answer.mutate({ given: { training_answer: 'not_this_time' }, thanks: { text, aboutFood: false } });
   }
   function stillPlanned() {
-    setThanks("Sounds good. Log it whenever you've done it.");
-    answer.mutate({ training_answer: 'still_planned' });
+    const text = "Sounds good. Log it whenever you've done it.";
+    answer.mutate({ given: { training_answer: 'still_planned' }, thanks: { text, aboutFood: false } });
   }
 
   return (
@@ -98,7 +124,7 @@ export function CheckInCard({ today, logged }: Props) {
         <IconButton icon="xmark" label="Close this question" onPress={close} />
       </View>
       {date ? <ThemedText type="small" themeColor="textSecondary">{isToday ? 'Today so far' : `Yesterday, ${dayName(date)}`}</ThemedText> : null}
-      {thanks ? <ThemedText accessibilityLiveRegion="polite">{thanks}</ThemedText> : null}
+      {said ? <ThemedText accessibilityLiveRegion="polite">{said}</ThemedText> : null}
 
       {food && date ? (
         <View style={styles.part}>
@@ -108,7 +134,7 @@ export function CheckInCard({ today, logged }: Props) {
           </ThemedText>
           <View style={styles.pair}>
             <View style={styles.grow}>
-              <Button label="Log food" onPress={() => (isToday ? router.navigate('/food') : addFoodTo(date))} />
+              <Button label="Log food" onPress={() => (isToday ? router.navigate('/food') : addFoodTo(date, { hour: LATE_ENTRY_HOUR }))} />
             </View>
             <View style={styles.grow}>
               <Button label="Nothing to add" kind="secondary" disabled={answer.isPending} onPress={nothingToAdd} />
