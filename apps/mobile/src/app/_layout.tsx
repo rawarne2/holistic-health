@@ -9,6 +9,7 @@ import { EarlierProvider, useEarlier } from '@/ctx/earlier';
 import { SessionProvider, useSession } from '@/ctx/session';
 import { TrayProvider, useTray } from '@/ctx/tray';
 import { WorkoutProvider, useWorkout } from '@/ctx/workout';
+import { removeExports } from '@/lib/export-file';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -16,6 +17,8 @@ const queryClient = new QueryClient();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  // A file of your data is still here when the app was closed on the export screen.
+  useEffect(removeExports, []);
   return (
     // Gesture Handler's gestures (the day swipe) only work inside this root view.
     <GestureHandlerRootView style={styles.root}>

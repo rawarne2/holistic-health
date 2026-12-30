@@ -59,8 +59,9 @@ export default function PrivacyPage() {
         <p>
           Your phone also keeps your sign-in (encrypted), a meal or workout you have not finished, copies of label photos it
           has shown, and copies of photos you took or chose in the app, until the phone clears them. A file you make with
-          Export my data is on your phone while that screen is open, and is removed when you leave it or next open it. The app
-          does not ask for your location, contacts, microphone or Apple Health.
+          Export my data is on your phone while that screen is open, and is removed when you leave it. If you close the app
+          there, it is removed the next time the app opens. The app does not ask for your location, contacts, microphone or
+          Apple Health.
         </p>
       </Section>
 

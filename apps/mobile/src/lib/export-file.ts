@@ -7,7 +7,7 @@ import { exportFileName, type ExportKind } from '@/lib/export-logic';
 /** A folder of its own in the app's cache, so removing exports can touch nothing else. */
 const folder = () => new Directory(Paths.cache, 'Export');
 
-/** Removes every exported file. What cannot be removed now is tried again when the export screen next opens. */
+/** Removes every exported file. What cannot be removed now is tried again when the app or the export screen next opens. */
 export function removeExports(): void {
   try {
     const exports = folder();
