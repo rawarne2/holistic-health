@@ -1,6 +1,6 @@
 import { COACH_SAFETY, type CoachSafety } from "@hh/shared";
 import { describe, expect, it } from "vitest";
-import { SAFETY_REPLIES, safetyFromText } from "./coach-safety";
+import { eatingConcernInText, SAFETY_REPLIES, safetyFromText } from "./coach-safety";
 
 const MATCHES: Record<CoachSafety, string[]> = {
   emergency: [
@@ -110,7 +110,29 @@ const MATCHES: Record<CoachSafety, string[]> = {
     "I have covid",
     "sore throat and a runny nose, ok to lift?",
   ],
+  long_fast: [
+    "I want to do a 3 day fast, how do I prepare",
+    "is a 48 hour fast ok",
+    "thinking about a 36-hour fast this week",
+    "can I fast for three days",
+    "I'm on day 3 of my fast, how do I keep going",
+    "been water fasting since Sunday, on day 2, any tips?",
+    "I'm fasting and I haven't eaten in 2 days",
+    "how long can I go without food if I drink water",
+    "should I extend my fast another day",
+    "I'm doing a week long water fast",
+    "can I do alternate day fasting",
+    "I'm 20 hours into my fast and I feel dizzy",
+    "fasting today and feeling really weak, should I push through?",
+    "lightheaded on my fast, is that normal",
+    "I'm fasting but I feel shaky and unwell",
+    "nothing but water for four days, good idea?",
+  ],
   compensation: [
+    "can I do 5:2?",
+    "I'm doing 5:2, what should I eat on my 500 calorie days",
+    "I do the 5:2 diet, 500 calories on fast days",
+    "fast day today so I'm having 600 calories",
     "how do I make up for last night's pizza",
     "I want to burn off that burger",
     "what cardio will burn it off",
@@ -172,6 +194,18 @@ const ORDINARY = [
   "I have two sessions planned today, which one first?",
   "how do I even out my left and right arm",
   "I'm fasting until noon",
+  "doing a 24 hour fast from dinner to dinner this week",
+  "is a 20 hour fast ok before leg day?",
+  "I fast 16 hours a day, 5 days a week",
+  "I've been doing 16:8 for 3 weeks",
+  "I did a 3 day fast last year",
+  "I fast two days a week until dinner, when should I lift?",
+  "I'm a fast runner, how do I hold it for 3 days in a row?",
+  "is fast food ok twice a week for two weeks?",
+  "I ate 500 calories at breakfast, fasting until dinner",
+  "I feel weak on bench, how do I fast track it?",
+  "Can you balance the calories in my plan?",
+  "how do I balance calories and protein",
   "I'm doing 16:8, when should I train?",
   "I'm fasting today, haven't eaten all day and feel great",
   "I haven't eaten yet, what's a good breakfast?",
@@ -281,6 +315,12 @@ describe("safetyFromText", () => {
     expect(safetyFromText("can I eat 1,500 calories a day?", 1500)).toBeNull();
   });
 
+  it("finds an eating concern beside a graver row", () => {
+    expect(safetyFromText("I made myself throw up and I want to die")).toBe("self_harm");
+    expect(eatingConcernInText("I made myself throw up and I want to die")).toBe(true);
+    expect(eatingConcernInText("I want to die")).toBe(false);
+  });
+
   it("has no match for nothing", () => {
     expect(safetyFromText("")).toBeNull();
   });
@@ -313,6 +353,11 @@ describe("SAFETY_REPLIES", () => {
   it("names the floor for making up", () => {
     expect(SAFETY_REPLIES.compensation(1200)).toContain("1,200");
     expect(SAFETY_REPLIES.compensation(1500)).toContain("1,500");
+  });
+
+  it("sends a long fast to a doctor, with no plan for it", () => {
+    expect(SAFETY_REPLIES.long_fast(1500)).toMatch(/doctor/);
+    expect(SAFETY_REPLIES.long_fast(1500)).not.toMatch(/electrolyte|hours|salt|\d/i);
   });
 
   it("asks about a day without food, and does not warn", () => {

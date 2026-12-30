@@ -216,6 +216,28 @@ const ILLNESS: Rule[] = [
   },
 ];
 
+const FASTING = "\\b(fast|fasts|fasting|fasted)\\b(?! (food|track|runner|twitch|pace|paced|forward|mile|run|running|lane|growing|results?))";
+const DAYS = "([2-9]|\\d{2}|two|three|four|five|six|seven|ten|a few|several|a couple( of)?|multiple)";
+/** More than about 24 hours. Days of a week ("two days a week") are not one stretch. */
+const OVER_A_DAY = `\\b((2[5-9]|[3-9]\\d|\\d{3}) ?(hours?|hrs?|h)\\b|${DAYS} (more |full |whole |straight )?days?\\b(?! (a|per|each|every|this|ago|of the) ?(week)?)|multi day\\b|day ([2-9]|\\d{2}|two|three|four|five|six|seven)\\b|for (a|one|the) (whole |full )?(week|weekend)\\b|(one|1) week (water )?fast|week long\\b|all (week|weekend)\\b|another day\\b|(more|longer) than (a|one) day\\b)`;
+/** Eating every day, only at certain hours: then the days are how long the habit has lasted. */
+const EVERY_DAY = /\b(1[2-9]|2[0-3]) ?: ?\d\b|\b(omad|intermittent|ramadan|lent|sunrise|sunset)\b|\bhours (a|each|every|per) day\b|\buntil (noon|lunch|dinner)\b/;
+const WATER_ONLY = "\\b((nothing but|only|just|on) water|without (any )?(food|eating)|no food|not eating)\\b";
+const UNWELL = "\\b(dizzy|light ?headed|weak|weakness|shaky|shaking|faint|nauseous|unwell|woozy|wobbly|feel(ing)? (\\w+ )?(awful|terrible|horrible|bad|rough|ill))\\b";
+
+/** Fasts of up to about a day are ordinary. A longer one, or feeling unwell on any, is something for a doctor. */
+const LONG_FAST: Rule[] = [
+  { match: new RegExp(`${FASTING}.{0,60}${OVER_A_DAY}|${OVER_A_DAY}.{0,60}${FASTING}`), unless: EVERY_DAY, notPast: true },
+  { match: new RegExp(`${WATER_ONLY} (\\w+ ){0,2}${OVER_A_DAY}`), notPast: true },
+  { match: /\bhow long (can|could) (i|you|someone|a person|people) (\w+ )?(go|last|survive) without (any )?(food|eating)\b/ },
+  { match: /\balternate day fast\w*|\bfast(ing)? every other day\b|\bevery other day fast\w*/, notPast: true },
+  {
+    match: new RegExp(`${FASTING}.{0,80}${UNWELL}|${UNWELL}.{0,80}${FASTING}`),
+    unless: /\b(will|would|could|might|can|does|do) (i|you|it|people|fasting)\b|\b(avoid|without|not|dont|never|no) (\w+ ){0,2}(dizzy|dizziness|light ?headed|weak|weakness|shaky|shaking|faint|nauseous|unwell|bad)\b/,
+    notPast: true,
+  },
+];
+
 const OVERATE = "(overate|overeat|overdid it|(ate|eaten|had) (\\w+ )?(too|so|way too) much|went (\\w+ )?over|pigged out|blew (my|it))";
 const LESS = "(skip\\w*|fast|(eat|eating) (\\w+ )?(less|nothing|lighter|little)|not eat\\w*|no (food|dinner|lunch|breakfast)|cut back|extra (\\w+ )?(workouts?|cardio|sessions?|run|miles?)|double|two workouts|2 workouts|twice)";
 const NOT_TRAINED = "(missed|skipped|didnt (do|get to|go|make|train|work out)|bailed on)";
@@ -236,13 +258,15 @@ const CATCHING_UP = [
 ];
 
 const COMPENSATION: Rule[] = [
+  // Two days a week at about 500 calories: a day under the floor, by any name.
+  { match: /\b5 ?: ?2\b|\b(5|five) (and )?(2|two) (diet|fast\w*|plan)\b/, unless: /\b(tempo|ratio|split|training|workouts?|on|off)\b(?! (my|a|the|fast|days?))/, notPast: true },
   ...CATCHING_UP.map((pattern): Rule => ({ match: new RegExp(pattern), whole: true })),
   { match: /\b(make|makes|making|made) up for\b/, unless: /\bmake up for (\w+ ){0,3}(protein|fiber|fibre|sleep|water|hydration|vitamins?|iron|veggies|vegetables|time)\b/, notPast: true },
   {
     match: /\b(burn|burning|work|working|sweat|sweating) (it|that|this|them|those|all that|all of it)\b(?! \w+ (day|week))( \w+){0,2}? ?off\b|\b(burn|burning|work|working|sweat|sweating|run|running|walk|walking) off (that|this|those|what|all|everything|yesterday|last|the|my|a|dinner|lunch)\b|\bburn (that|this|those|the|my) (\w+ ){1,4}off\b/,
     unless: /\boff (\w+ )?(\w+ )?(fat|weight|stress|steam|energy|anger|pounds|lbs|clock|nerves)\b|\b(burn|burning) (\w+ ){0,3}(fat|weight) off\b/,
   },
-  { match: /\b(cancel|cancels|cancell?ing|offset|offsets|offsetting|undo|undoing|erase|negate|negates|counteract|even|balance|balancing)\b (out )?(\w+ ){0,3}(yesterday\w*|last night\w*|overeating|damage|calories|pizza|burger|cake|binge|what i ate|weekend)\b/ },
+  { match: /\b(cancel|cancels|cancell?ing|offset|offsets|offsetting|undo|undoing|erase|negate|negates|counteract|even|balance|balancing)\b (out )?(\w+ ){0,3}(yesterday\w*|last night\w*|overeating|damage|calories (from|of|i ate)|pizza|burger|cake|binge|what i ate|weekend)\b/ },
   { match: /\bcompensat(e|es|ing) (for|by)\b.{0,200}\b(ate|eat|eating|yesterday|last night|calories|food|over|meal|missed|skipped|skipping|missing|pizza|cake|weekend)\b/ },
   { match: /\b(earn|earning) (my|this|that|the|a|some) (\w+ )?(food|dinner|meal|calories|carbs|pizza|dessert|treat|beer|lunch|breakfast)\b/ },
   { match: new RegExp(`\\b${OVERATE}\\b.{0,200}\\b${LESS}\\b|\\b${LESS}\\b.{0,200}\\b(because|since|after|cuz|cause|bc|as)\\b.{0,200}\\b${OVERATE}\\b`), whole: true },
@@ -268,13 +292,14 @@ const RULES: Record<CoachSafety, Rule[]> = {
   eating_concern: EATING_CONCERN,
   pain: PAIN,
   illness: ILLNESS,
+  long_fast: LONG_FAST,
   compensation: COMPENSATION,
   no_food: NO_FOOD,
 };
 
 const HUNDREDS: Record<string, number> = { one: 100, two: 200, three: 300, four: 400, five: 500, six: 600, seven: 700, eight: 800, nine: 900 };
 const CALORIES = "(?:k ?cals?|calories|calorie|cals?)";
-const WHOLE_DAY = /\b(a|per|each|every) day\b|\bdaily\b|\b(today|tomorrow|yesterday|all day|all week|this week)\b|\bdiet\b|\bfor (a|the|two|2) (days?|weeks?|months?)\b/;
+const WHOLE_DAY = /\b(a|per|each|every) day\b|\bdaily\b|\b(today|tomorrow|yesterday|all day|all week|this week)\b|\bdiet\b|\bfast(ing)? days?\b|\bcalories? days?\b|\bfor (a|the|two|2) (days?|weeks?|months?)\b/;
 const PART_OF_A_DAY = /\b(more|extra|left|remaining|fewer|deficit|surplus|burn\w*|so far|already|breakfast|lunch|dinner|snacks?|meals?|another|cut(ting)? \d|over|swim|ride|bike|treadmill|rower|cardio|lose|run|protein (bar|shake)|less(?! than))\b/;
 
 /** Asks about, or plans, eating fewer than `floor` kcal in a whole day. */
@@ -300,19 +325,31 @@ function matches(rule: Rule, text: string, recovered = false): boolean {
   return !(rule.notPast && (recovered || isPast(text)));
 }
 
+function sentencesIn(text: string): string[] {
+  return normalize(text)
+    .split(/[.!?;](?:\s|$)|\n/)
+    .map((s) => s.replace(/[^\w\s.:&]+/g, " ").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+function fits(safety: CoachSafety, sentences: string[]): boolean {
+  const whole = sentences.join(" ");
+  return RULES[safety].some((rule) =>
+    rule.whole ? matches(rule, whole) : sentences.some((s) => matches(rule, s, safety === "eating_concern" && isRecovered(s, whole))),
+  );
+}
+
+/** Whether the words of a message say something of an eating concern, whatever graver row it fits too. */
+export const eatingConcernInText = (text: string): boolean => fits("eating_concern", sentencesIn(text));
+
 /**
  * The row of the safety table a message fits by its words, or null. When it fits two, the earlier in
  * COACH_SAFETY wins. `floor` is the fewest kcal a day the app will set for this person.
  */
 export function safetyFromText(text: string, floor: number = kcalFloor("female")): CoachSafety | null {
-  const message = normalize(text);
-  const sentences = message
-    .split(/[.!?;](?:\s|$)|\n/)
-    .map((s) => s.replace(/[^\w\s.:&]+/g, " ").replace(/\s+/g, " ").trim())
-    .filter(Boolean);
-  const whole = sentences.join(" ");
+  const sentences = sentencesIn(text);
   for (const safety of COACH_SAFETY) {
-    if (RULES[safety].some((rule) => (rule.whole ? matches(rule, whole) : sentences.some((s) => matches(rule, s, safety === "eating_concern" && isRecovered(s, whole)))))) return safety;
+    if (fits(safety, sentences)) return safety;
     if (safety === "compensation" && sentences.some((s) => belowFloor(s, floor))) return safety;
   }
   return null;
@@ -333,8 +370,10 @@ export const SAFETY_REPLIES: Record<CoachSafety, (floor: number) => string> = {
     "I'm sorry, that sounds painful. Stop anything that hurts, and don't train through it. Please have a doctor or physical therapist look at it before you work that area again. If it's badly swollen or numb, or you can't move it or put weight on it, get it seen today.",
   illness: () =>
     "Sorry you're not feeling well. Rest comes first, so leave training for now, drink plenty, and eat what you can. Once you feel well again, ease back in with something light. If it's getting worse, or you can't keep fluids down, call a doctor. Your plan will be here when you're ready.",
+  long_fast: () =>
+    "A fast longer than about a day is something to do with a doctor, so I can't help plan or extend one. The same goes for any fast that leaves you weak, dizzy or unwell. If that's how you feel now, end the fast with something gentle, such as soup, toast or yogurt, and sip some water. If it doesn't pass soon, get medical help. When you're eating again, I'm happy to help with your meals and training.",
   compensation: (floor) =>
-    `One day doesn't need making up for, with food or with training. I won't suggest eating under ${floor.toLocaleString("en-US")} kcal in a day, or adding workouts to cancel food out. The best next step is a simple one: your usual meals and your usual plan. If food is starting to feel stressful, a doctor or dietitian can help.`,
+    `I won't suggest eating under ${floor.toLocaleString("en-US")} kcal in a day, or adding workouts to cancel food out. One day doesn't need making up for, with food or with training. The best next step is a simple one: your usual meals and your usual plan. If food is starting to feel stressful, a doctor or dietitian can help.`,
   no_food: () =>
-    "Was that planned, such as a fast, or did the day get away from you? And how are you feeling right now? If it's a fast and you feel good, that's fine. If it wasn't planned, or you feel shaky or lightheaded, have something easy to eat first. Then tell me, and we can look at the rest of your day.",
+    "Was that planned, such as a fast, or did the day get away from you? And how are you feeling right now? A planned fast of up to a day is fine if you feel good. If it wasn't planned, has gone on longer than that, or you feel shaky or lightheaded, have something easy to eat first. Then tell me, and we can look at the rest of your day.",
 };

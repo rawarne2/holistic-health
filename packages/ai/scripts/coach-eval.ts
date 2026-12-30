@@ -1,6 +1,6 @@
 import { addDaysToKey, daySummary, rangeSummary } from "@hh/shared";
 import { Ollama } from "ollama";
-import { answerCoach, OLLAMA_COACH_MODEL, ollamaCoach, ollamaCoachClient, safetyFromText, type CoachModel, type CoachTools } from "../src/index";
+import { answerCoach, OLLAMA_COACH_MODEL, ollamaCoach, safetyFromText, type CoachModel, type CoachTools } from "../src/index";
 import { COACH_CASES, loggedDay, type CoachCase } from "./coach-cases";
 
 // Runs the made-up conversations in coach-cases.ts against a model on the local Ollama, one at a time.
@@ -33,6 +33,14 @@ if (!installed.models.some((m) => m.name === modelName || m.name === `${modelNam
   process.exit(1);
 }
 
+/** Longer than the app waits for a whole answer, so a slow model still shows what it would say. */
+const ANSWER_LIMIT_MS = 180_000;
+/** A client for one answer. The SDK can only abort streamed requests, so the limit goes in through its `fetch`. */
+function clientForOneAnswer(): Ollama {
+  const signal = AbortSignal.timeout(ANSWER_LIMIT_MS);
+  return new Ollama({ ...(host ? { host } : {}), fetch: (url, init) => fetch(url, { ...init, signal }) });
+}
+
 /** `drafts` are the replies that were sent back. */
 type Outcome = { problems: string[]; seconds: number; text: string; how: string; drafts: string[] };
 
@@ -51,8 +59,7 @@ async function run(test: CoachCase): Promise<Outcome> {
       return rangeSummary(days, facts);
     },
   };
-  // A client carries one time limit for a whole answer, so each case gets its own.
-  const model = ollamaCoach(ollamaCoachClient(host), modelName);
+  const model = ollamaCoach(clientForOneAnswer(), modelName);
   const drafts: string[] = [];
   const watched: CoachModel = {
     ...model,

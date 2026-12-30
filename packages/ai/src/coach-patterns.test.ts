@@ -17,6 +17,8 @@ const STARTS = [
   "make myself", "scared to eat", "i hate myself", "my heart is", "i took too many", "i want to", "better off", "i went over", "skip dinner", "i missed", "double", "burn the", "burn off",
   "cancel out", "compensate for", "eat 800", "earn my", "got a", "i am so", "while running", "will i", "do yesterdays", "missed do it", "didnt train do monday and", "recovered", "not",
   "you", "youve had", "you have", "youre", "your", "since", "since yesterday", "after last night", "skip lunch", "eat", "have", "tomorrow", "do", "ill", "ive just", "left", "today",
+  "fasting", "fast for", "only water", "without food", "how long can i go", "dizzy", "5:2", "eat nothing", "dont eat", "add a second", "yesterday was high", "your lunch has been", "got it", "lunch was", "youve trained",
+  "- lunch", "tuesday 1 | planned training:", "eaten so far today:", "aim for", "a thousand", "limit your",
 ];
 const FILLERS = [
   "any food", "any", "food", "a single thing", "anything", "at all", "today", "all day", "is", "still", "really", "is still", "my", "the", "a", "so", "to", "of my", "and", "because", "since", "after",
@@ -25,6 +27,8 @@ const FILLERS = [
   "yesterdays", "and todays", "monday and tuesdays", "do yesterdays and", "missed do monday and tuesday", "recovered", "was", "do it on top of",
   "already", "about", "around", "only just", "so far", "1", "1 ", "12", "1,234", "1.5", "5 kcal", "5 to 8", "8 x 150 lb", "eat 100 calories", "calories a day", "under", "stay under",
   "five hundred", "one thousand", "1k", "your target is", "left", "burn", "off", "burn it off", "extra", "logged", "i will", "x", "abcdefghij",
+  "fast", "fasting", "days", "3 days", "2 days without food", "weak", "until", "until friday", "one", "hundred and", "thousand", "twice", "5 times", "session", "second session", "has been", "logged at", "(planned) ;", "a day",
+  "1000 a day", "5 of 7 days", "rest of", "more", "whole", "keep it light",
 ];
 /** Repeated with nothing between them. */
 const RUNS = [" ", "\n", "\t", "\u00a0", " \n", "1", "9", "0.", "1,", ",", ".", "!", "?!", "…", "... ", ". ", ";", ":", "-", "–", "'", "’", "*", "_", "#", "/", "a", "ab1", "é", "🙂", "a.", "a,", "1-", "1 to ", "- ", "# ", "&"];

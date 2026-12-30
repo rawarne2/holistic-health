@@ -15,12 +15,12 @@ describe("coachSystemPrompt", () => {
   });
 
   it("has no numbers at all when quiet", () => {
-    expect(coachSystemPrompt(null)).not.toMatch(/\d/);
+    expect(coachSystemPrompt({ plan: "Today: Push day" })).not.toMatch(/\d/);
   });
 
   it("leaves fasting to the person, but does not offer it when quiet", () => {
-    expect(coachSystemPrompt({ facts: "", floor: 1500 })).toContain("Fasting is the person's own choice");
-    expect(coachSystemPrompt(null)).not.toContain("Fasting is the person's own choice");
+    expect(coachSystemPrompt({ facts: "", floor: 1500 })).toMatch(/up to about 24 hours is the person's own choice.*longer.*doctor/i);
+    expect(coachSystemPrompt({ plan: "" })).not.toContain("own choice");
   });
 });
 

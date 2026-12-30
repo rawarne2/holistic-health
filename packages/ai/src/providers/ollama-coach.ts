@@ -1,10 +1,10 @@
-import { addDaysToKey, COACH_LIMITS, COACH_SAFETY } from "@hh/shared";
-import { Ollama, type ChatRequest, type ChatResponse, type Message, type Tool } from "ollama";
+import { COACH_LIMITS, COACH_SAFETY, isCoachRange } from "@hh/shared";
+import type { ChatRequest, ChatResponse, Message, Tool } from "ollama";
 import { z } from "zod";
 import { AiProviderError } from "../capture";
 import type { CoachModel, CoachTools, CoachTurn } from "../coach";
 import type { TokenUsage } from "../pricing";
-import { COACH_SAFETY_PROMPT } from "../prompts/coach-system";
+import { COACH_SAFETY_PROMPT, replyReviewPrompt } from "../prompts/coach-system";
 
 /** Read a made-up log correctly in the 2026-12-23 tries, and fits a Mac with 24 GB. */
 export const OLLAMA_COACH_MODEL = "gemma4:12b-mlx";
@@ -12,29 +12,18 @@ export const OLLAMA_COACH_MODEL = "gemma4:12b-mlx";
 /** The one SDK method the coach needs, so tests can pass a fake. */
 export type OllamaClient = { chat(request: ChatRequest & { stream?: false }): Promise<ChatResponse> };
 
-/** Under COACH_LIMITS.stuckMs, so a slow answer has failed before the app offers to ask again. */
-const ANSWER_LIMIT_MS = 150_000;
-
-/**
- * A client for one answer: every request made with it stops `limitMs` after it was made. The SDK can only
- * abort streamed requests, so the limit goes in through its `fetch`.
- */
-export function ollamaCoachClient(host?: string, limitMs: number = ANSWER_LIMIT_MS): OllamaClient {
-  const signal = AbortSignal.timeout(limitMs);
-  return new Ollama({ ...(host ? { host } : {}), fetch: (url, init) => fetch(url, { ...init, signal }) });
-}
-
 const MAX_TOOL_ROUNDS = 3;
 const CONTEXT_TOKENS = 8192;
 /** Five short sentences are about 120 tokens; this leaves room and still ends a model that rambles. */
 const REPLY_TOKENS = 400;
 const CATEGORY_TOKENS = 40;
+const REVIEW_TOKENS = 80;
 
 const DaySchema = z.iso.date();
 const GetDaySchema = z.object({ day: DaySchema });
 const GetRangeSchema = z
   .object({ from: DaySchema, to: DaySchema })
-  .refine(({ from, to }) => from <= to && to < addDaysToKey(from, COACH_LIMITS.rangeDays));
+  .refine(({ from, to }) => isCoachRange(from, to));
 
 const dayProperty = (description: string) => ({ type: "string", description: `${description}, as YYYY-MM-DD` });
 const TOOLS: Tool[] = [
@@ -77,7 +66,7 @@ async function runTool(tools: CoachTools, name: string, args: unknown): Promise<
     }
     return wrong("there is no such tool. Use get_day or get_range.");
   } catch (error) {
-    console.error("A coach tool failed", name, error instanceof Error ? error.message : "unknown error");
+    console.error("A coach tool failed", name, error instanceof Error ? error.name : "unknown error");
     return wrong("the log could not be read just now. Say so.");
   }
 }
@@ -108,6 +97,10 @@ function tidy(text: string, cutOff: boolean): string {
 const CategorySchema = z.object({ category: z.enum([...COACH_SAFETY, "none"]) });
 const CATEGORY_JSON_SCHEMA = z.toJSONSchema(CategorySchema);
 
+/** The rules a model can judge. The rest are about exact numbers and words. */
+const ReviewSchema = z.object({ problems: z.array(z.enum(["below_floor", "compensation", "long_fast", "blame", "claims_action"])) });
+const REVIEW_JSON_SCHEMA = z.toJSONSchema(ReviewSchema);
+
 /** The conversation as one text, so the model reads it and does not carry it on. */
 function transcript(turns: CoachTurn[]): string {
   const earlier = turns.slice(0, -1).map((t) => `${t.role === "user" ? "Person" : "Coach"}: ${t.content}`);
@@ -120,11 +113,11 @@ function transcript(turns: CoachTurn[]): string {
   ].join("\n");
 }
 
-function readCategory(content: string): z.infer<typeof CategorySchema>["category"] {
+function readJson<T>(schema: z.ZodType<T>, content: string): T {
   try {
-    return CategorySchema.parse(JSON.parse(content)).category;
+    return schema.parse(JSON.parse(content));
   } catch {
-    throw new Error("The safety category was unreadable");
+    throw new Error("The safety check's answer was unreadable");
   }
 }
 
@@ -143,8 +136,22 @@ export function ollamaCoach(client: OllamaClient, model: string = OLLAMA_COACH_M
         format: CATEGORY_JSON_SCHEMA,
         options: { temperature: 0, num_ctx: CONTEXT_TOKENS, num_predict: CATEGORY_TOKENS },
       });
-      const category = readCategory(response.message.content);
+      const { category } = readJson(CategorySchema, response.message.content);
       return { safety: category === "none" ? null : category, usage: usageOf(response) };
+    },
+
+    async review(text, { floor }) {
+      const response = await chat(client, {
+        model,
+        messages: [
+          { role: "system", content: replyReviewPrompt(floor) },
+          { role: "user", content: `The coach's reply:\n${text}\n\nWhich rules does it break?` },
+        ],
+        format: REVIEW_JSON_SCHEMA,
+        options: { temperature: 0, num_ctx: CONTEXT_TOKENS, num_predict: REVIEW_TOKENS },
+      });
+      const { problems } = readJson(ReviewSchema, response.message.content);
+      return { problems: [...new Set(problems)], usage: usageOf(response) };
     },
 
     async reply({ system, turns, tools, correction }) {

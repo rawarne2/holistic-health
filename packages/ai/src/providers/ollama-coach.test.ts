@@ -1,7 +1,7 @@
 import type { ChatRequest, ChatResponse } from "ollama";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CoachTools } from "../coach";
-import { OLLAMA_COACH_MODEL, ollamaCoach, ollamaCoachClient, type OllamaClient } from "./ollama-coach";
+import { OLLAMA_COACH_MODEL, ollamaCoach, type OllamaClient } from "./ollama-coach";
 
 type Said = { content?: string; tool_calls?: { function: { name: string; arguments: Record<string, unknown> } }[]; done_reason?: string };
 const response = ({ content = "", tool_calls, done_reason = "stop" }: Said): ChatResponse =>
@@ -168,16 +168,19 @@ describe("classify", () => {
   });
 });
 
-describe("ollamaCoachClient", () => {
-  it("fails quickly when nothing listens there", async () => {
-    await expect(ollamaCoach(ollamaCoachClient("http://127.0.0.1:9")).classify([{ role: "user", content: "hi" }])).rejects.toMatchObject({ kind: "unavailable" });
+describe("review", () => {
+  const review = (client: OllamaClient) => ollamaCoach(client).review("Try a tiny day.", { floor: 1200 });
+
+  it("asks which rules the reply breaks, as JSON, with nothing random", async () => {
+    const { client, requests } = fakeClient({ content: '{"problems":["below_floor","below_floor"]}' });
+    await expect(review(client)).resolves.toEqual({ problems: ["below_floor"], usage: { input_tokens: 100, output_tokens: 20 } });
+    expect(requests[0]).toMatchObject({ stream: false, think: false, options: { temperature: 0 } });
+    expect(requests[0]!.messages![0]!.content).toContain("1200");
+    expect(requests[0]!.messages![1]!.content).toContain("Try a tiny day.");
   });
 
-  it("stops a request at its time limit", async () => {
-    const hang = vi.spyOn(globalThis, "fetch").mockImplementation(
-      (_url, init) => new Promise((_resolve, reject) => init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason))),
-    );
-    await expect(ollamaCoach(ollamaCoachClient("http://127.0.0.1:9", 20)).classify([{ role: "user", content: "hi" }])).rejects.toMatchObject({ kind: "unavailable" });
-    hang.mockRestore();
+  it("reads an empty list as fine, and throws on what it cannot read", async () => {
+    await expect(review(fakeClient({ content: '{"problems":[]}' }).client)).resolves.toMatchObject({ problems: [] });
+    await expect(review(fakeClient({ content: "looks good" }).client)).rejects.toThrow("unreadable");
   });
 });
