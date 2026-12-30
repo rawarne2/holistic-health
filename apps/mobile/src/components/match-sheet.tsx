@@ -1,14 +1,15 @@
 import type { Food, MatchCandidate, TrayItem } from '@hh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
+import { Modal, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FoodRow } from '@/components/food-row';
+import { SearchField } from '@/components/search-field';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import { foodPortions, searchFoods } from '@/lib/foods';
 import { useDebounced } from '@/lib/use-debounced';
 
@@ -28,7 +29,6 @@ export function MatchSheet({ item, onClose, onPick }: Props) {
 }
 
 function MatchSheetBody({ item, onClose, onPick }: { item: TrayItem } & Omit<Props, 'item'>) {
-  const theme = useTheme();
   const [query, setQuery] = useState('');
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,27 +78,16 @@ function MatchSheetBody({ item, onClose, onPick }: { item: TrayItem } & Omit<Pro
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Pressable accessibilityRole="button" onPress={close}>
-            <ThemedText type="linkPrimary">Close</ThemedText>
-          </Pressable>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+        <SheetHeader onClose={close} />
+        <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <ThemedText type="subtitle">Match “{item.name}”</ThemedText>
           {candidates.length > 0 ? <ThemedText type="smallBold">Best matches</ThemedText> : null}
           {candidates.map((food) => (
             <FoodRow key={food.id} food={food} onPress={() => pick(food)} />
           ))}
           <ThemedText type="smallBold">Search all foods</ThemedText>
-          <TextInput
-            style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search foods"
-            placeholderTextColor={theme.textSecondary}
-            accessibilityLabel="Search foods"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
+          <SearchField label="Search foods" value={query} onChangeText={setQuery} />
           {error ? <ThemedText themeColor="danger">{error}</ThemedText> : null}
           {(results.data ?? []).map((food) => (
             <FoodRow key={food.id} food={food} onPress={() => void pickFood(food)} />
@@ -115,6 +104,5 @@ function MatchSheetBody({ item, onClose, onPick }: { item: TrayItem } & Omit<Pro
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.three },
-  input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
+  content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three },
 });

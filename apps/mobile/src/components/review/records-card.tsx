@@ -3,9 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { TextLink } from '@/components/workout/exercise-choices';
 import { Radius, Spacing } from '@/constants/theme';
 import { dayName } from '@/lib/day';
 import { displayName } from '@/lib/exercise-name';
@@ -45,10 +45,10 @@ export function RecordsCard() {
               {dayName(new Date(at))}
             </ThemedText>
           </View>
-          <ThemedText type="smallBold">{recordText(exercise.kind, best)}</ThemedText>
+          <ThemedText type="smallBold" style={styles.best}>{recordText(exercise.kind, best)}</ThemedText>
         </View>
       ))}
-      {!all && found.length > SHOWN ? <Button label={`Show all ${found.length}`} kind="secondary" onPress={() => setAll(true)} /> : null}
+      {!all && found.length > SHOWN ? <TextLink label={`Show all ${found.length}`} onPress={() => setAll(true)} /> : null}
     </ThemedView>
   );
 }
@@ -57,4 +57,5 @@ const styles = StyleSheet.create({
   card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.three },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   name: { flexShrink: 1 },
+  best: { fontSize: 16, lineHeight: 24, fontVariant: ['tabular-nums'] },
 });

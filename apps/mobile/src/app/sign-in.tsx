@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SymbolView } from 'expo-symbols';
-import { KeyboardAvoidingView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -73,8 +73,13 @@ export default function SignInScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView behavior="padding" style={styles.content}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets>
           <View style={styles.brand}>
             <ThemedView type="accent" style={styles.mark}>
               <SymbolView name={{ ios: 'heart.fill', android: 'favorite', web: 'favorite' }} size={28} tintColor={theme.onAccent} />
@@ -146,7 +151,7 @@ export default function SignInScreen() {
             disabled={disabled}
             onPress={() => void (creating ? createAccount() : signIn())}
           />
-        </KeyboardAvoidingView>
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -155,14 +160,14 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { flex: 1, padding: Spacing.four, paddingTop: Spacing.six, gap: Spacing.four },
+  content: { padding: Spacing.four, paddingTop: Spacing.six, gap: Spacing.four },
   brand: { gap: Spacing.two },
   mark: { width: 56, height: 56, borderRadius: Radius.card, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.two },
-  modes: { flexDirection: 'row', gap: Spacing.two },
+  modes: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   form: { borderRadius: Radius.card, paddingHorizontal: Spacing.three },
   field: { paddingVertical: Spacing.two, gap: Spacing.half },
   divided: { borderTopWidth: StyleSheet.hairlineWidth },
-  input: { fontSize: 17, height: 32, padding: 0 },
+  input: { fontSize: 17, minHeight: 32, padding: 0 },
   passwordRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   passwordInput: { flex: 1 },
 });

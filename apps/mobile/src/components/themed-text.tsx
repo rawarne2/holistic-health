@@ -13,7 +13,9 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
 
   // Links default to the accent color; themeColor still wins.
   const color = theme[themeColor ?? (type === 'linkPrimary' ? 'accent' : 'text')];
-  return <Text style={[styles[type], { color }, style]} {...rest} />;
+  // VoiceOver can jump from title to title.
+  const role = type === 'subtitle' || type === 'heading' ? 'header' : undefined;
+  return <Text accessibilityRole={role} style={[styles[type], { color }, style]} {...rest} />;
 }
 
 const styles = StyleSheet.create({

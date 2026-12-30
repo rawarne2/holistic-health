@@ -4,12 +4,14 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { ButtonRow } from '@/components/button-row';
 import { FoodForm, fieldsToCheck, formTextFromLabel, type FoodFormValues } from '@/components/food-form';
 import { PortionSheet } from '@/components/portion-sheet';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -86,12 +88,16 @@ export default function LabelScanScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+        <SheetHeader
+          label={review ? 'Back to photos' : 'Cancel'}
+          onClose={() => (review ? setReview(null) : router.back())}
+        />
         <KeyboardAvoidingView behavior="padding" style={styles.safeArea}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <Pressable accessibilityRole="button" onPress={() => (review ? setReview(null) : router.back())}>
-              <ThemedText type="linkPrimary">{review ? 'Back to photos' : 'Cancel'}</ThemedText>
-            </Pressable>
+          <ScrollView
+            contentInsetAdjustmentBehavior="automatic"
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled">
 
             {review === null ? (
               <>
@@ -189,14 +195,10 @@ function PhotoSlot({ title, photo, onCamera, onLibrary, onRemove }: PhotoSlotPro
     <ThemedView type="backgroundElement" style={styles.slot}>
       <ThemedText type="smallBold">{title}</ThemedText>
       {photo ? <Image source={{ uri: photo.uri }} style={styles.thumbnail} contentFit="contain" accessibilityLabel={title} /> : null}
-      <View style={styles.slotButtons}>
-        <View style={styles.grow}>
-          <Button label={photo ? 'Retake' : 'Take photo'} onPress={onCamera} />
-        </View>
-        <View style={styles.grow}>
-          <Button label="Choose photo" onPress={onLibrary} />
-        </View>
-      </View>
+      <ButtonRow>
+        <Button label={photo ? 'Retake' : 'Take photo'} onPress={onCamera} />
+        <Button label="Choose photo" kind="secondary" onPress={onLibrary} />
+      </ButtonRow>
       {onRemove ? (
         <Button label="Remove photo" icon="trash" kind="destructive" onPress={onRemove} />
       ) : null}
@@ -207,9 +209,7 @@ function PhotoSlot({ title, photo, onCamera, onLibrary, onRemove }: PhotoSlotPro
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.three },
+  content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three },
   slot: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
   thumbnail: { width: '100%', height: 200, borderRadius: Spacing.two },
-  slotButtons: { flexDirection: 'row', gap: Spacing.two },
-  grow: { flex: 1 },
 });

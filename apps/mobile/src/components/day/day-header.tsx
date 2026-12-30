@@ -1,13 +1,14 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/icon-button';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
-import { addDays, clampToToday, dayTitle, isToday } from '@/lib/day';
+import { useTheme } from '@/hooks/use-theme';
+import { addDays, clampToToday, dayLine, dayTitle, isToday } from '@/lib/day';
 
 type Props = {
   /** The day on screen. Only its calendar day counts, never its time. */
@@ -19,17 +20,12 @@ type Props = {
 
 /** A day's title with ‹ and › to step a day, the calendar behind the title, and a Today button on any other day. */
 export function DayHeader({ date, onChangeDate, trailing }: Props) {
+  const theme = useTheme();
   const [choosing, setChoosing] = useState(false);
   const now = new Date();
   const onToday = isToday(date, now);
   const title = dayTitle(date, now);
-  // The full date above the title, e.g. "Tuesday, December 8" (with the year outside this year).
-  const dateLine = date.toLocaleDateString([], {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
-  });
+  const dateLine = dayLine(date, now);
 
   return (
     <View style={styles.row}>
@@ -86,10 +82,8 @@ export function DayHeader({ date, onChangeDate, trailing }: Props) {
 
       <Modal visible={choosing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setChoosing(false)}>
         <ThemedView style={styles.sheet}>
-          <SafeAreaView style={styles.sheetContent}>
-            <Pressable accessibilityRole="button" onPress={() => setChoosing(false)}>
-              <ThemedText type="linkPrimary">Close</ThemedText>
-            </Pressable>
+          <SheetHeader onClose={() => setChoosing(false)} />
+          <View style={styles.sheetContent}>
             <ThemedText type="subtitle">Choose a day</ThemedText>
             {/* iOS only for now: Android needs DateTimePickerAndroid.open before Android ships (pre-release checklist). */}
             <DateTimePicker
@@ -97,13 +91,14 @@ export function DayHeader({ date, onChangeDate, trailing }: Props) {
               value={date.getTime() > now.getTime() ? now : date}
               mode="date"
               display="inline"
+              accentColor={theme.accent}
               maximumDate={now}
               onValueChange={(_, picked) => {
                 setChoosing(false);
                 onChangeDate(clampToToday(picked));
               }}
             />
-          </SafeAreaView>
+          </View>
         </ThemedView>
       </Modal>
     </View>
@@ -118,5 +113,5 @@ const styles = StyleSheet.create({
   end: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   todayButton: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: Radius.pill },
   sheet: { flex: 1 },
-  sheetContent: { flex: 1, padding: Spacing.four, gap: Spacing.three },
+  sheetContent: { flex: 1, padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three },
 });

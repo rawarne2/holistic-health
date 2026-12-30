@@ -49,13 +49,23 @@ export function dayName(date: Date, now: Date = new Date()): string {
 }
 
 /**
- * "Today", "Yesterday", else e.g. "Tue, Dec 8" ("Mon, Dec 8, 2025" outside this year).
+ * "Today", "Yesterday", else e.g. "Dec 8" ("Dec 8, 2025" outside this year), with `dayLine` above it.
  * Always en-US, like the "Today" and "Yesterday" words around it.
  */
 export function dayTitle(date: Date, now: Date = new Date()): string {
   if (isSameDay(date, now)) return 'Today';
   if (isSameDay(date, addDays(now, -1))) return 'Yesterday';
-  return dayName(date, now);
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  });
+}
+
+/** What `dayTitle` leaves out: the full date of today and yesterday, or the weekday of a day titled by its date. */
+export function dayLine(date: Date, now: Date = new Date()): string {
+  const recent = isSameDay(date, now) || isSameDay(date, addDays(now, -1));
+  return date.toLocaleDateString('en-US', { weekday: 'long', ...(recent ? { month: 'long', day: 'numeric' } : {}) });
 }
 
 /** Noon on the local day a `dayKey` names, e.g. "2026-12-08". Throws on a malformed or impossible key. */

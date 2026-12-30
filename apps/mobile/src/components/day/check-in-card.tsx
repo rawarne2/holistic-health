@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { ButtonRow } from '@/components/button-row';
 import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -132,14 +133,10 @@ export function CheckInCard({ today, logged }: Props) {
             {asked?.noFoodAtAll ? 'There are no food entries. ' : 'There are no food entries after 2 PM. '}
             Add what you&apos;d like in your log, or leave it as it is.
           </ThemedText>
-          <View style={styles.pair}>
-            <View style={styles.grow}>
-              <Button label="Log food" onPress={() => (isToday ? router.navigate('/food') : addFoodTo(date, { hour: LATE_ENTRY_HOUR }))} />
-            </View>
-            <View style={styles.grow}>
-              <Button label="Nothing to add" kind="secondary" disabled={answer.isPending} onPress={nothingToAdd} />
-            </View>
-          </View>
+          <ButtonRow>
+            <Button label="Log food" onPress={() => (isToday ? router.navigate('/food') : addFoodTo(date, { hour: LATE_ENTRY_HOUR }))} />
+            <Button label="Nothing to add" kind="secondary" disabled={answer.isPending} onPress={nothingToAdd} />
+          </ButtonRow>
         </View>
       ) : null}
 
@@ -147,14 +144,10 @@ export function CheckInCard({ today, logged }: Props) {
         <View style={styles.part}>
           <ThemedText>{`${sessions.map((s) => s.session.name).join(' and ')} ${sessions.length === 1 ? 'was' : 'were'} planned.`}</ThemedText>
           <Button label="Log workout" onPress={() => router.push({ pathname: '/workout-edit', params: { date: asked.day } })} />
-          <View style={styles.pair}>
-            <View style={styles.grow}>
-              <Button label="Still planned" kind="secondary" disabled={answer.isPending} onPress={stillPlanned} />
-            </View>
-            <View style={styles.grow}>
-              <Button label="Not this time" kind="secondary" disabled={answer.isPending} onPress={notThisTime} />
-            </View>
-          </View>
+          <ButtonRow>
+            <Button label="Still planned" kind="secondary" disabled={answer.isPending} onPress={stillPlanned} />
+            <Button label="Not this time" kind="secondary" disabled={answer.isPending} onPress={notThisTime} />
+          </ButtonRow>
         </View>
       ) : null}
       {answer.error ? <ThemedText themeColor="danger">{answer.error.message}</ThemedText> : null}
@@ -164,8 +157,7 @@ export function CheckInCard({ today, logged }: Props) {
 
 const styles = StyleSheet.create({
   card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.two },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   grow: { flex: 1 },
   part: { gap: Spacing.two, paddingTop: Spacing.one },
-  pair: { flexDirection: 'row', gap: Spacing.two },
 });

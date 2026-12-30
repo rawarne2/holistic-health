@@ -3,11 +3,12 @@ import { useMutation } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { DraftView } from '@/components/draft-view';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -130,11 +131,13 @@ export default function CaptureScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Pressable accessibilityRole="button" onPress={close}>
-            <ThemedText type="linkPrimary">Close</ThemedText>
-          </Pressable>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+        <SheetHeader onClose={close} />
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets>
           {textMode ? (
             <>
               <ThemedText type="subtitle">Describe what you ate</ThemedText>
@@ -157,8 +160,14 @@ export default function CaptureScreen() {
             <>
               <ThemedText type="subtitle">Photo of meal</ThemedText>
               <ThemedText themeColor="textSecondary">Photograph a meal or a gym machine.</ThemedText>
-              <Button label="Take a photo" disabled={busy} onPress={() => captureFrom('camera')} />
-              <Button label="Choose a photo" disabled={busy} onPress={() => captureFrom('library')} />
+              <Button label="Take a photo" icon="camera" disabled={busy} onPress={() => captureFrom('camera')} />
+              <Button
+                label="Choose a photo"
+                icon="photo.on.rectangle"
+                kind="secondary"
+                disabled={busy}
+                onPress={() => captureFrom('library')}
+              />
             </>
           )}
 
@@ -208,7 +217,7 @@ export default function CaptureScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.three },
+  content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16, minHeight: 80, textAlignVertical: 'top' },
   workoutCard: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
 });

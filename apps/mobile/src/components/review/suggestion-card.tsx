@@ -62,7 +62,7 @@ export function SuggestionCard({ start, suggestion }: { start: string; suggestio
           accessibilityLabel={`${label}, from ${from} to ${to}${unit}`}
           style={styles.row}>
           <ThemedText>{label}</ThemedText>
-          <ThemedText type="smallBold">{`${grouped(from)} → ${grouped(to)}${unit}`}</ThemedText>
+          <ThemedText type="smallBold" style={styles.numbers}>{`${grouped(from)} → ${grouped(to)}${unit}`}</ThemedText>
         </View>
       ))}
       <View style={styles.actions}>
@@ -77,5 +77,6 @@ export function SuggestionCard({ start, suggestion }: { start: string; suggestio
 const styles = StyleSheet.create({
   card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.two },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: Spacing.one },
+  numbers: { fontSize: 16, lineHeight: 24, fontVariant: ['tabular-nums'] },
   actions: { gap: Spacing.two, paddingTop: Spacing.one },
 });

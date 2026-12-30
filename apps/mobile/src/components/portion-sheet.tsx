@@ -24,11 +24,13 @@ import {
 } from '@hh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Keyboard, Modal, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
+import { NutrientSummary } from '@/components/nutrient-summary';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -406,18 +408,16 @@ function PortionForm({
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+        <SheetHeader label="Cancel" onClose={onClose} />
         <ScrollView
           ref={scroll}
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           // The number pads have no Done key, so a drag closes them; the inset leaves room to scroll above them.
           keyboardDismissMode="on-drag"
           automaticallyAdjustKeyboardInsets>
-          <Pressable accessibilityRole="button" onPress={onClose}>
-            <ThemedText type="linkPrimary">Cancel</ThemedText>
-          </Pressable>
-
           {edit ? (
             <View style={styles.block}>
               <View style={styles.field}>
@@ -493,7 +493,7 @@ function PortionForm({
                   {modifyError ? <ThemedText themeColor="danger">{modifyError}</ThemedText> : null}
                 </>
               ) : (
-                <Button label="AI modify" kind="secondary" onPress={() => setModifyOpen(true)} />
+                <Button label="Change it with AI" icon="sparkles" kind="secondary" onPress={() => setModifyOpen(true)} />
               )}
             </View>
           ) : null}
@@ -525,7 +525,7 @@ function PortionForm({
                 How many
               </ThemedText>
               <TextInput
-                style={inputStyle}
+                style={[...inputStyle, portion === null ? styles.locked : null]}
                 value={quantityText}
                 onChangeText={changeQuantity}
                 onFocus={focusNumber}
@@ -593,17 +593,13 @@ function PortionForm({
               ) : null}
             </View>
           ) : (
-            <ThemedView type="backgroundElement" style={styles.summary}>
-              <ThemedText type="smallBold">{Math.round(nutrients.kcal)} kcal</ThemedText>
-              <ThemedText themeColor="textSecondary">
-                {nutrients.protein_g} g protein · {nutrients.carbs_g} g carbs · {nutrients.fat_g} g fat
-              </ThemedText>
+            <NutrientSummary nutrients={nutrients}>
               {cooking && names && valid ? (
                 <ThemedText type="small" themeColor="textSecondary">
                   Counted as {Math.round(amount)} {food.basis_unit} {names.asSold.toLowerCase()} from the label
                 </ThemedText>
               ) : null}
-            </ThemedView>
+            </NutrientSummary>
           )}
 
           <Button label={edit ? 'Save' : initial?.key ? 'Update' : 'Add'} disabled={!canSave} onPress={done} />
@@ -616,13 +612,14 @@ function PortionForm({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.four },
+  content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.four },
   block: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   fields: { flexDirection: 'row', gap: Spacing.three },
   field: { flex: 1, gap: Spacing.one },
   input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
-  summary: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
+  /** Waits for a portion to be chosen. */
+  locked: { opacity: 0.5 },
   numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   number: { flexBasis: '40%', flexGrow: 1, gap: Spacing.one },
   instruction: { minHeight: 80, textAlignVertical: 'top' },

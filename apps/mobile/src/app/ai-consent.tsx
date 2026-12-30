@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
@@ -47,13 +48,9 @@ export default function AiConsentScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <Pressable accessibilityRole="button" onPress={() => router.back()}>
-            <ThemedText type="linkPrimary">Close</ThemedText>
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={styles.content}>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
+        <SheetHeader onClose={() => router.back()} />
+        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
           <ThemedText type="subtitle">AI features</ThemedText>
           <ThemedText themeColor="textSecondary">
             {on ? 'AI features are on. This is what is sent, and where.' : 'Before you use them, this is what is sent, and where.'}
@@ -103,7 +100,6 @@ export default function AiConsentScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: 'row', paddingHorizontal: Spacing.four, paddingTop: Spacing.three },
-  content: { padding: Spacing.four, gap: Spacing.three },
+  content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.one },
 });

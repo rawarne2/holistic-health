@@ -1,7 +1,6 @@
 import { isActive, isPlanned, sumNutrients, targetForDay, trayItemFromLogged } from '@hh/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -12,6 +11,7 @@ import { AddToDay } from '@/components/day/add-to-day';
 import { CheckInCard } from '@/components/day/check-in-card';
 import { PlanCards } from '@/components/day/plan-cards';
 import { TotalsCard } from '@/components/day/totals-card';
+import { IconButton } from '@/components/icon-button';
 import { ReviewReady } from '@/components/review/review-ready';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -20,7 +20,6 @@ import { WorkoutRow } from '@/components/workout/workout-row';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
 import { newWorkoutKey, useWorkout } from '@/ctx/workout';
-import { useTheme } from '@/hooks/use-theme';
 import { addDays, clampToToday, dayFromKey, dayKey, dayName, dayRange, isToday } from '@/lib/day';
 import { deleteMeal, mealsForDay, type Meal } from '@/lib/meals';
 import { planQuery } from '@/lib/plan';
@@ -33,6 +32,10 @@ const SWIPE_PT = 60;
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A meal card in one sentence, e.g. "Lunch, 12:40 PM, 700 calories: lentil soup, protein shake". */
+const spokenMeal = (meal: Meal) =>
+  `${capitalize(meal.meal_type)}, ${timeOf(meal.eaten_at)}, ${Math.round(sumNutrients(meal.meal_items).kcal)} calories: ${meal.meal_items.map((item) => item.name).join(', ')}`;
 
 // One query each for a day's meals and workouts. The keys are shared with every screen that saves or deletes
 // a meal or workout: they invalidate ['meals'] and ['workouts'], which refreshes every day already loaded.
@@ -74,7 +77,6 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
   const { tray, dispatch } = useTray();
   const { workout, dispatch: workoutDispatch } = useWorkout();
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
   const workoutBarSpace = useWorkoutBarSpace();
   const onToday = isToday(date);
   const todayExtras = showTodayExtras && onToday;
@@ -231,7 +233,7 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
   return (
     <ScrollView
       style={styles.scroll}
-      // In a tab, the tab bar sits on top of the home-indicator area, so clear both, and the workout bar when it shows.
+      // In a tab, clear the tab bar, and the workout bar when it shows.
       // In the history modal none of those bars is drawn, so only the home indicator needs clearing.
       contentContainerStyle={[
         styles.scrollContent,
@@ -317,9 +319,10 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
               <ThemedView key={`m-${entry.meal.id}`} type="backgroundElement" style={styles.mealCard}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Edit ${entry.meal.meal_type}, ${timeOf(entry.meal.eaten_at)}`}
+                  accessibilityLabel={spokenMeal(entry.meal)}
+                  accessibilityHint="Opens this entry to edit"
                   onPress={() => openForEdit(entry.meal)}
-                  style={styles.mealBody}>
+                  style={({ pressed }) => [styles.mealBody, pressed ? styles.pressed : null]}>
                   <View style={styles.mealHeader}>
                     <ThemedText type="heading">{capitalize(entry.meal.meal_type)}</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
@@ -342,24 +345,19 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
                   ))}
                 </Pressable>
                 {/* A sibling of the tappable body, so tapping the menu never opens the editor. */}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`More for ${entry.meal.meal_type}`}
-                  hitSlop={Spacing.two}
-                  onPress={() =>
-                    Alert.alert(capitalize(entry.meal.meal_type), undefined, [
-                      { text: 'Edit', onPress: () => openForEdit(entry.meal) },
-                      { text: 'Delete', style: 'destructive', onPress: () => startDelete({ kind: 'meal', meal: entry.meal }) },
-                      { text: 'Cancel', style: 'cancel' },
-                    ])
-                  }
-                  style={styles.more}>
-                  <SymbolView
-                    name={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
-                    tintColor={theme.textSecondary}
-                    size={20}
+                <View style={styles.more}>
+                  <IconButton
+                    icon={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
+                    label={`More for ${entry.meal.meal_type}`}
+                    onPress={() =>
+                      Alert.alert(capitalize(entry.meal.meal_type), undefined, [
+                        { text: 'Edit', onPress: () => openForEdit(entry.meal) },
+                        { text: 'Delete', style: 'destructive', onPress: () => startDelete({ kind: 'meal', meal: entry.meal }) },
+                        { text: 'Cancel', style: 'cancel' },
+                      ])
+                    }
                   />
-                </Pressable>
+                </View>
               </ThemedView>
             ),
           )}
@@ -378,7 +376,8 @@ const styles = StyleSheet.create({
   content: { flex: 1, paddingHorizontal: Spacing.four, paddingTop: Spacing.three, gap: Spacing.three },
   mealCard: { borderRadius: Radius.card },
   mealBody: { padding: Spacing.three, gap: Spacing.two },
-  more: { position: 'absolute', top: Spacing.three, right: Spacing.three, padding: Spacing.one },
+  // Where the workout and plan cards have theirs, so the menus line up down the page.
+  more: { position: 'absolute', top: Spacing.two, right: Spacing.two },
   inProgress: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.one },
   undo: {
     flexDirection: 'row',
@@ -392,5 +391,7 @@ const styles = StyleSheet.create({
   mealHeader: { paddingRight: Spacing.five, gap: Spacing.half },
   item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.three },
   itemText: { flex: 1 },
-  itemKcal: { fontVariant: ['tabular-nums'] },
+  pressed: { opacity: 0.6 },
+  // As tall as the item's name, so the two share a baseline.
+  itemKcal: { lineHeight: 24, fontVariant: ['tabular-nums'] },
 });

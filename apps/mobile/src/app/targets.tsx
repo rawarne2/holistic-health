@@ -2,12 +2,13 @@ import { calculateTargets } from '@hh/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { AnswersForm } from '@/components/targets/answers-form';
 import { ResultCard } from '@/components/targets/result-card';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -35,12 +36,8 @@ export default function TargetsScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <Pressable accessibilityRole="button" onPress={() => router.back()}>
-            <ThemedText type="linkPrimary">Close</ThemedText>
-          </Pressable>
-        </View>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
+        <SheetHeader onClose={() => router.back()} />
         {/* Data first: once loaded, a refresh that fails must not replace a form being filled in. */}
         {targets.data && units.data ? (
           <TargetsEditor saved={targets.data} savedUnits={units.data} />
@@ -155,6 +152,7 @@ function TargetsEditor({ saved, savedUnits }: EditorProps) {
 
   return (
     <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       // The number pads have no Done key, so a drag closes them.
@@ -203,6 +201,5 @@ function TargetsEditor({ saved, savedUnits }: EditorProps) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: 'row', paddingHorizontal: Spacing.four, paddingTop: Spacing.three },
-  content: { padding: Spacing.four, gap: Spacing.four },
+  content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.four },
 });

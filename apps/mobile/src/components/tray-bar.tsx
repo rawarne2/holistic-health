@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { useTray } from '@/ctx/tray';
+import { useLargeText } from '@/hooks/use-large-text';
 import { trayWhen } from '@/lib/day';
 
 /** The bar's height: one 20pt line of text plus its padding above and below. */
@@ -16,7 +17,7 @@ export const TRAY_BAR_HEIGHT = 20 + 2 * Spacing.three;
 /** How far the bar sits above the bottom of the screen. */
 export function useTrayBarBottom(): number {
   const insets = useSafeAreaInsets();
-  // The tab bar is BottomTabInset tall and sits on top of the home-indicator area (insets.bottom); float a small gap above both.
+  // Together these clear the tab bar; float a small gap above it.
   return insets.bottom + BottomTabInset + Spacing.two;
 }
 
@@ -30,6 +31,8 @@ export function useTrayBarBottom(): number {
 export function TrayBar({ lift = 0 }: { lift?: number }) {
   const { tray, dispatch } = useTray();
   const bottom = useTrayBarBottom() + lift;
+  // Large text needs the whole width for what is in the tray.
+  const largeText = useLargeText();
   const count = tray.items.length;
   const editing = tray.editingMealId !== null;
   // An entry being edited always has its own time; only another day is worth a mention then.
@@ -65,7 +68,7 @@ export function TrayBar({ lift = 0 }: { lift?: number }) {
         </ThemedText>
         <View style={styles.trailing}>
           <ThemedText type="smallBold" themeColor="onAccent">
-            Review ›
+            {largeText ? '›' : 'Review ›'}
           </ThemedText>
           {datedOnly ? (
             // Pulled in so the 32pt button keeps the bar at TRAY_BAR_HEIGHT. A press here does not open the tray.

@@ -13,11 +13,19 @@ type Props = {
   role?: 'button' | 'tab';
 };
 
+/** Makes the 38pt pill 44pt to the finger, without reaching into a row of chips above or below. */
+const HIT_SLOP = { top: 3, bottom: 3 };
+
 /** A small pill you tap to choose one option from a row. */
 export function Chip({ label, selected, onPress, role = 'button' }: Props) {
   const theme = useTheme();
   return (
-    <Pressable accessibilityRole={role} accessibilityState={{ selected }} onPress={onPress}>
+    <Pressable
+      accessibilityRole={role}
+      accessibilityState={{ selected }}
+      hitSlop={HIT_SLOP}
+      onPress={onPress}
+      style={({ pressed }) => (pressed ? styles.pressed : null)}>
       {/* The outline keeps an unselected chip visible on a white card as well as on the grey page. */}
       <ThemedView
         type={selected ? 'accent' : 'backgroundElement'}
@@ -32,4 +40,5 @@ export function Chip({ label, selected, onPress, role = 'button' }: Props) {
 
 const styles = StyleSheet.create({
   chip: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, borderRadius: Radius.pill, borderWidth: 1 },
+  pressed: { opacity: 0.7 },
 });
