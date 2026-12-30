@@ -16,6 +16,7 @@ import { useTrayBarBottom } from '@/components/tray-bar';
 import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
 import { Spacing } from '@/constants/theme';
 import { useClearChat } from '@/hooks/use-clear-chat';
+import { useTheme } from '@/hooks/use-theme';
 import { aiConsentQuery } from '@/lib/ai-consent';
 import { askCoach, coachQuery, newMessageId } from '@/lib/coach';
 import {
@@ -70,9 +71,11 @@ export default function CoachScreen() {
   );
 }
 
-function Header({ children }: { children?: ReactNode }) {
+/** `divided` draws a line under it, for messages to scroll beneath. */
+function Header({ divided = false, children }: { divided?: boolean; children?: ReactNode }) {
+  const theme = useTheme();
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, divided ? { borderBottomColor: theme.separator, borderBottomWidth: StyleSheet.hairlineWidth } : null]}>
       <View style={styles.titleRow}>
         <ThemedText type="subtitle">Coach</ThemedText>
         {children}
@@ -225,7 +228,7 @@ function Chat({ bottom }: { bottom: number }) {
 
   return (
     <>
-      <Header>
+      <Header divided={thread !== undefined && thread.length > 0}>
         <IconButton
           icon={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
           label="More for this chat"
