@@ -98,6 +98,9 @@ export type ExtraPer100 = {
   sodium_mg_per_100?: number | null;
 };
 
+/** What turns an amount per serving into one per 100 g or ml. */
+export const per100Factor = (servingAmount: number): number => 100 / servingAmount;
+
 const EXTRA_KEYS = ["fiber_g", "sugar_g", "sat_fat_g", "sodium_mg"] as const;
 
 /**
@@ -105,7 +108,7 @@ const EXTRA_KEYS = ["fiber_g", "sugar_g", "sat_fat_g", "sodium_mg"] as const;
  * Optional nutrients are converted only when given; a null stays null.
  */
 export function per100FromServing(perServing: Nutrients & ExtraNutrients, servingAmount: number): Per100 & ExtraPer100 {
-  const factor = 100 / servingAmount;
+  const factor = per100Factor(servingAmount);
   const result: Per100 & ExtraPer100 = {
     kcal_per_100: round2(perServing.kcal * factor),
     protein_g_per_100: round2(perServing.protein_g * factor),

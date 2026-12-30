@@ -17,8 +17,10 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTray } from '@/ctx/tray';
 import { ApiRequestError, postLabel } from '@/lib/api';
-import { createFood, saveLabelPhoto } from '@/lib/foods';
+import { createFoodWithNutrients } from '@/lib/food-nutrients';
+import { saveLabelPhoto } from '@/lib/foods';
 import { prepareImage } from '@/lib/image';
+import { notKeptText } from '@/lib/nutrient-form';
 
 type Photo = { uri: string; image: CaptureImage };
 
@@ -47,7 +49,8 @@ export default function LabelScanScreen() {
   // null: still choosing photos. A draft: reviewing what was read. 'manual': typing it in by hand.
   const [review, setReview] = useState<LabelDraft | 'manual' | null>(null);
   const [created, setCreated] = useState<Food | null>(null);
-  const [photoNotKept, setPhotoNotKept] = useState(false);
+  // What could not be saved with the food, said on the sheet that opens next.
+  const [note, setNote] = useState<string | null>(null);
 
   async function choose(which: 'label' | 'front', source: 'camera' | 'library') {
     setPhotoError(null);
@@ -66,7 +69,7 @@ export default function LabelScanScreen() {
 
   const save = useMutation({
     mutationFn: async (values: FoodFormValues) => {
-      const food = await createFood({ ...values, source: 'label', barcode: barcode ?? null });
+      const { food, nutrientsKept } = await createFoodWithNutrients({ ...values, source: 'label', barcode: barcode ?? null });
       let kept = true;
       if (label) {
         try {
@@ -75,10 +78,10 @@ export default function LabelScanScreen() {
           kept = false; // the food is saved either way; only the photo is missing
         }
       }
-      return { food, kept };
+      return { food, note: notKeptText({ photo: kept, nutrients: nutrientsKept }) };
     },
-    onSuccess: async ({ food, kept }) => {
-      setPhotoNotKept(!kept);
+    onSuccess: async ({ food, note: notKept }) => {
+      setNote(notKept);
       await queryClient.invalidateQueries({ queryKey: ['foods'] });
       setCreated(food);
     },
@@ -157,14 +160,12 @@ export default function LabelScanScreen() {
                   photoUri={label?.uri ?? null}
                   showExamples={review === 'manual'}
                   soldState={review === 'manual' ? null : review.sold_state}
+                  micronutrients={review === 'manual' ? undefined : review.micronutrients}
                   saveLabel="Save to My foods"
                   saving={save.isPending}
                   error={save.isError ? save.error.message : null}
                   onSave={(values) => save.mutate(values)}
                 />
-                {photoNotKept ? (
-                  <ThemedText themeColor="textSecondary">The food was saved, but its label photo could not be kept.</ThemedText>
-                ) : null}
               </>
             )}
           </ScrollView>
@@ -172,6 +173,7 @@ export default function LabelScanScreen() {
       </SafeAreaView>
       <PortionSheet
         food={created}
+        note={note}
         onClose={() => router.back()}
         onDone={(item) => {
           dispatch(replace ? { type: 'replace', key: replace, item } : { type: 'add', items: [item] });

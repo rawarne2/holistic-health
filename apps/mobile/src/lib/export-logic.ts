@@ -77,6 +77,16 @@ export const EXPORT_SECTIONS: readonly ExportSection[] = [
     sort: ['food_id', 'position'],
   },
   {
+    table: 'food_nutrients',
+    name: 'vitamins_and_minerals_of_foods_you_added',
+    about:
+      'Vitamins and minerals of the foods you added, per 100 g or ml. food_id is the id of the food, and each name ends with its unit. One that is not there is unknown, not zero.',
+    key: 'food_id',
+    owner: 'foods.owner_id',
+    select: '*, foods!inner(owner_id)',
+    sort: ['food_id'],
+  },
+  {
     table: 'favorites',
     name: 'favorites',
     about: 'Foods and meals you marked as favorites. A food has a food_name; the foods of a meal are in favorite_meal_items.',
@@ -223,9 +233,7 @@ export const EXPORT_SECTIONS: readonly ExportSection[] = [
 ];
 
 /** Tables that are not exported, each with the reason. */
-export const LEFT_OUT: Readonly<Record<string, string>> = {
-  food_nutrients: 'Vitamins and minerals of the shared USDA foods. It holds nothing about a person.',
-};
+export const LEFT_OUT: Readonly<Record<string, string>> = {};
 
 /**
  * What each fixed reply of the coach is about. The export has these and not the marks in the database, which would

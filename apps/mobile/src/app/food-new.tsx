@@ -1,4 +1,3 @@
-import type { Food } from '@hh/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -13,18 +12,21 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTray } from '@/ctx/tray';
-import { createFood } from '@/lib/foods';
+import { createFoodWithNutrients } from '@/lib/food-nutrients';
+import { notKeptText } from '@/lib/nutrient-form';
+
+type Saved = Awaited<ReturnType<typeof createFoodWithNutrients>>;
 
 export default function NewFoodScreen() {
   const queryClient = useQueryClient();
   const { dispatch } = useTray();
-  const [created, setCreated] = useState<Food | null>(null);
+  const [created, setCreated] = useState<Saved | null>(null);
 
   const save = useMutation({
-    mutationFn: (values: FoodFormValues) => createFood({ ...values, source: 'manual' }),
-    onSuccess: async (food) => {
+    mutationFn: (values: FoodFormValues) => createFoodWithNutrients({ ...values, source: 'manual' }),
+    onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: ['foods'] });
-      setCreated(food);
+      setCreated(saved);
     },
   });
 
@@ -51,7 +53,8 @@ export default function NewFoodScreen() {
         </KeyboardAvoidingView>
       </SafeAreaView>
       <PortionSheet
-        food={created}
+        food={created?.food ?? null}
+        note={created ? notKeptText({ photo: true, nutrients: created.nutrientsKept }) : null}
         onClose={() => router.back()}
         onDone={(item) => {
           dispatch({ type: 'add', items: [item] });

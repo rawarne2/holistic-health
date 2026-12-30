@@ -29,7 +29,14 @@ jest.mock('react-native', () => {
     View: plain,
     ScrollView: plain,
     KeyboardAvoidingView: plain,
-    Pressable: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) => <button onClick={onPress}>{children}</button>,
+    Pressable: ({ children, onPress, accessibilityLabel }: { children?: ReactNode; onPress?: () => void; accessibilityLabel?: string }) => (
+      <button aria-label={accessibilityLabel} onClick={onPress}>
+        {children}
+      </button>
+    ),
+    TextInput: ({ value, onChangeText, accessibilityLabel }: { value: string; onChangeText: (text: string) => void; accessibilityLabel: string }) => (
+      <input aria-label={accessibilityLabel} value={value} onChange={(event) => onChangeText(event.target.value)} />
+    ),
     Platform: { select: (by: Record<string, unknown>) => by.ios ?? by.default, OS: 'ios' },
     StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
     useColorScheme: () => 'light',
@@ -102,6 +109,15 @@ export async function render(element: ReactNode, { client, focused = true }: { c
       }),
     appState: (state: AppStateName) => settle(() => mockPhone.appListeners.forEach((listener) => listener(state))),
     press: (target: HTMLButtonElement) => settle(() => target.click()),
+    /** Replaces what is in a text field. */
+    type: (label: string, typed: string) =>
+      settle(() => {
+        const input = field(label);
+        if (!input) throw new Error(`No field "${label}" on screen: ${text()}`);
+        // Set past React, which otherwise takes the change for its own.
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!.call(input, typed);
+        input.dispatchEvent(new (input.ownerDocument.defaultView!.Event)('input', { bubbles: true }));
+      }),
     wait: async (ms: number) => {
       await act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
     },
@@ -115,6 +131,9 @@ export async function render(element: ReactNode, { client, focused = true }: { c
 
 /** The words on screen, button labels left out. */
 export const text = (): string => document.body.textContent ?? '';
+
+/** The text field with this label, or null when it is not on screen. */
+export const field = (label: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
 
 export function button(label: string): HTMLButtonElement {
   const found = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);

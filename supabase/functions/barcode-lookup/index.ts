@@ -3,7 +3,7 @@
 // sends nutrition numbers: this function fetches them, so no user can write numbers others see.
 import { withSupabase } from "@supabase/server";
 
-import { foodFromOffProduct, isNormalizedBarcode, isStoreBarcode, OFF_FIELDS } from "./off.ts";
+import { foodFromOffProduct, isNormalizedBarcode, isStoreBarcode, nutrientsFromOffProduct, OFF_FIELDS } from "./off.ts";
 
 const APP = "HolisticHealth/0.4";
 const TIMEOUT_MS = 5000;
@@ -72,6 +72,12 @@ export default {
       .insert({ food_id: inserted.id, label: mapped.portion.label, amount: mapped.portion.amount });
     // The food keeps its serving on the row itself, so a missing portion only loses a chip.
     if (portionError) console.error(`Saving the portion for ${barcode} failed: ${portionError.message}`);
+    // The same goes for its vitamins and minerals: without the row they are unknown.
+    const per_100 = nutrientsFromOffProduct(product);
+    if (Object.keys(per_100).length > 0) {
+      const { error: nutrientsError } = await admin.from("food_nutrients").insert({ food_id: inserted.id, per_100 });
+      if (nutrientsError) console.error(`Saving the vitamins and minerals for ${barcode} failed: ${nutrientsError.message}`);
+    }
     return reply("found");
   }),
 };

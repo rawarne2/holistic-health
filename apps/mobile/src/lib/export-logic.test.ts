@@ -146,6 +146,14 @@ describe('shapeRow', () => {
     });
   });
 
+  it('has the vitamins and minerals of the foods you added, and asks for no others', () => {
+    const nutrients = section('vitamins_and_minerals_of_foods_you_added');
+    expect(nutrients).toMatchObject({ table: 'food_nutrients', owner: 'foods.owner_id' });
+    // Without the inner join the owner would not narrow the rows, and shared foods would come along.
+    expect(nutrients.select).toContain('foods!inner(owner_id)');
+    expect(shapeRow(nutrients, { food_id: 'f', per_100: { iron_mg: 2 }, foods: { owner_id: 'me' } })).toEqual({ food_id: 'f', per_100: { iron_mg: 2 } });
+  });
+
   it('says what a fixed coach reply was about, and never what the person is', () => {
     const shaped = COACH_SAFETY.map((safety) => shapeRow(section('coach_chat'), { id: safety, content: 'x', safety }));
     for (const row of shaped) expect(row).not.toHaveProperty('safety');

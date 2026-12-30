@@ -2,23 +2,27 @@ import {
   caloriesLookOff,
   COOKED_KIND_INFO,
   COOKED_KINDS,
+  micronutrientsPer100,
   per100FromServing,
   prefillCookedKind,
   type ExtraPer100,
   type LabelDraft,
+  type MicronutrientAmounts,
   type Per100,
   type SoldState,
   type StoredCookedKind,
 } from '@hh/shared';
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
+import { FormField } from '@/components/form-field';
+import { NutrientFields } from '@/components/nutrient-fields';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { nutrientTextFrom, readNutrients } from '@/lib/nutrient-form';
 
 /** The form's fields as text, exactly as typed. */
 export type FoodFormText = {
@@ -50,6 +54,8 @@ export type FoodFormValues = Per100 &
     serving_label: string;
     serving_amount: number;
     cooked_kind: StoredCookedKind;
+    /** Per 100 g or ml, like the rest. Empty when none are known. */
+    micronutrients: MicronutrientAmounts;
   };
 
 const EMPTY: FoodFormText = {
@@ -127,6 +133,8 @@ type Props = {
   showExamples?: boolean;
   /** What the label reader said about how the food is sold; prefills "Cooks like". */
   soldState?: SoldState | null;
+  /** The vitamins and minerals read from the label, per serving. */
+  micronutrients?: LabelDraft['micronutrients'];
 };
 
 export function FoodForm({
@@ -140,11 +148,15 @@ export function FoodForm({
   footer,
   showExamples = true,
   soldState = null,
+  micronutrients,
 }: Props) {
   const [form, setForm] = useState<FoodFormText>({ ...EMPTY, ...initial });
   const set = (key: keyof FoodFormText) => (value: string) => setForm((current) => ({ ...current, [key]: value }));
 
+  const [nutrientText, setNutrientText] = useState(() => nutrientTextFrom(micronutrients));
+
   const serving = Number(form.servingAmount.trim());
+  const nutrients = readNutrients(nutrientText, serving);
   const perServing = {
     kcal: required(form.kcal),
     protein_g: required(form.protein),
@@ -166,7 +178,8 @@ export function FoodForm({
     Number.isFinite(serving) &&
     serving > 0 &&
     form.kcal.trim() !== '' &&
-    numbersValid;
+    numbersValid &&
+    nutrients.problems.length === 0;
 
   function save() {
     onSave({
@@ -178,11 +191,12 @@ export function FoodForm({
       serving_amount: serving,
       ...per100FromServing(perServing, serving),
       cooked_kind: cookedKind,
+      micronutrients: micronutrientsPer100(nutrients.amounts, serving),
     });
   }
 
   const field = (key: FoodFieldKey, label: string, placeholder: string, numeric = false) => (
-    <Field
+    <FormField
       label={label}
       value={form[key]}
       onChangeText={set(key)}
@@ -229,6 +243,13 @@ export function FoodForm({
         <View style={styles.grow}>{field('sodium', 'Sodium (mg)', '65', true)}</View>
       </View>
 
+      <NutrientFields
+        value={nutrientText}
+        onChange={(key, value) => setNutrientText((current) => ({ ...current, [key]: value }))}
+        problems={nutrients.problems}
+        scanned={micronutrients !== undefined}
+      />
+
       <View style={styles.field}>
         <ThemedText type="smallBold">Cooks like</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
@@ -259,42 +280,6 @@ export function FoodForm({
   );
 }
 
-type FieldProps = {
-  label: string;
-  value: string;
-  onChangeText: (text: string) => void;
-  placeholder: string;
-  numeric: boolean;
-  flagged: boolean;
-};
-
-function Field({ label, value, onChangeText, placeholder, numeric, flagged }: FieldProps) {
-  const theme = useTheme();
-  return (
-    <View style={styles.field}>
-      <ThemedText type="small" themeColor={flagged ? 'energy' : 'textSecondary'}>
-        {flagged ? `${label} · check the label` : label}
-      </ThemedText>
-      <TextInput
-        style={[
-          styles.input,
-          { color: theme.text, backgroundColor: theme.backgroundElement },
-          flagged ? { borderWidth: 1, borderColor: theme.energy } : null,
-        ]}
-        value={value}
-        onChangeText={onChangeText}
-        // Re-read the field when it loses focus, so a missed change event can never save stale text.
-        onEndEditing={(event) => onChangeText(event.nativeEvent.text)}
-        placeholder={placeholder}
-        placeholderTextColor={theme.textSecondary}
-        keyboardType={numeric ? 'decimal-pad' : 'default'}
-        autoCorrect={false}
-        accessibilityLabel={label}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   form: { gap: Spacing.three },
   photo: { width: '100%', height: 220, borderRadius: Spacing.three },
@@ -303,5 +288,4 @@ const styles = StyleSheet.create({
   amount: { width: 140 },
   field: { gap: Spacing.one },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  input: { padding: Spacing.three, borderRadius: Spacing.three, fontSize: 16 },
 });
