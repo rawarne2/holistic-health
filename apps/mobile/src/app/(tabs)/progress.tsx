@@ -52,11 +52,12 @@ export default function ProgressScreen() {
   );
 
   const error = week.error ?? plan.error ?? targets.error;
-  const review = week.data && plan.data && targets.data ? weekReview(withTargets(week.data, targets.data), plan.data) : null;
+  const days = week.data && targets.data ? withTargets(week.data, targets.data) : null;
+  const review = days && plan.data ? weekReview(days, plan.data) : null;
   const current = targets.data ? targetForDay(targets.data, today) : null;
   const suggestion =
-    back === 0 && review && suggested.data && suggested.data.decision === null
-      ? suggestionFor({ review, today, targets: current, answers: current && answersOf(current), quiet: suggested.data.quiet })
+    back === 0 && days && suggested.data && suggested.data.decision === null
+      ? suggestionFor({ days, today, targets: current, answers: current && answersOf(current), quiet: suggested.data.quiet })
       : null;
 
   return (
