@@ -196,6 +196,25 @@ describe('toCsv', () => {
     expect(toCsv(['a'], [[text]]).split('\r\n').slice(1).join('\r\n').replace(/^"/, '').startsWith("'")).toBe(true);
   });
 
+  // Where Excel splits on semicolons, a quoted cell is still cut in two: the quote is not at the start of what it sees.
+  it.each([
+    ['Pasta;=1+1', "Pasta;'=1+1"],
+    ['Pasta;  @SUM(A1)', "Pasta;  '@SUM(A1)"],
+    ['  =1+1', "  '=1+1"],
+    ['Pasta\t-1', "Pasta\t'-1"],
+    ['Pasta\n+1', "Pasta\n'+1"],
+    ['Pasta\r\n =1', "Pasta\r\n '=1"],
+    ['a;=1;=2', "a;'=1;'=2"],
+    ['Pasta;"=1+1"', `Pasta;"'=1+1"`],
+  ])('keeps %j safe if a spreadsheet splits it', (typed, safe) => {
+    const cell = toCsv(['a'], [[typed]]).slice('\uFEFFa\r\n'.length, -2);
+    expect(cell.replace(/^"([^]*)"$/, '$1').replace(/""/g, '"')).toBe(safe);
+  });
+
+  it.each(['Rice; low-fat', 'Chin-up', 'Beans;peas', 'Half-and-half; 10% fat', 'a@b', '2 + 2 bars', 'x = y'])('keeps %j as typed', (typed) => {
+    expect(toCsv(['a'], [[typed]])).toBe(`\uFEFFa\r\n${typed}\r\n`);
+  });
+
   it('leaves numbers alone', () => {
     expect(toCsv(['a'], [[-1.5], [0]])).toBe('\uFEFFa\r\n-1.5\r\n0\r\n');
   });

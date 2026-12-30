@@ -295,13 +295,19 @@ export function exportJson({ account, rows, now }: { account: Row; rows: Record<
 
 type Cell = string | number | null | undefined;
 
-/** A spreadsheet runs text that starts like this as a formula. */
-const FORMULA = /^[=+\-@\t\r\n]/;
+/**
+ * A spreadsheet runs a cell that starts with = + - or @ as a formula. Some split on semicolons or tabs, and then the
+ * quotes around a cell do not hold it together, so the same goes for what follows one of those inside the text.
+ */
+const FORMULA = /(^|[;\t\r\n])([\s"]*)(?=[=+\-@])/g;
+
+/** The text with an apostrophe before anything that could run. */
+const safeText = (text: string) => text.replace(FORMULA, "$1$2'").replace(/^(?=[\t\r\n])/, "'");
 
 function csvCell(value: Cell): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'number') return String(value);
-  const safe = FORMULA.test(value) ? `'${value}` : value;
+  const safe = safeText(value);
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
