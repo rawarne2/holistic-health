@@ -8,8 +8,9 @@ import { DayHeader } from '@/components/day/day-header';
 import { DayView } from '@/components/day/day-view';
 import { EarlierCard } from '@/components/earlier-card';
 import { ThemedView } from '@/components/themed-view';
-import { useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
+import { WorkoutBar } from '@/components/workout/workout-bar';
 import { Spacing } from '@/constants/theme';
+import { useWorkoutBarSpace } from '@/hooks/use-bar-space';
 import { useTheme } from '@/hooks/use-theme';
 import { dayKey } from '@/lib/day';
 
