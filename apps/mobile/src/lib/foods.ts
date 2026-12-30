@@ -23,7 +23,7 @@ export async function searchFoods(query: string): Promise<Food[]> {
   return FoodSchema.array().parse(data);
 }
 
-const RecentFoodSchema = FoodSchema.extend({
+export const RecentFoodSchema = FoodSchema.extend({
   last_amount: z.number().nullable(),
   last_portion_label: z.string().nullable(),
   last_entered_as: EnteredAsSchema.nullable(),

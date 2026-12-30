@@ -13,7 +13,7 @@ import { dayRange } from '@/lib/day';
 import { latestByName } from '@/lib/recents';
 import { supabase } from '@/lib/supabase';
 
-const MealItemSchema = z.object({
+export const MealItemSchema = z.object({
   id: z.string(),
   food_id: z.string().nullable(),
   position: z.number(),
