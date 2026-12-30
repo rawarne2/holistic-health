@@ -37,6 +37,7 @@ begin
     insert into public.training_plan_changes (user_id, date, session_key) values (u, '2026-12-07', 'k1');
     insert into public.coach_messages (user_id, role, content) values (u, 'user', 'Hello') returning id into message;
     insert into public.coach_messages (user_id, role, content, reply_to) values (u, 'coach', 'Hi', message);
+    insert into public.body_weights (user_id, day, weight_kg) values (u, '2026-12-30', 80);
     insert into public.coach_state (user_id, eating_concern_at) values (u, now());
     insert into public.check_ins (user_id, asked_on, day, asks_food, asks_training) values (u, '2026-12-01', '2026-12-01', true, false);
     insert into public.target_suggestions (user_id, week_start, kind, decision, before, after)
