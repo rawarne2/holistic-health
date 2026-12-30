@@ -58,8 +58,9 @@ export default function PrivacyPage() {
         </List>
         <p>
           Your phone also keeps your sign-in (encrypted), a meal or workout you have not finished, copies of label photos it
-          has shown, and copies of photos you took or chose in the app, until the phone clears them. The app does not ask for
-          your location, contacts, microphone or Apple Health.
+          has shown, and copies of photos you took or chose in the app, until the phone clears them. A file you make with
+          Export my data is on your phone while that screen is open, and is removed when you leave it or next open it. The app
+          does not ask for your location, contacts, microphone or Apple Health.
         </p>
       </Section>
 
@@ -123,8 +124,9 @@ export default function PrivacyPage() {
 
       <Section title="Your rights">
         <p>
-          You can see and correct your entries in the app. To ask for a copy of your data, or if you cannot open the app and
-          want it deleted, write to <Blank>contact email</Blank>.{" "}
+          You can see and correct your entries in the app. To get a copy of your data, open Profile, then Export my data. The
+          file has everything in your account except the pictures of nutrition labels, and it goes only where you send it. If
+          you cannot open the app, and want a copy or want your data deleted, write to <Blank>contact email</Blank>.{" "}
           <Blank>lawyer: rights and wording for each place the app is offered, such as state health data laws, the EU and the UK</Blank>
         </p>
       </Section>

@@ -29,4 +29,8 @@ describe("the privacy page", () => {
     }
     expect(pages[0]!.html).toContain("never used for advertising");
   });
+
+  it("says how to get a copy of your data", () => {
+    expect(pages[0]!.html).toContain("open Profile, then Export my data");
+  });
 });

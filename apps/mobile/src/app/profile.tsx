@@ -79,6 +79,11 @@ export default function ProfileScreen() {
           ) : null}
           {switchCheckIns.error ? <ThemedText themeColor="danger">{switchCheckIns.error.message}</ThemedText> : null}
           <OpenRow
+            title="Export my data"
+            hint="Opens what you can save as a file. Nothing is made yet."
+            onPress={() => router.push('/export-data')}
+          />
+          <OpenRow
             title="About"
             hint="Opens the version, privacy policy, terms and credits"
             onPress={() => router.push('/about')}
