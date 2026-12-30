@@ -8,6 +8,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { ButtonRow } from '@/components/button-row';
 import { FoodForm, fieldsToCheck, formTextFromLabel, type FoodFormValues } from '@/components/food-form';
 import { PortionSheet } from '@/components/portion-sheet';
 import { SheetHeader } from '@/components/sheet-header';
@@ -194,14 +195,10 @@ function PhotoSlot({ title, photo, onCamera, onLibrary, onRemove }: PhotoSlotPro
     <ThemedView type="backgroundElement" style={styles.slot}>
       <ThemedText type="smallBold">{title}</ThemedText>
       {photo ? <Image source={{ uri: photo.uri }} style={styles.thumbnail} contentFit="contain" accessibilityLabel={title} /> : null}
-      <View style={styles.slotButtons}>
-        <View style={styles.grow}>
-          <Button label={photo ? 'Retake' : 'Take photo'} onPress={onCamera} />
-        </View>
-        <View style={styles.grow}>
-          <Button label="Choose photo" kind="secondary" onPress={onLibrary} />
-        </View>
-      </View>
+      <ButtonRow>
+        <Button label={photo ? 'Retake' : 'Take photo'} onPress={onCamera} />
+        <Button label="Choose photo" kind="secondary" onPress={onLibrary} />
+      </ButtonRow>
       {onRemove ? (
         <Button label="Remove photo" icon="trash" kind="destructive" onPress={onRemove} />
       ) : null}
@@ -215,6 +212,4 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three },
   slot: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
   thumbnail: { width: '100%', height: 200, borderRadius: Spacing.two },
-  slotButtons: { flexDirection: 'row', gap: Spacing.two },
-  grow: { flex: 1 },
 });
