@@ -23,3 +23,4 @@ export * from "./records";
 export * from "./weight";
 export * from "./chart";
 export * from "./food-trend";
+export * from "./training-weeks";
