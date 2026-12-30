@@ -2,6 +2,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
+import { useSelectOnFocus } from '@/hooks/use-select-on-focus';
 import { useTheme } from '@/hooks/use-theme';
 
 type Props = {
@@ -33,19 +34,30 @@ export function NumberField({
   selectTextOnFocus = false,
 }: Props) {
   const theme = useTheme();
+  const whole = useSelectOnFocus(value);
   return (
     <View style={styles.field}>
       <ThemedText type="small" themeColor="textSecondary">
         {label}
       </ThemedText>
       <TextInput
+        ref={whole.ref}
         style={[styles.input, { color: theme.text, backgroundColor: theme[fill] }]}
         value={value}
-        onChangeText={onChangeText}
+        onChangeText={(text) => {
+          whole.cancel();
+          onChangeText(text);
+        }}
         // Re-read the field when it loses focus, so a missed change event can never save stale text.
         onEndEditing={(event) => onChangeText(event.nativeEvent.text)}
-        onFocus={onFocus}
-        onBlur={onBlur}
+        onFocus={() => {
+          onFocus?.();
+          if (selectTextOnFocus) whole.select();
+        }}
+        onBlur={() => {
+          whole.cancel();
+          onBlur?.();
+        }}
         keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
         accessibilityLabel={spokenLabel}
         selectTextOnFocus={selectTextOnFocus}
