@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, ScrollView, StyleSheet, TextInput } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, TextInput, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -14,6 +14,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
 import { newWorkoutKey, useWorkout } from '@/ctx/workout';
+import { useLargeText } from '@/hooks/use-large-text';
 import { useTheme } from '@/hooks/use-theme';
 import { postCapture } from '@/lib/api';
 import { prepareImage } from '@/lib/image';
@@ -45,6 +46,17 @@ export default function CaptureScreen() {
     };
   }, []);
   const note = text.trim();
+
+  // At large text the title alone fills the space above the keyboard: scroll it away, so the field
+  // and Find foods are in sight.
+  const largeText = useLargeText();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const fieldTop = useRef(0);
+  useEffect(() => {
+    if (!largeText || !textMode) return;
+    const subscription = Keyboard.addListener('keyboardDidShow', () => scroll.current?.scrollTo({ y: fieldTop.current }));
+    return () => subscription.remove();
+  }, [largeText, textMode]);
 
   const capture = useMutation({
     mutationFn: postCapture,
@@ -134,6 +146,7 @@ export default function CaptureScreen() {
       <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
         <SheetHeader onClose={close} />
         <ScrollView
+          ref={scroll}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -143,6 +156,9 @@ export default function CaptureScreen() {
               <ThemedText type="subtitle">Describe what you ate</ThemedText>
               <TextInput
                 style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+                onLayout={(event) => {
+                  fieldTop.current = event.nativeEvent.layout.y - Spacing.two;
+                }}
                 value={text}
                 onChangeText={setText}
                 placeholder="e.g. two eggs and toast"
@@ -151,10 +167,11 @@ export default function CaptureScreen() {
                 autoFocus
                 multiline
               />
+              {/* Right under the field, so large text does not push it behind the keyboard. */}
+              <Button label="Find foods" disabled={note === '' || busy} onPress={findFoods} />
               <ThemedText type="small" themeColor="textSecondary">
                 Tip: tap the mic on your keyboard to say it instead of typing.
               </ThemedText>
-              <Button label="Find foods" disabled={note === '' || busy} onPress={findFoods} />
             </>
           ) : (
             <>
