@@ -28,6 +28,7 @@ jest.mock('react-native', () => {
   return {
     View: plain,
     ScrollView: plain,
+    KeyboardAvoidingView: plain,
     Pressable: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) => <button onClick={onPress}>{children}</button>,
     Platform: { select: (by: Record<string, unknown>) => by.ios ?? by.default, OS: 'ios' },
     StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -57,6 +58,7 @@ jest.mock('expo-router', () => {
   return {
     router: { navigate: jest.fn(), push: jest.fn() },
     useIsFocused,
+    useLocalSearchParams: () => ({}),
     useFocusEffect: (effect: () => void | (() => void)) => {
       const focused = useIsFocused();
       useEffect(() => (focused ? effect() : undefined), [focused, effect]);

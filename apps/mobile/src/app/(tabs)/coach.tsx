@@ -18,6 +18,7 @@ import { Spacing } from '@/constants/theme';
 import { useEarlier } from '@/ctx/earlier';
 import { useWorkoutBarSpace } from '@/hooks/use-bar-space';
 import { useClearChat } from '@/hooks/use-clear-chat';
+import { QUIET_HOURS_KEY } from '@/hooks/use-quiet-hours';
 import { useTheme } from '@/hooks/use-theme';
 import { aiConsentQuery } from '@/lib/ai-consent';
 import { askCoach, coachQuery, newMessageId } from '@/lib/coach';
@@ -36,8 +37,8 @@ import {
 
 /** How often to look for a reply that is being written. */
 const POLL_MS = 2000;
-/** What asks or suggests something about food only outside the quiet hours: check-ins, and the weekly suggestion. */
-const QUIET_QUERIES = [['meals', 'check-in'], ['target-suggestion']];
+/** What is asked, suggested or shown only outside the quiet hours: check-ins, the weekly suggestion, and weight. */
+const QUIET_QUERIES = [['meals', 'check-in'], ['target-suggestion'], QUIET_HOURS_KEY];
 
 /** One ongoing conversation with the coach, once you have allowed AI features. */
 export default function CoachScreen() {
@@ -114,8 +115,9 @@ function Chat({ bottom }: { bottom: number }) {
 
   const messages = useQuery({
     ...coachQuery,
-    refetchInterval: ({ state }) =>
-      focused && state.data && isWaiting(joinThread(state.data, lookedAt(state))) ? POLL_MS : false,
+    // On other tabs too: the reply may start the quiet hours, and those tabs must hear of it. It ends with the reply,
+    // or once that is stuck.
+    refetchInterval: ({ state }) => (state.data && isWaiting(joinThread(state.data, lookedAt(state))) ? POLL_MS : false),
   });
   const { data: rows } = messages;
   const now = lookedAt(messages);
@@ -134,24 +136,30 @@ function Chat({ bottom }: { bottom: number }) {
   );
 
   const { checkQuiet } = useEarlier();
-  // VoiceOver reads a reply out when it arrives. A fixed safety reply may have started the quiet hours: what the other
-  // tabs were about to ask or suggest about food is dropped, and worked out again.
+  // A fixed safety reply may have started the quiet hours: what the other tabs were about to ask, suggest or show about
+  // food and weight is dropped, and worked out again.
   const lastThread = useRef<ThreadItem[]>([]);
   useEffect(() => {
-    if (!thread) return;
+    if (!thread || !rows) return;
     const arrived = arrivals(lastThread.current, thread);
     lastThread.current = thread;
-    if (rows && hasSafetyReply(arrived, rows)) {
-      void checkQuiet();
-      // Reset, not refreshed: if they cannot be read again, nothing is asked.
-      for (const quieted of QUIET_QUERIES) void queryClient.resetQueries({ queryKey: quieted });
-    }
-    if (!focused) return;
+    if (!hasSafetyReply(arrived, rows)) return;
+    void checkQuiet();
+    // Reset, not refreshed: if they cannot be read again, nothing is asked.
+    for (const quieted of QUIET_QUERIES) void queryClient.resetQueries({ queryKey: quieted });
+  }, [thread, rows, checkQuiet, queryClient]);
+
+  // VoiceOver reads a reply out when it arrives, or on coming back to this tab.
+  const lastSeen = useRef<ThreadItem[]>([]);
+  useEffect(() => {
+    if (!thread || !focused) return;
+    const arrived = arrivals(lastSeen.current, thread);
+    lastSeen.current = thread;
     for (const item of arrived) {
       const spoken = item.kind === 'reply' ? `Coach: ${item.text}` : failedText(item.stuck);
       AccessibilityInfo.announceForAccessibilityWithOptions(spoken, { queue: true });
     }
-  }, [thread, rows, focused, checkQuiet, queryClient]);
+  }, [thread, focused]);
 
   const list = useRef<FlatListInstance>(null);
   const [text, setText] = useState('');
