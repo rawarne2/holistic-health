@@ -31,8 +31,9 @@ jest.mock('@/lib/api', () => ({ ApiRequestError: class extends Error {} }));
 
 type Row = Record<string, unknown> & { id: string; name: string };
 /** The database, and the bucket of label photos. */
-const mockDb = { foods: [] as Row[], photos: [] as string[], canSave: true, storageFails: false, slowPhoto: false };
+const mockDb = { foods: [] as Row[], photos: [] as string[], canSave: true, storageFails: false, slowPhoto: false, slowSave: false };
 let mockLetPhotoGo: () => void = () => undefined;
+let mockLetSaveGo: () => void = () => undefined;
 
 const BAR: Row = {
   id: 'bar', owner_id: 'me', name: 'Oat bar', detail: null, brand: null, source: 'label', basis_unit: 'g',
@@ -70,6 +71,7 @@ jest.mock('@/lib/supabase', () => {
       auth: { getSession: async () => ({ data: { session: { user: { id: 'me' } } } }) },
       from: query,
       rpc: async (_: string, args: { p_food_id: string; p_food: object }) => {
+        if (mockDb.slowSave) await new Promise<void>((resolve) => (mockLetSaveGo = resolve));
         if (!mockDb.canSave) return { data: null, error: { message: 'Could not find the function', code: 'PGRST202' } };
         mockDb.foods = mockDb.foods.map((one) => (one.id === args.p_food_id ? { ...one, ...args.p_food } : one));
         return answer(args.p_food_id);
@@ -112,6 +114,7 @@ beforeEach(() => {
     canSave: true,
     storageFails: false,
     slowPhoto: false,
+    slowSave: false,
   });
   mockAlert.mockReset();
   jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
@@ -228,6 +231,19 @@ describe('the portion sheet', () => {
     await screen.press(button('Delete food'));
     await choose('Delete');
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('never goes on with the numbers from before a change that is being saved', async () => {
+    mockDb.slowSave = true;
+    await open(sheet(BAR));
+    await screen.press(button('Change or delete Oat bar'));
+    await screen.type('Calories', '100');
+    await screen.press(button('Save changes'));
+    await screen.press(saying('Cancel'));
+    expect(labels()).toContain('Saving…');
+    await screen.press({ click: () => mockLetSaveGo() } as HTMLButtonElement);
+    await screen.press(button('Add'));
+    expect(onDone.mock.lastCall![0]).toMatchObject({ per100: { kcal_per_100: 250 } });
   });
 
   it('offers neither for a shared food', async () => {
