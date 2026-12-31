@@ -112,6 +112,14 @@ const FIELDS: readonly RunField[] = [
   'note',
 ];
 
+/** The values that differ from `before`, so that saving an edit leaves alone what changed elsewhere meanwhile. */
+export function changedValues(before: RunValues, values: RunValues): Partial<RunValues> {
+  const keys = [...FIELDS, 'split_unit'] as const;
+  return Object.fromEntries(
+    keys.filter((key) => JSON.stringify(values[key]) !== JSON.stringify(before[key])).map((key) => [key, values[key]]),
+  );
+}
+
 type Read = { ok: true; values: RunValues; edited: RunField[] } | { ok: false; problem: string };
 
 /**
@@ -132,6 +140,8 @@ export function readRunForm(form: RunForm, unit: DistanceUnit, before: Run | nul
   const max_hr = readWhole(form.maxHr, HEART_RATE.least, HEART_RATE.most);
   if (avg_hr === 'bad' || max_hr === 'bad') return bad(`Heart rate should be between ${HEART_RATE.least} and ${HEART_RATE.most}.`);
   const climb = readWhole(form.climb, 0, Math.floor(MOST_CLIMB_M / METERS_PER_CLIMB[unit]));
+  const heartChanged = !same('avgHr', 'maxHr');
+  if (heartChanged && avg_hr !== null && max_hr !== null && max_hr < avg_hr) return bad("The highest heart rate can't be below the average.");
   if (climb === 'bad') return bad('Check the climb.');
 
   const startChanged = !before ? form.startedAt !== null : form.startedAt?.getTime() !== Date.parse(before.started_at);

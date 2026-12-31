@@ -87,9 +87,10 @@ const RunRowSchema = z.object({
   avg_hr: z.number().nullable(),
   splits: z.array(z.object({ meters: z.number(), seconds: z.number() })),
   split_unit: z.enum(["mi", "km"]).nullable(),
+  edited: z.array(z.string()),
 });
 export type RunRow = z.infer<typeof RunRowSchema>;
-const RUN_COLUMNS = "started_at, distance_m, seconds, kind, effort, avg_hr, splits, split_unit";
+const RUN_COLUMNS = "started_at, distance_m, seconds, kind, effort, avg_hr, splits, split_unit, edited";
 
 const UnitsRowSchema = z.object({ units: z.enum(["imperial", "metric"]) });
 
@@ -192,7 +193,13 @@ function toWorkout(row: WorkoutRow, time: string): CoachWorkout {
   };
 }
 
-const toRun = ({ started_at: _at, distance_m, ...row }: RunRow, time: string, unit: DistanceUnit): CoachRun => ({ ...row, time, meters: distance_m, unit });
+const toRun = ({ started_at: _at, distance_m, kind, edited, ...row }: RunRow, time: string, unit: DistanceUnit): CoachRun => ({
+  ...row,
+  time,
+  meters: distance_m,
+  unit,
+  kind: edited.includes("kind") ? kind : null,
+});
 
 /**
  * Puts meals, workouts and runs on the user's local days, in time order. Days with nothing are kept; rows on other

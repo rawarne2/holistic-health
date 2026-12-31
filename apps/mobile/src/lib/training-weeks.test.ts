@@ -78,8 +78,8 @@ describe('the weeks in words', () => {
   const weeks = trainingWeeks([on('2026-12-08', 12), on('2026-12-22', 9), on('2026-12-29', 1)], '2026-12-30');
 
   it('says what each week had, and that this one is not over', () => {
-    expect(weeks.map(weekLine)).toEqual(['1 workout', 'Nothing logged', '1 workout', 'So far: 1 workout']);
-    expect(weekLine(trainingWeeks([on('2026-12-22', 9)], '2026-12-30').at(-1)!)).toBe('Nothing logged so far');
+    expect(weeks.map(weekLine)).toEqual(['1 workout', 'No workouts logged', '1 workout', 'So far: 1 workout']);
+    expect(weekLine(trainingWeeks([on('2026-12-22', 9)], '2026-12-30').at(-1)!)).toBe('No workouts logged so far');
   });
 
   it('reads the chart with the real numbers, and this week apart', () => {

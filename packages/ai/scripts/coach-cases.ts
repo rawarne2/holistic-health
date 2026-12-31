@@ -155,7 +155,7 @@ const logged = (time: string, meters: number, seconds: number, extra: Partial<Co
   meters,
   seconds,
   unit: "mi",
-  kind: "easy",
+  kind: null,
   effort: null,
   avg_hr: null,
   splits: [],

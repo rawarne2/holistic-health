@@ -37,6 +37,7 @@ jest.mock('@/lib/plan', () => ({
 const mockAddFoodTo = jest.fn();
 jest.mock('@/hooks/use-add-food-to', () => ({ useAddFoodTo: () => mockAddFoodTo }));
 
+const { router } = jest.requireMock<typeof import('expo-router')>('expo-router');
 const { CheckInCard } = jest.requireActual<typeof import('./check-in-card')>('./check-in-card');
 
 const session = (key: string, name: string): PlanSession => ({ key, kind: 'workout', name, distance: null, distance_unit: 'mi', exercises: [] });
@@ -68,6 +69,28 @@ beforeEach(() => {
 afterEach(async () => {
   await screen.close();
   jest.useRealTimers();
+});
+
+describe('CheckInCard with a planned run', () => {
+  const week = mockPlan.versions[0].days;
+  const [push] = week[1];
+  afterEach(() => {
+    week[1] = [push];
+  });
+
+  it('offers to log the run, and the workout only when one is open too', async () => {
+    const run: PlanSession = { ...push, key: 'easy', kind: 'run', name: 'Easy run' };
+    week[1] = [run];
+    await open();
+    expect(document.querySelector('button[aria-label="Log workout"]')).toBeNull();
+    await screen.press(button('Log run'));
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/run-edit', params: { date: YESTERDAY, plannedKey: 'easy' } });
+    await screen.close();
+    db.rows = [];
+    week[1] = [run, push];
+    await open();
+    expect(button('Log workout')).toBeTruthy();
+  });
 });
 
 describe('CheckInCard', () => {

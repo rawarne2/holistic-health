@@ -27,7 +27,7 @@ export function TimeRow({ label, value, open, onPress, divided = false }: Props)
 
 const styles = StyleSheet.create({
   // Wraps, so a large text size puts the value under its name.
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: Spacing.two, minHeight: 48 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: Spacing.two, minHeight: 48, paddingVertical: Spacing.one },
   divided: { borderTopWidth: StyleSheet.hairlineWidth },
   value: { fontSize: 16 },
 });

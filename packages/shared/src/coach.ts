@@ -84,7 +84,8 @@ export type CoachRun = {
   seconds: number;
   /** The person's own unit, from their settings. */
   unit: DistanceUnit;
-  kind: RunKind;
+  /** Only when they chose it: until then a run is easy, whatever it was. */
+  kind: RunKind | null;
   effort: number | null;
   avg_hr: number | null;
   splits: RunSplit[];

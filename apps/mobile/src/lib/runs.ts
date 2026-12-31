@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { uuidFrom } from '@/lib/coach-logic';
 import { dayKey, dayRange } from '@/lib/day';
+import { allRows } from '@/lib/pages';
 import { supabase } from '@/lib/supabase';
 
 const UnitSchema = z.enum(['mi', 'km']);
@@ -60,9 +61,12 @@ export async function runsBetween(from: Date, to: Date): Promise<Run[]> {
 }
 
 async function recentRuns(limit: number): Promise<Run[]> {
-  const { data, error } = await supabase.from('runs').select(COLUMNS).order('started_at', { ascending: false }).limit(limit);
-  if (error) throw new Error(error.message);
-  return RunRowSchema.array().parse(data);
+  const rows = await allRows(async (first, last) =>
+    first >= limit
+      ? { data: [], error: null }
+      : supabase.from('runs').select(COLUMNS).order('started_at', { ascending: false }).order('id').range(first, Math.min(last, limit - 1)),
+  );
+  return RunRowSchema.array().parse(rows);
 }
 
 /** One run, or null when there is no such run. */
@@ -107,7 +111,7 @@ async function update(id: string, change: Partial<RunValues> & { edited?: RunFie
   if (!data) throw new Error(GONE);
 }
 
-export const changeRun = (id: string, values: RunValues, edited: RunField[]): Promise<void> => update(id, { ...values, edited });
+export const changeRun = (id: string, change: Partial<RunValues>, edited: RunField[]): Promise<void> => update(id, { ...change, edited });
 
 /** What an answer to "How hard was it?" changes: a number is yours from then on, null is Skip. */
 export const effortChange = ({ edited }: Pick<Run, 'edited'>, effort: number | null): Partial<Pick<Run, 'effort' | 'edited' | 'effort_skipped'>> =>

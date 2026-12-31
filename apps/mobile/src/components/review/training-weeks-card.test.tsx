@@ -40,10 +40,10 @@ describe('TrainingWeeksCard', () => {
     await open();
     expect(text()).toContain('Training by week');
     expect(text()).toContain('This week so far');
-    expect(text()).toContain('Nothing logged');
+    expect(text()).toContain('No workouts logged');
     await screen.press(button('Show each week'));
     expect(text()).toContain('Dec 28 – Jan 3So far: 1 workout3 sets');
-    expect(text()).toContain('Dec 21 – 27Nothing loggedDec 14 – 202 workouts16 sets');
+    expect(text()).toContain('Dec 21 – 27No workouts loggedDec 14 – 202 workouts16 sets');
   });
 
   it('shows the sets of a muscle group that was trained', async () => {

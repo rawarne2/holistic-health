@@ -156,6 +156,7 @@ const runRow = (started_at: string, overrides: Partial<RunRow> = {}): RunRow => 
   avg_hr: 152,
   splits: [{ meters: 1609.34, seconds: 532 }],
   split_unit: "mi",
+  edited: ["kind"],
   ...overrides,
 });
 
@@ -169,6 +170,11 @@ describe("runs", () => {
       { time: "23:50", meters: 8207.65, seconds: 2540, unit: "km", kind: "easy", effort: 7, avg_hr: 152, splits: [{ meters: 1609.34, seconds: 532 }], split_unit: "mi" },
     ]);
     expect(next!.runs).toEqual([]);
+  });
+
+  it("have a kind only when the person chose it: it is easy until then", () => {
+    const [day] = groupDays(["2026-12-23"], [], [], [runRow("2026-12-23T12:00:00Z", { edited: ["distance_m"] })], clockIn(NEW_YORK), "mi");
+    expect(day!.runs[0]!.kind).toBeNull();
   });
 
   it("are read with the units from the settings", async () => {

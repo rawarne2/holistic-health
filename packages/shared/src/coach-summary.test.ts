@@ -487,7 +487,7 @@ describe("runs from the run log", () => {
 
   it("are on today and on their day, with what is missing left out", () => {
     const summary = coachSummary(
-      facts({ days: week(day("2026-12-21", { runs: [jog({ meters: 4828.03, seconds: 1600, kind: "other" })] }), day("2026-12-23", { runs: [full] })) }),
+      facts({ days: week(day("2026-12-21", { runs: [jog({ meters: 4828.03, seconds: 1600, kind: null })] }), day("2026-12-23", { runs: [full] })) }),
     );
     expect(line(summary, "Runs logged today")).toBe(`Runs logged today: ${FULL}`);
     expect(line(summary, "Workouts logged today")).toBe("Workouts logged today: nothing logged");

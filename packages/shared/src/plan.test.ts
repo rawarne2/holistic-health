@@ -213,6 +213,12 @@ describe("openSessions", () => {
     expect(openSessions([run], [ran("Easy run")])).toEqual([]);
   });
 
+  it("does not let a run tick off a lift by taking the activity a workout was named after", () => {
+    const pilates = own(session("pi", "Pilates", { kind: "activity" }), day);
+    expect(openSessions([lift, pilates], [jogged(3), lifted("Pilates")])).toEqual([lift]);
+    expect(openSessions([lift, pilates], [jogged(3), lifted("Pilates"), lifted()])).toEqual([]);
+  });
+
   it("says which session each entry closed, in the order logged", () => {
     expect(closedBy([lift, run], [lifted(), jogged(3), lifted()])).toEqual([lift, run, null]);
     expect(closedBy([own(rest, day)], [jogged(3)])).toEqual([null]);

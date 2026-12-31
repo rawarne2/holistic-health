@@ -41,7 +41,7 @@ export function TrainingWeeksChart({ weeks, measure }: { weeks: readonly Trainin
           {columns.some((_, i) => isOutline(i)) ? (
             <LegendItem mark={<View style={[styles.swatch, outline]} />}>This week so far</LegendItem>
           ) : null}
-          {columns.some((height) => height === null) ? <LegendItem mark={<View style={[styles.dash, dash]} />}>Nothing logged</LegendItem> : null}
+          {columns.some((height) => height === null) ? <LegendItem mark={<View style={[styles.dash, dash]} />}>No workouts logged</LegendItem> : null}
         </>
       }>
       {(width) => {

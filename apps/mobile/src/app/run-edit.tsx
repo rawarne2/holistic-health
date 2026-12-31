@@ -2,7 +2,7 @@ import { openSessions, RUN_KINDS, RUN_LIMITS, runForPlan, runTitle, sessionsForD
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { Children, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -18,11 +18,12 @@ import { TimeRow } from '@/components/time-row';
 import { TextLink } from '@/components/workout/exercise-choices';
 import { Radius, Spacing } from '@/constants/theme';
 import { useDistanceUnit } from '@/hooks/use-distance-unit';
+import { useLargeText } from '@/hooks/use-large-text';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
-import { dayFromKey, dayKey, dayName, isToday } from '@/lib/day';
+import { dayFromKey, dayKey, dayName, isSameDay } from '@/lib/day';
 import { planQuery } from '@/lib/plan';
-import { emptyRunForm, formFromRun, readRunForm, startOf, type RunForm } from '@/lib/run-form';
+import { changedValues, emptyRunForm, formFromRun, readRunForm, startOf, type RunForm } from '@/lib/run-form';
 import { clockText } from '@/lib/run-text';
 import { addRun, changeRun, dayRunsQuery, newRunId, runQuery, RUNS_KEY } from '@/lib/runs';
 
@@ -46,17 +47,20 @@ function dayParam(date: string | undefined): Date | null {
 export default function RunEditScreen() {
   const { id, date, plannedKey } = useLocalSearchParams<{ id?: string; date?: string; plannedKey?: string }>();
   const unit = useDistanceUnit();
-  const day = dayParam(date);
   const before = useQuery({ ...runQuery(id ?? ''), enabled: Boolean(id) });
   const plan = useQuery({ ...planQuery, enabled: !id });
   const [opened] = useState(() => new Date());
+  // Today is no past day, not even once it is past midnight: the run still ended just now.
+  const asked = dayParam(date);
+  const day = asked && !isSameDay(asked, opened) ? asked : null;
   const runs = useQuery({ ...dayRunsQuery(day ?? opened), enabled: !id });
 
   function plannedRun(): PlanSession | null {
     if (!plan.data) return null;
     const { sessions } = sessionsForDay(plan.data, dayKey(day ?? opened));
     const open = openSessions(sessions, (runs.data ?? []).map((run) => runForPlan(run.distance_m)));
-    const named = open.find(({ session }) => session.key === plannedKey);
+    // Among all of the day's, also one that a run closes: that run may be on its way out.
+    const named = sessions.find(({ session }) => session.kind === 'run' && session.key === plannedKey);
     return (named ?? open.find(({ session }) => session.kind === 'run'))?.session ?? null;
   }
   // Without the plan the form still opens: it only fills in less.
@@ -108,7 +112,7 @@ function Editor({ before: loaded, planned: offered, day, unit }: EditorProps) {
   const saving = useRef(false);
   const save = useMutation({
     mutationFn: ({ values, edited }: Extract<ReturnType<typeof readRunForm>, { ok: true }>) =>
-      before ? changeRun(before.id, values, edited) : addRun(newId, values, edited),
+      before ? changeRun(before.id, changedValues(before, values), edited) : addRun(newId, values, edited),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: RUNS_KEY });
       // The check-in and the weekly review, which count runs, are under this key.
@@ -150,11 +154,11 @@ function Editor({ before: loaded, planned: offered, day, unit }: EditorProps) {
       automaticallyAdjustKeyboardInsets>
       <View>
         <ThemedText type="subtitle">{before ? 'Edit run' : 'Log a run'}</ThemedText>
-        {day && !isToday(day) ? <ThemedText themeColor="textSecondary">{dayName(day)}</ThemedText> : null}
+        {day ? <ThemedText themeColor="textSecondary">{dayName(day)}</ThemedText> : null}
         {planned ? <ThemedText themeColor="textSecondary">Planned: {sessionSummary(planned)}</ThemedText> : null}
       </View>
 
-      <View style={styles.fields}>
+      <Fields>
         <NumberField
           label={`Distance in ${UNIT_WORDS[unit]}`}
           value={form.distance}
@@ -162,12 +166,12 @@ function Editor({ before: loaded, planned: offered, day, unit }: EditorProps) {
           decimal
           selectTextOnFocus
         />
-      </View>
-      <View style={styles.fields}>
+      </Fields>
+      <Fields>
         <NumberField label="Hours" value={form.hours} onChangeText={digits('hours')} selectTextOnFocus />
         <NumberField label="Minutes" value={form.minutes} onChangeText={digits('minutes')} selectTextOnFocus />
         <NumberField label="Seconds" value={form.seconds} onChangeText={digits('seconds')} selectTextOnFocus />
-      </View>
+      </Fields>
 
       <ThemedView type="backgroundElement" style={styles.card}>
         <ThemedText type="heading">How hard was it?</ThemedText>
@@ -216,13 +220,13 @@ function Editor({ before: loaded, planned: offered, day, unit }: EditorProps) {
               ))}
             </View>
           </View>
-          <View style={styles.fields}>
+          <Fields>
             <NumberField label="Average heart rate" value={form.avgHr} onChangeText={digits('avgHr')} selectTextOnFocus />
             <NumberField label="Highest heart rate" value={form.maxHr} onChangeText={digits('maxHr')} selectTextOnFocus />
-          </View>
-          <View style={styles.fields}>
+          </Fields>
+          <Fields>
             <NumberField label={`Climb in ${CLIMB_WORDS[unit]}`} value={form.climb} onChangeText={digits('climb')} selectTextOnFocus />
-          </View>
+          </Fields>
           <View style={styles.group}>
             <ThemedText type="small" themeColor="textSecondary">
               Note
@@ -245,6 +249,13 @@ function Editor({ before: loaded, planned: offered, day, unit }: EditorProps) {
       <Button label={save.isPending ? 'Saving…' : 'Save'} disabled={save.isPending || save.isSuccess} onPress={saveNow} />
     </ScrollView>
   );
+}
+
+/** Fields side by side. At large text their names would break, so they go under each other. */
+function Fields({ children }: { children: ReactNode }) {
+  const largeText = useLargeText();
+  if (!largeText) return <View style={styles.fields}>{children}</View>;
+  return Children.map(children, (field) => <View style={styles.fields}>{field}</View>);
 }
 
 const styles = StyleSheet.create({

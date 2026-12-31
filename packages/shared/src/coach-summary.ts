@@ -158,7 +158,7 @@ function runText({ time, meters, seconds, unit, kind, effort, avg_hr }: CoachRun
   return [
     `${distanceText(meters, unit)} in ${runTime(seconds)} at ${time}`,
     paceText(meters, seconds, unit),
-    KIND_WORDS[kind],
+    kind && KIND_WORDS[kind],
     effort === null ? null : `effort ${effort} of 10`,
     avg_hr === null ? null : `average heart rate ${avg_hr}`,
   ]

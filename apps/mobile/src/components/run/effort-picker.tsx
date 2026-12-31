@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Chip } from '@/components/chip';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useLargeText } from '@/hooks/use-large-text';
 
 const ROWS = [
   [1, 2, 3, 4, 5],
@@ -14,10 +15,11 @@ type Props = { value: number | null; onChange: (effort: number) => void };
 
 /** How hard a run was, 1 to 10. */
 export function EffortPicker({ value, onChange }: Props) {
+  // Two rows of five do not fit at large text: there the numbers follow each other.
+  const rows = useLargeText() ? [ROWS.flat()] : ROWS;
   return (
     <View style={styles.picker}>
-      {ROWS.map((row) => (
-        // Wraps, so the numbers stay on screen at large text.
+      {rows.map((row) => (
         <View key={row[0]} style={styles.row}>
           {row.map((effort) => (
             <Chip

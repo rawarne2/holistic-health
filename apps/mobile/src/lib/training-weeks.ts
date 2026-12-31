@@ -26,9 +26,9 @@ export const trainingWeeksQuery = (today: string) => ({
 
 const plural = (count: number, one: string): string => `${count.toLocaleString('en-US')} ${count === 1 ? one : `${one}s`}`;
 
-/** "3 workouts", "So far: 1 workout", "Nothing logged" */
+/** "3 workouts", "So far: 1 workout", "No workouts logged" */
 export function weekLine({ workouts, soFar }: TrainingWeek): string {
-  if (workouts === 0) return soFar ? 'Nothing logged so far' : 'Nothing logged';
+  if (workouts === 0) return soFar ? 'No workouts logged so far' : 'No workouts logged';
   return `${soFar ? 'So far: ' : ''}${plural(workouts, 'workout')}`;
 }
 

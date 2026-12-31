@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import type { PlanSession, Run } from '@hh/shared';
 
-import { emptyRunForm, formFromRun, readRunForm, startOf, type RunForm } from './run-form';
+import { changedValues, emptyRunForm, formFromRun, readRunForm, startOf, type RunForm } from './run-form';
 
 const now = new Date(2027, 0, 7, 18, 46, 20); // a Thursday
 const form = (over: Partial<RunForm> = {}): RunForm => ({ ...emptyRunForm(null, 'mi'), ...over });
@@ -125,6 +125,19 @@ describe('editing', () => {
   });
 });
 
+describe('changedValues', () => {
+  it('is only what differs, so a change made elsewhere meanwhile is not undone', () => {
+    const { values } = read({ ...formFromRun(imported, 'mi'), note: 'Hot' }, { before: imported });
+    expect(changedValues(imported, values)).toEqual({ note: 'Hot' });
+    expect(changedValues(imported, read(formFromRun(imported, 'mi'), { before: imported }).values)).toEqual({});
+  });
+
+  it('has the splits and their unit when a new distance drops them', () => {
+    const { values } = read({ ...formFromRun(imported, 'mi'), distance: '5' }, { before: imported });
+    expect(changedValues(imported, values)).toEqual({ distance_m: 8046.72, splits: [], split_unit: null });
+  });
+});
+
 describe('what cannot be saved', () => {
   it.each([
     ['Enter a distance.', { distance: '' }],
@@ -135,6 +148,7 @@ describe('what cannot be saved', () => {
     ["That's in the future.", { startedAt: new Date(2027, 0, 7, 19) }],
     ['Heart rate should be between 30 and 250.', { avgHr: '20' }],
     ['Heart rate should be between 30 and 250.', { maxHr: '300' }],
+    ["The highest heart rate can't be below the average.", { avgHr: '180', maxHr: '120' }],
     ['Check the climb.', { climb: '70000' }],
   ] as const)('%s', (said, change) => {
     expect(problem({ ...typed, ...change })).toBe(said);

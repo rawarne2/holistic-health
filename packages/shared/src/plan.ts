@@ -119,8 +119,11 @@ export function closedBy(sessions: DaySession[], logged: LoggedForPlan[]): (DayS
     ({ kind, name }, entry) =>
       !entry.run && kind !== "rest" && (kind !== "run" || entry.cardioOnly) && sameName(entry.name, name),
   );
-  pass(({ kind }, { run, cardioOnly }) => !run && kind === (cardioOnly ? "run" : "workout"));
-  pass(({ kind }, { run }) => !run && kind === "activity");
+  // A workout named after a session that a run closed was that session: it does not go on to close another.
+  const taken = logged.flatMap(({ run }, index) => (run && closed[index] ? [closed[index].session.name] : []));
+  const isFree = ({ run, name }: LoggedForPlan): boolean => !run && !taken.some((one) => sameName(name, one));
+  pass(({ kind }, entry) => isFree(entry) && kind === (entry.cardioOnly ? "run" : "workout"));
+  pass(({ kind }, entry) => isFree(entry) && kind === "activity");
   return closed;
 }
 
