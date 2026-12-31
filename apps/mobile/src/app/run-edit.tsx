@@ -2,12 +2,13 @@ import { openSessions, RUN_KINDS, RUN_LIMITS, runForPlan, runTitle, sessionsForD
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Children, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
+import { Fields } from '@/components/fields';
 import { LoadError } from '@/components/load-error';
 import { EffortPicker } from '@/components/run/effort-picker';
 import { SheetHeader } from '@/components/sheet-header';
@@ -18,7 +19,6 @@ import { TimeRow } from '@/components/time-row';
 import { TextLink } from '@/components/workout/exercise-choices';
 import { Radius, Spacing } from '@/constants/theme';
 import { useDistanceUnit } from '@/hooks/use-distance-unit';
-import { useLargeText } from '@/hooks/use-large-text';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { dayFromKey, dayKey, dayName, isSameDay } from '@/lib/day';
@@ -251,17 +251,9 @@ function Editor({ before: loaded, planned: offered, day, unit }: EditorProps) {
   );
 }
 
-/** Fields side by side. At large text their names would break, so they go under each other. */
-function Fields({ children }: { children: ReactNode }) {
-  const largeText = useLargeText();
-  if (!largeText) return <View style={styles.fields}>{children}</View>;
-  return Children.map(children, (field) => <View style={styles.fields}>{field}</View>);
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.three },
-  fields: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
   card: { padding: Spacing.three, borderRadius: Radius.card, gap: Spacing.three },
   times: { borderRadius: Radius.card, paddingHorizontal: Spacing.three },
   group: { gap: Spacing.two },

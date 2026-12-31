@@ -2,6 +2,7 @@ import { RACE_PLAN_LIMITS, RUN_KINDS, runTitle, type SessionKind } from '@hh/sha
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Chip } from '@/components/chip';
+import { Fields } from '@/components/fields';
 import { NumberField } from '@/components/targets/number-field';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -55,10 +56,10 @@ export function ExtrasEditor({ kind, extras, onChange }: Props) {
             ))}
           </View>
           <View style={styles.row}>{number('minutes', 'Minutes, instead of a distance')}</View>
-          <View style={styles.row}>
+          <Fields>
             {number('effortFrom', 'Effort from')}
             {number('effortTo', 'Effort to')}
-          </View>
+          </Fields>
           {words('steps', 'Steps', 'e.g. 1 mi easy, 3 x 5 min hard', RACE_PLAN_LIMITS.steps)}
         </>
       ) : null}
@@ -70,7 +71,7 @@ export function ExtrasEditor({ kind, extras, onChange }: Props) {
 
 const styles = StyleSheet.create({
   group: { gap: Spacing.one },
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.three },
+  row: { flexDirection: 'row' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   input: { padding: Spacing.three, borderRadius: Radius.control, fontSize: 17 },
 });
