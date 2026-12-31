@@ -21,6 +21,14 @@ jest.mock('@/lib/supabase', () => {
   return { supabase: { from: query } };
 });
 
+/** What the sheet was opened with. */
+let mockParams: Record<string, string> = {};
+const mockPush = jest.fn();
+Object.assign(jest.requireMock<object>('expo-router'), { useLocalSearchParams: () => mockParams, router: { push: mockPush, back: () => undefined } });
+jest.mock('@/components/workout/exercise-choices', () => ({
+  TextLink: ({ label, onPress }: { label: string; onPress: () => void }) => <button onClick={onPress}>{label}</button>,
+}));
+
 const { NutrientsLink } = jest.requireActual<typeof import('./nutrients-link')>('./nutrients-link');
 const { default: NutrientsScreen } = jest.requireActual<typeof import('@/app/nutrients')>('@/app/nutrients');
 
@@ -52,6 +60,8 @@ const open = async (element: React.ReactElement) => {
 };
 beforeEach(() => {
   mockQuiet = false;
+  mockParams = {};
+  mockPush.mockReset();
   mockWaiting = null;
   mockTables = {
     meal_logs: { data: MEALS, error: null },
@@ -66,7 +76,7 @@ afterEach(async () => {
 });
 
 const LINK = 'Vitamins and minerals';
-const link = <NutrientsLink day="2026-12-30" meals={MEALS} />;
+const link = <NutrientsLink day="2026-12-30" meals={MEALS} without={null} />;
 
 it('offers the day’s vitamins and minerals', async () => {
   await open(link);
@@ -97,7 +107,7 @@ describe('when the day changes under it', () => {
       <>
         <button aria-label="Log a food" onClick={() => setShown({ day: '2026-12-30', meals: more })} />
         <button aria-label="Day before" onClick={() => setShown({ day: '2026-12-29', meals: more })} />
-        <NutrientsLink {...shown} />
+        <NutrientsLink {...shown} without={null} />
       </>
     );
   }
@@ -170,4 +180,17 @@ it('still opens by a link before the table is there, with what foods themselves 
   await open(<NutrientsScreen />);
   expect(text()).toContain('Fiber4 g · 14%');
   expect(text()).not.toContain('Could not find the table');
+});
+
+it('leaves out a meal that was just deleted and can still be brought back, as the day’s totals do', async () => {
+  const deleted = { ...MEALS[0]!, id: 'deleted', meal_items: [item('egg', 1000)] };
+  mockTables.meal_logs = { data: [...MEALS, deleted], error: null };
+  await open(<NutrientsLink day="2026-12-30" meals={MEALS} without="deleted" />);
+  await screen.press(document.querySelector('button')!);
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/nutrients', params: { day: '2026-12-30', without: 'deleted' } });
+  await screen.close();
+
+  mockParams = { without: 'deleted' };
+  await open(<NutrientsScreen />);
+  expect(text()).toContain('Iron3.6 mg · 20%From 1 of 2 foods');
 });
