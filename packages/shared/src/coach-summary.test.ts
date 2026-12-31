@@ -4,6 +4,7 @@ import type { CoachDay, CoachFacts, CoachMeal, CoachRun, CoachWorkout } from "./
 import { coachSummary, daySummary, plainFacts, plannedNames, rangeSummary } from "./coach-summary";
 import type { Exercise, ExerciseKind } from "./exercise";
 import { addDaysToKey, type PlanChange, type PlanSession, type TrainingPlan } from "./plan";
+import { NO_EXTRAS } from "./race-plan";
 
 const exercise = (name: string, kind: ExerciseKind = "weight_reps"): Exercise => ({
   id: name,
@@ -526,5 +527,36 @@ describe("runs from the run log", () => {
     const rested = plan([[], [], [rest], [], [], [], []]);
     expect(plainFacts(facts({ plan: rested, days: week(day("2026-12-23", { runs: [jog()] })) }))).toContain("Training: today is a planned rest day. You logged a 5.1 mi run.");
     expect(plainFacts(facts({ plan: noPlan, days: week(day("2026-12-23", { runs: [jog()], workouts: [workout("Core")] })) }))).toContain("Training: Core and a 5.1 mi run are logged.");
+  });
+});
+
+describe("a dated plan", () => {
+  const threshold = session("t", "Threshold run", {
+    kind: "run",
+    distance: 5,
+    extras: { ...NO_EXTRAS, effort_low: 7, effort_high: 8, steps: "1 mi easy, 3 x 5 min hard", reason: "First hard\nrun", note: "Foot block", start_time: "06:30" },
+  });
+  const race = { id: "r", name: "City 10K", race_date: "2027-01-17", race_m: 10_000, starts_on: "2026-12-21", ends_on: "2027-01-17", ended_on: null };
+  const dated = (days: Record<string, PlanSession[]>) => facts({ plan: { ...plan(), races: [{ ...race, days }] }, days: week(day("2026-12-23")) });
+
+  it("is named with the time to go, and today's run has its effort, steps and reason", () => {
+    const summary = coachSummary(dated({ "2026-12-23": [threshold] }));
+    expect(line(summary, "Race plan")).toBe("Race plan: City 10K on Sunday 2027-01-17, 3 weeks to go");
+    expect(line(summary, "Planned training today")).toBe("Planned training today: Threshold run · 5 mi (planned, not logged)");
+    expect(line(summary, "Threshold run details")).toBe(
+      "Threshold run details: effort 7 to 8 of 10; steps: 1 mi easy, 3 x 5 min hard; why: First hard run; note: Foot block; at 06:30",
+    );
+  });
+
+  it("takes the place of the weekly plan in the days ahead", () => {
+    const summary = coachSummary(dated({ "2026-12-25": [threshold] }));
+    expect(line(summary, "Planned training today")).toBe("Planned training today: nothing planned");
+    expect(summary).toContain("Friday 2026-12-25: Threshold run · 5 mi (planned)");
+    expect(summary.slice(summary.indexOf("PLANNED TRAINING AFTER TODAY"))).not.toContain("Leg day");
+  });
+
+  it("is not mentioned without one, nor its details in the quiet hours", () => {
+    expect(coachSummary(facts())).not.toContain("Race plan");
+    expect(plannedNames(dated({ "2026-12-23": [threshold] }))).toContain("Today: Threshold run\n");
   });
 });

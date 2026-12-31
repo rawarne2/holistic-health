@@ -7,6 +7,7 @@ import {
   ExerciseSchema,
   FOOD_ANSWERS,
   isCoachRange,
+  RACE_PLAN_COLUMNS,
   rangeSummary,
   RUN_KINDS,
   SexSchema,
@@ -284,13 +285,15 @@ async function loadTargets({ supabase }: AuthedUser, today: string): Promise<Coa
 }
 
 async function loadPlan({ supabase }: AuthedUser): Promise<TrainingPlan> {
-  const [versions, changes] = await Promise.all([
+  const [versions, changes, races] = await Promise.all([
     supabase.from("training_plans").select(TRAINING_PLAN_COLUMNS),
     supabase.from("training_plan_changes").select("date, session_key, moved_to"),
+    supabase.from("race_plans").select(RACE_PLAN_COLUMNS),
   ]);
   if (versions.error) throw new DbError(versions.error);
   if (changes.error) throw new DbError(changes.error);
-  return toTrainingPlan(versions.data, changes.data);
+  if (races.error) throw new DbError(races.error);
+  return toTrainingPlan(versions.data, changes.data, races.data);
 }
 
 /** What the coach knows when it answers at `now`, read as the user. */

@@ -1,4 +1,4 @@
-import { TRAINING_PLAN_COLUMNS, toTrainingPlan, type PlanChange, type PlanVersion, type TrainingPlan } from '@hh/shared';
+import { RACE_PLAN_COLUMNS, TRAINING_PLAN_COLUMNS, toTrainingPlan, type PlanChange, type PlanVersion, type TrainingPlan } from '@hh/shared';
 
 import { signedInUserId } from '@/lib/foods';
 import { toSessionRows } from '@/lib/plan-logic';
@@ -6,15 +6,17 @@ import { supabase } from '@/lib/supabase';
 
 export { loggedForPlan } from '@/lib/plan-logic';
 
-/** Every version of your week, newest first, and every one-off change. `sessionsForDay` picks what a day shows. */
+/** Every version of your week, newest first, every one-off change, and your dated plans. `sessionsForDay` picks what a day shows. */
 async function savedPlan(): Promise<TrainingPlan> {
-  const [versions, changes] = await Promise.all([
+  const [versions, changes, races] = await Promise.all([
     supabase.from('training_plans').select(TRAINING_PLAN_COLUMNS).order('effective_from', { ascending: false }),
     supabase.from('training_plan_changes').select('date, session_key, moved_to').order('date', { ascending: false }),
+    supabase.from('race_plans').select(RACE_PLAN_COLUMNS).order('starts_on', { ascending: false }),
   ]);
   if (versions.error) throw new Error(versions.error.message);
   if (changes.error) throw new Error(changes.error.message);
-  return toTrainingPlan(versions.data, changes.data);
+  if (races.error) throw new Error(races.error.message);
+  return toTrainingPlan(versions.data, changes.data, races.data);
 }
 
 export const planQuery = { queryKey: ['plan'] as ['plan'], queryFn: savedPlan };

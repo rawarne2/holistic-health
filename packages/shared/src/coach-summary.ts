@@ -6,6 +6,7 @@ import type { TrainingAnswer } from "./check-ins";
 import type { CoachDay, CoachFacts, CoachRun, CoachWorkout } from "./coach";
 import { sumNutrients, type Nutrients } from "./food";
 import { addDaysToKey, openSessions, runForPlan, sessionsForDay, sessionSummary, weekdayOf, type PlanSession } from "./plan";
+import { currentRacePlan, timeToGo } from "./race-plan";
 import { distanceText, paceText, runTime, splitRows, type RunKind } from "./runs";
 import { progress, type TargetNumbers } from "./targets";
 import { plannedSetsText } from "./workout";
@@ -149,6 +150,30 @@ const exerciseLines = (known: Known, day: CoachDay): string[] =>
       return `${oneLine(session.name)} exercises: ${list.join(", ")}`;
     });
 
+/** The effort, steps and reasons of the day's sessions still to do. Only a dated plan has them. */
+const detailLines = (known: Known, day: CoachDay): string[] =>
+  plannedOn(known, day).flatMap(({ session, state }) => {
+    const { extras } = session;
+    if (state !== "open" || !extras) return [];
+    const parts = [
+      extras.effort_low && `effort ${extras.effort_low === extras.effort_high ? extras.effort_low : `${extras.effort_low} to ${extras.effort_high}`} of 10`,
+      extras.steps && `steps: ${oneLine(extras.steps)}`,
+      extras.reason && `why: ${oneLine(extras.reason)}`,
+      extras.note && `note: ${oneLine(extras.note)}`,
+      extras.start_time && `at ${extras.start_time}`,
+    ].filter(Boolean);
+    return lineIf(`${oneLine(session.name)} details`, parts.join("; "));
+  });
+
+/** "Race plan: City 10K on Sunday 2027-01-17, 3 weeks to go", while one runs or is about to. */
+function raceLine({ plan, today }: Known): string[] {
+  const race = currentRacePlan(plan, today);
+  if (!race) return [];
+  const starts = race.starts_on > today ? `, starts ${shortDay(race.starts_on)}` : "";
+  const last = race.race_date ?? race.ends_on;
+  return [`Race plan: ${oneLine(race.name)} ${race.race_date ? "on" : "until"} ${weekday(last)} ${last}, ${timeToGo(today, last)}${starts}`];
+}
+
 const workoutText = ({ name, time, minutes }: CoachWorkout): string => `${oneLine(name)} at ${time}, ${minutes} min`;
 
 const KIND_WORDS: Record<RunKind, string | null> = { easy: "easy", long: "long", workout: "hard", race: "race", other: null };
@@ -244,8 +269,10 @@ export function coachSummary(facts: CoachFacts): string {
     `Eaten so far today: ${eatenText(day)}`,
     ...(targets ? againstTargets(eaten, targets, "Left today", "Over target today") : []),
     ...(meals.length > 0 ? ["Meals today:", ...meals] : []),
+    ...raceLine(facts),
     `Planned training today: ${planText(facts, day) || "nothing planned"}`,
     ...exerciseLines(facts, day),
+    ...detailLines(facts, day),
     `Workouts logged today: ${done.join("; ") || "nothing logged"}`,
     ...lineIf("Runs logged today", runsText(day.runs)),
     "",
@@ -278,7 +305,7 @@ export function daySummary(day: CoachDay, facts: Known): string {
   const { targets, today } = facts;
   const heading = dayHeading(day.day, today);
   const planned = `Planned training: ${planText(facts, day) || "nothing planned"}`;
-  if (day.day > today) return [heading, planned, ...exerciseLines(facts, day)].join("\n");
+  if (day.day > today) return [heading, planned, ...exerciseLines(facts, day), ...detailLines(facts, day)].join("\n");
 
   const isToday = day.day === today;
   const eaten = eatenOn(day);
@@ -312,7 +339,7 @@ export function daySummary(day: CoachDay, facts: Known): string {
     `${isToday ? "Eaten so far today" : "Eaten"}: ${eatenText(day)}`,
     ...compared,
     planned,
-    ...(isToday ? exerciseLines(facts, day) : []),
+    ...(isToday ? [...exerciseLines(facts, day), ...detailLines(facts, day)] : []),
     ...(workouts.length > 0 ? ["Workouts logged:", ...workouts] : ["Workouts logged: nothing logged"]),
     ...(runs.length > 0 ? ["Runs logged:", ...runs] : []),
     ...(meals.length > 0 ? ["Meals:", ...meals] : []),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { addDaysToKey, emptyWeek, openSessions, runForPlan, sessionsForDay, sessionSummary, type PlanSession, type TrainingPlan } from "./plan";
-import { currentRacePlan, newRacePlanDays, NO_EXTRAS, racePlanOn, racePlanProblem, weeklyPlanBack, weeksOf, type RacePlan } from "./race-plan";
+import { currentRacePlan, newRacePlanDays, NO_EXTRAS, racePlanOn, racePlanProblem, timeToGo, weeklyPlanBack, weeksOf, type RacePlan } from "./race-plan";
 
 const session = (key: string, name: string, over: Partial<PlanSession> = {}): PlanSession => ({
   key,
@@ -139,6 +139,19 @@ describe("newRacePlanDays", () => {
   it("can start empty, with or without a race", () => {
     expect(Object.keys(newRacePlanDays({ ...input, week: null }))).toEqual(["2027-01-17"]);
     expect(newRacePlanDays({ ...input, week: null, race: null })).toEqual({});
+  });
+});
+
+describe("timeToGo", () => {
+  it("counts whole weeks, then days", () => {
+    const race = "2027-05-02";
+    expect(["2026-12-31", "2027-04-18", "2027-04-19", "2027-05-01", "2027-05-02"].map((day) => timeToGo(day, race))).toEqual([
+      "17 weeks to go",
+      "2 weeks to go",
+      "13 days to go",
+      "Tomorrow",
+      "Today",
+    ]);
   });
 });
 

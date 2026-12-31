@@ -100,6 +100,14 @@ export function weeksOf(plan: TrainingPlan, race: RacePlan): PlanWeek[] {
   });
 }
 
+/** "17 weeks to go", "9 days to go", "Tomorrow", "Today". */
+export function timeToGo(today: string, date: string): string {
+  const days = daysBetween(today, date);
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  return days < 14 ? `${days} days to go` : `${Math.floor(days / 7)} weeks to go`;
+}
+
 type NewDays = {
   starts_on: string;
   ends_on: string;
