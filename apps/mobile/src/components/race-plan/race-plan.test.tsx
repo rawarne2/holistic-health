@@ -21,14 +21,23 @@ let mockPlan: TrainingPlan;
 jest.mock('@/lib/plan', () => ({ planQuery: { queryKey: ['plan'], queryFn: async () => mockPlan } }));
 jest.mock('@/lib/runs', () => ({ runsBetween: async () => [{ started_at: new Date(2027, 0, 5, 23, 50).toISOString(), distance_m: 4828.03 }] as Run[] }));
 const mockStart = jest.fn<(plan: { name: string; days: object }) => Promise<string>>();
+const mockSaveDay = jest.fn<(id: string, date: string, sessions: PlanSession[]) => Promise<void>>();
+let mockParams: { date?: string } = {};
 const mockEnd = jest.fn<(id: string, on: string) => Promise<void>>();
 jest.mock('@/lib/race-plan', () => ({
   newSessionKey: () => 'k',
   startRacePlan: (plan: { name: string; days: object }) => mockStart(plan),
   endRacePlan: (id: string, on: string) => mockEnd(id, on),
+  saveRacePlanDay: (id: string, date: string, sessions: PlanSession[]) => mockSaveDay(id, date, sessions),
 }));
+jest.mock('@/ctx/workout', () => ({ newWorkoutKey: () => 'new-key' }));
+jest.mock('@/lib/targets', () => ({ unitsQuery: { queryKey: ['units'], queryFn: async () => 'imperial' } }));
+jest.mock('@/lib/workouts', () => ({ recentWorkouts: async () => [] }));
+Object.assign(jest.requireMock<object>('react-native'), { BackHandler: { addEventListener: () => ({ remove: () => undefined }) } });
+Object.assign(jest.requireMock<object>('expo-router'), { Stack: { Screen: () => null }, useLocalSearchParams: () => mockParams });
 
 const RacePlanScreen = jest.requireActual<typeof import('@/app/race-plan')>('@/app/race-plan').default;
+const PlanDayScreen = jest.requireActual<typeof import('@/app/plan-day')>('@/app/plan-day').default;
 const NewRacePlanScreen = jest.requireActual<typeof import('@/app/race-plan-new')>('@/app/race-plan-new').default;
 
 const run = (key: string, distance: number): PlanSession => ({ key, kind: 'run', name: 'Easy run', distance, distance_unit: 'mi', exercises: [], extras: { ...NO_EXTRAS, effort_low: 2, effort_high: 4 } });
@@ -48,6 +57,7 @@ beforeEach(() => {
   mockPlan = { versions: [], changes: [], races: [race] };
   mockStart.mockReset().mockResolvedValue('new');
   mockEnd.mockReset().mockResolvedValue(undefined);
+  mockSaveDay.mockReset().mockResolvedValue(undefined);
   mockAlert.mockReset();
   Object.values(mockRouter).forEach((mock) => mock.mockReset());
 });
@@ -77,6 +87,13 @@ describe('the plan week by week', () => {
     expect(text()).not.toContain('Thu, Jan 14');
   });
 
+  it('says where a moved or skipped run went', async () => {
+    mockPlan = { ...mockPlan, changes: [{ date: '2027-01-14', session_key: 'c', moved_to: '2027-01-15' }, { date: '2027-01-12', session_key: 'b', moved_to: null }] };
+    await open(<RacePlanScreen />);
+    expect(text()).toContain('Thu, Jan 14Easy run moved to Fri, Jan 15Fri, Jan 15Easy run · 6 mi');
+    expect(text()).toContain('Tue, Jan 12Easy run skipped');
+  });
+
   it('ends only after asking, from today', async () => {
     await open(<RacePlanScreen />);
     await screen.press(button('End plan'));
@@ -96,6 +113,41 @@ describe('the plan week by week', () => {
   });
 });
 
+describe('a day of the plan', () => {
+  it('is saved for its date alone, with what the form does not show', async () => {
+    mockParams = { date: '2027-01-14' };
+    mockPlan.races![0].days['2027-01-14'][0].extras!.reason = 'Easy week';
+    await open(<PlanDayScreen />);
+    expect(text()).toContain('Thu, Jan 14');
+    await screen.type('Effort to', '5');
+    await screen.press(button('Save'));
+    expect(mockSaveDay).toHaveBeenCalledWith('r', '2027-01-14', [expect.objectContaining({ key: 'c', distance: 6, extras: expect.objectContaining({ effort_low: 2, effort_high: 5, reason: 'Easy week' }) })]);
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+
+  it('is not changed once it is over, and what was typed stays on screen', async () => {
+    mockParams = { date: '2027-01-14' };
+    jest.setSystemTime(new Date(2027, 0, 14, 23, 58));
+    await open(<PlanDayScreen />);
+    await screen.type('Effort to', '5');
+    jest.setSystemTime(new Date(2027, 0, 15, 0, 2));
+    await screen.press(button('Save'));
+    expect(mockSaveDay).not.toHaveBeenCalled();
+    expect(text()).toContain('This day is over');
+    expect(document.querySelector<HTMLInputElement>('input[aria-label="Effort to"]')?.value).toBe('5');
+  });
+
+  it('cannot be opened when it is past, or when no dated plan has it', async () => {
+    for (const date of ['2027-01-12', '2027-03-01']) {
+      mockParams = { date };
+      await open(<PlanDayScreen />);
+      expect(text()).toContain("This day can't be changed");
+      await screen.close();
+    }
+    await open(<PlanDayScreen />);
+  });
+});
+
 describe('a new plan', () => {
   it('starts once, also after a double tap', async () => {
     mockPlan = { versions: [], changes: [], races: [] };
@@ -109,6 +161,18 @@ describe('a new plan', () => {
     expect(mockStart).toHaveBeenCalledTimes(1);
     expect(mockStart.mock.calls[0]![0]).toMatchObject({ name: 'Spring race', starts_on: '2027-01-13', race_m: 42_195 });
     expect(mockRouter.replace).toHaveBeenCalledWith('/race-plan');
+  });
+
+  it('finds the plan when only the answer was lost', async () => {
+    mockPlan = { versions: [], changes: [], races: [] };
+    mockStart.mockImplementation(async () => {
+      mockPlan = { versions: [], changes: [], races: [race] };
+      throw new Error('offline');
+    });
+    await open(<NewRacePlanScreen />);
+    await screen.type('Name', 'City 10K');
+    await screen.press(button('Start this plan'));
+    expect(labels()).toContain('Open City 10K');
   });
 
   it('asks to end the one that runs first', async () => {

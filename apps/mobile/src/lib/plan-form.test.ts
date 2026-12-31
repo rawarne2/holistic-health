@@ -247,13 +247,19 @@ describe('a day of a dated plan', () => {
 
   it('keeps what is only for a run off another session', () => {
     const [form] = formFromSessions([run], true);
-    expect(readPlanDay([{ ...form, kind: 'activity' }])).toMatchObject({ sessions: [{ distance: null, extras: { run_kind: null, minutes: null, effort_low: null, steps: null, note: 'Hat' } }] });
+    expect(readPlanDay([{ ...form, kind: 'activity' }])).toMatchObject({ sessions: [{ distance: null, extras: { run_kind: null, minutes: null, effort_low: 7, steps: 'Hard', note: 'Hat' } }] });
   });
 
   it.each([['6:30', '06:30'], ['6:30 am', '06:30'], ['6 PM', '18:00'], ['12 am', '00:00'], ['12:15p.m.', '12:15'], ['18:05', '18:05'], ['', null], ['13 pm', 'unreadable'], ['24:00', 'unreadable'], ['6:75', 'unreadable']])(
     'reads the time %s',
     (typed, time) => expect(readClock(typed)).toBe(time),
   );
+
+  it('has nothing planned on an empty day, with or without a weekly plan', () => {
+    const race = { id: 'r', name: 'R', race_date: null, race_m: null, starts_on: '2027-01-04', ends_on: '2027-01-17', ended_on: null, days: {} };
+    expect(todayText({ versions: [], changes: [], races: [race] }, '2027-01-05')).toBe('Nothing planned today');
+    expect(todayText({ versions: [], changes: [], races: [race] }, '2027-01-18')).toBe('Not set');
+  });
 
   it('writes a time as a person would', () => {
     expect(['00:00', '06:30', '12:05', '18:00'].map(clockTime)).toEqual(['12:00 AM', '6:30 AM', '12:05 PM', '6:00 PM']);

@@ -28,6 +28,7 @@ describe('readPlanForm', () => {
   it('says what is missing', () => {
     expect(read({ name: '' })).toEqual({ problem: 'Give the plan a name.' });
     expect(read({ race: 'other' })).toEqual({ problem: 'Enter the distance of the race.' });
+    expect(read({ race: 'other', distance: '0.004' })).toEqual({ problem: 'Enter the distance of the race.' });
     expect(read({ ends_on: '2028-01-01' })).toEqual({ problem: 'A plan can be up to 30 weeks long. Start it later, or end it sooner.' });
   });
 

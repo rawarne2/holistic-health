@@ -4,7 +4,7 @@
  * the plan needs to know which kind it is. Nothing here may ever look at food, targets or body weight.
  */
 import { daysBetween } from "./chart";
-import { addDaysToKey, sessionsForDay, weekdayOf, type DaySession, type PlanSession, type TrainingPlan } from "./plan";
+import { addDaysToKey, sessionsForDay, weekdayOf, type AwaySession, type DaySession, type PlanSession, type TrainingPlan } from "./plan";
 import { METERS_PER, type RunKind } from "./runs";
 import type { DistanceUnit } from "./workout";
 
@@ -78,7 +78,8 @@ export function currentRacePlan(plan: Pick<TrainingPlan, "races">, today: string
 export type PlanWeek = {
   /** The Monday. */
   start: string;
-  days: { day: string; sessions: DaySession[] }[];
+  /** `away` are the sessions planned for the day and then moved or skipped. */
+  days: { day: string; sessions: DaySession[]; away: AwaySession[] }[];
   /** Meters over the planned runs that have a distance. */
   planned_m: number;
 };
@@ -92,7 +93,7 @@ export function weeksOf(plan: TrainingPlan, race: RacePlan): PlanWeek[] {
   for (let day = race.starts_on; day < weeklyPlanBack(race); day = addDaysToKey(day, 1)) {
     const start = addDaysToKey(day, 1 - weekdayOf(day));
     if (weeks.at(-1)?.start !== start) weeks.push({ start, days: [], planned_m: 0 });
-    weeks.at(-1)!.days.push({ day, sessions: sessionsForDay(plan, day).sessions });
+    weeks.at(-1)!.days.push({ day, ...sessionsForDay(plan, day) });
   }
   return weeks.map((week) => {
     const meters = week.days.flatMap(({ sessions }) => sessions).reduce((sum, { session }) => sum + metersOf(session), 0);

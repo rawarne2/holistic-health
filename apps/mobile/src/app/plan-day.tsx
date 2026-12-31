@@ -66,7 +66,11 @@ function dateSource(race: RacePlan, date: string): Source {
     title: dayName(dayFromKey(date)),
     sessions: race.days[date] ?? [],
     dated: true,
-    save: (sessions) => saveRacePlanDay(race.id, date, sessions),
+    save: async (sessions) => {
+      // Midnight may have passed since it opened, and the database allows a day of slack for time zones.
+      if (date < dayKey(new Date())) throw new Error('This day is over, so it stays as it was planned.');
+      await saveRacePlanDay(race.id, date, sessions);
+    },
     apply: (current, sessions) => ({
       ...current,
       races: current.races?.map((one) => (one.id === race.id ? { ...one, days: { ...one.days, [date]: sessions } } : one)),
@@ -84,8 +88,11 @@ export default function PlanDayScreen() {
   const error = plan.error ?? units.error;
   const { date } = params;
   const race = plan.data && date ? racePlanOn(plan.data, date) : null;
-  // The editor keeps the source it opened with, so a refresh behind it changes nothing in it.
-  const source = !plan.data ? null : !date ? weekdaySource(plan.data, weekday) : race && date >= dayKey(new Date()) ? dateSource(race, date) : null;
+  const dated = race && date && date >= dayKey(new Date()) ? dateSource(race, date) : null;
+  // Kept once there is one: a form being filled in stays, also when midnight passes or the plan ends behind it.
+  const [opened, setOpened] = useState<Source | null>(null);
+  if (dated && !opened) setOpened(dated);
+  const source = !plan.data ? null : date ? opened : weekdaySource(plan.data, weekday);
 
   return (
     <ThemedView style={styles.container}>

@@ -68,6 +68,8 @@ function Form({ saved, unit }: { saved: TrainingPlan; unit: DistanceUnit }) {
     },
     onError: () => {
       starting.current = false;
+      // It may have started and only the answer was lost: then this screen says so and leads to it.
+      void queryClient.invalidateQueries({ queryKey: planQuery.queryKey });
     },
   });
 

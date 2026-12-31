@@ -43,8 +43,9 @@ export function startSteps({ today, firstEntry, quiet, targetsSet, planSet, aiOn
 /** Every step shown is done. In the quiet hours that is without the targets, so they are not suggested right after. */
 export const isFinished = (steps: StartStep[]): boolean => steps.length > 0 && steps.every(({ done }) => done);
 
-/** Whether the week as it is now has any session. Rest alone is not one. */
-export const hasPlannedSession = (plan: TrainingPlan): boolean => currentWeek(plan).flat().some(({ kind }) => kind !== 'rest');
+/** Whether the week as it is now, or a dated plan, has any session. Rest alone is not one. */
+export const hasPlannedSession = (plan: TrainingPlan): boolean =>
+  [...currentWeek(plan), ...(plan.races ?? []).flatMap(({ days }) => Object.values(days))].flat().some(({ kind }) => kind !== 'rest');
 
 type Beside = {
   /** The day's meals and workouts are on screen. */

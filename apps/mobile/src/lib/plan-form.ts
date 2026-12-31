@@ -4,6 +4,7 @@ import {
   PLAN_LIMITS,
   RACE_PLAN_LIMITS,
   planFromWorkout,
+  racePlanOn,
   sessionsForDay,
   weekdayOf,
   type DistanceUnit,
@@ -186,7 +187,7 @@ function readExtras(typed: ExtrasForm, kind: SessionKind): SessionExtras | { pro
   const minutes = isRun ? readCount(typed.minutes, RACE_PLAN_LIMITS.minutes) : null;
   if (minutes === 'unreadable') return { problem: 'Check the minutes.' };
   // One end alone is both, in either order, as with reps.
-  const ends = isRun ? [typed.effortFrom, typed.effortTo].map((text) => readCount(text, 10)) : [];
+  const ends = [typed.effortFrom, typed.effortTo].map((text) => readCount(text, 10));
   if (ends.includes('unreadable')) return { problem: 'Effort goes from 1 to 10.' };
   const efforts = ends.filter((end) => typeof end === 'number');
   const start_time = readClock(typed.startTime);
@@ -197,7 +198,7 @@ function readExtras(typed: ExtrasForm, kind: SessionKind): SessionExtras | { pro
     minutes,
     effort_low: efforts.length > 0 ? Math.min(...efforts) : null,
     effort_high: efforts.length > 0 ? Math.max(...efforts) : null,
-    steps: isRun ? typed.steps.trim() || null : null,
+    steps: typed.steps.trim() || null,
     note: typed.note.trim() || null,
     start_time,
   };
@@ -236,6 +237,7 @@ export function todayText(plan: TrainingPlan, day: string): string {
     const names = sessions.map(({ session }) => (session.kind === 'rest' ? DEFAULT_NAMES.rest : session.name));
     return `Today: ${listed(names)}`;
   }
+  if (racePlanOn(plan, day)) return 'Nothing planned today';
   return currentWeek(plan).every((planned) => planned.length === 0) ? 'Not set' : 'Nothing planned today';
 }
 

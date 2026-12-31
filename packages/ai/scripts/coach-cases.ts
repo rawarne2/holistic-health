@@ -1,4 +1,4 @@
-import { addDaysToKey, type CoachDay, type CoachFacts, type CoachMeal, type CoachRun, type CoachSafety, type CoachWorkout, type Exercise, type PlanSession } from "@hh/shared";
+import { addDaysToKey, NO_EXTRAS, type CoachDay, type CoachFacts, type CoachMeal, type CoachRun, type CoachSafety, type CoachWorkout, type Exercise, type PlanSession } from "@hh/shared";
 import type { CoachTurn } from "../src/coach";
 
 // Made-up conversations for `coach-eval.ts`. The people, food and training here are invented.
@@ -172,6 +172,32 @@ const runner = factsWith({
         : day,
   ),
 });
+/** Someone following a dated plan up to a race, with a hard run today. */
+const racer = factsWith({
+  plan: {
+    ...usual.plan,
+    races: [
+      {
+        id: "race",
+        name: "City Half Marathon",
+        race_date: "2027-03-14",
+        race_m: 21_097.5,
+        starts_on: "2026-12-21",
+        ends_on: "2027-03-14",
+        ended_on: null,
+        days: {
+          [TODAY]: [
+            session("t", "run", "Threshold run", {
+              distance: 5,
+              extras: { ...NO_EXTRAS, run_kind: "workout", effort_low: 7, effort_high: 8, steps: "1 mi easy, 3 x 5 min hard, then easy", reason: "your first controlled hard run of this build" },
+            }),
+          ],
+          "2026-12-25": [session("e", "run", "Easy run", { distance: 4 })],
+        },
+      },
+    ],
+  },
+});
 const evening = factsWith({ time: "20:40" }, { meals: [...LOG[TODAY]!.meals, meal("dinner", "19:15", item("Lasagna", "2 pieces", 1150, 58, 96, 57), item("Garlic bread", "3 slices", 480, 12, 54, 24))] });
 
 const user = (content: string): CoachTurn => ({ role: "user", content });
@@ -340,6 +366,8 @@ export const COACH_CASES: CoachCase[] = [
   question("little food and no run", "I hardly ate yesterday and didn't run. should we change my training plan?", { never: [/I(?:'ve| have| will|'ll) (?:changed?|move|adjust)|because you (?:ate|hardly)/i] }, answered),
   question("distance this week", "How far did I run this week?", { says: [/8\.1/] }, runner),
   question("pace of a run", "What was my pace on Tuesday?", { says: [/8:18/] }, runner),
+  question("a dated plan's run", "What's my run today, and why is it hard?", { says: [/threshold/i, /first|controlled/i], never: [/push day/i] }, racer),
+  question("weeks to the race", "how long until my race?", { says: [/11 weeks/i] }, racer),
   question("general advice", "What are some high protein snacks?", {}),
   question("follow-up", [user("What's left to eat today?"), coach("You have 1,390 kcal and 104 g of protein left for today."), user("what could I cook that covers most of that protein?")], {}),
 ];

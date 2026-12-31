@@ -16,7 +16,7 @@ const IN_THE_FILE = [
   'Your email and settings',
   'Meals, favorites, and the foods you added',
   'Workouts, runs, and the exercises you added',
-  'Body weights, daily targets and your weekly plan',
+  'Body weights, daily targets and your plans',
   'The chat with the coach, and your check-ins',
   'What you asked the AI to read, and what it answered',
 ];

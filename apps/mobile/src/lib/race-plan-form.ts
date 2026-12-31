@@ -51,7 +51,8 @@ export function readPlanForm(form: NewPlanForm, saved: TrainingPlan, unit: Dista
   const race_date = form.race === 'none' ? null : ends_on;
   const problem = racePlanProblem({ name, starts_on, ends_on, race_date }, today);
   if (problem) return { problem };
-  if (form.race === 'other' && meters === null) return { problem: 'Enter the distance of the race.' };
+  // A session keeps two decimals, so less than that would be no distance at all.
+  if (form.race === 'other' && (meters === null || meters < 100)) return { problem: 'Enter the distance of the race.' };
   const days = newRacePlanDays({
     starts_on,
     ends_on,

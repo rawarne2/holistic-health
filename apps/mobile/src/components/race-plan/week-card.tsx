@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { dayFromKey } from '@/lib/day';
+import { dayFromKey, dayName } from '@/lib/day';
 import { weekTitle } from '@/lib/review-text';
 
 type Props = {
@@ -61,16 +61,19 @@ export function WeekCard({ week, today, unit, logged, open, onToggle }: Props) {
         />
       </Pressable>
       {open
-        ? week.days.map(({ day, sessions }) => {
+        ? week.days.map(({ day, sessions, away }) => {
             const name = dayFromKey(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
             const lines = sessions.map(({ session }) =>
               [session.kind === 'rest' ? 'Rest day' : sessionSummary(session), session.extras ? effortText(session.extras) : ''].filter(Boolean).join(' · '),
             );
-            const shown = lines.length > 0 ? lines : ['Nothing planned'];
+            // The day's editor has these too, so the row says where they went.
+            const gone = away.map(({ session, movedTo }) => `${session.name} ${movedTo ? `moved to ${dayName(dayFromKey(movedTo))}` : 'skipped'}`);
+            const shown = lines.length + gone.length > 0 ? [...lines, ...gone] : ['Nothing planned'];
+            const title = day === today ? `${name} · Today` : name;
             const content = (
               <>
                 <ThemedText type="smallBold" themeColor={day === today ? 'accent' : undefined}>
-                  {day === today ? `${name} · Today` : name}
+                  {title}
                 </ThemedText>
                 {shown.map((line, index) => (
                   <ThemedText key={index} type="small" themeColor="textSecondary">
@@ -89,7 +92,7 @@ export function WeekCard({ week, today, unit, logged, open, onToggle }: Props) {
               <Pressable
                 key={day}
                 accessibilityRole="button"
-                accessibilityLabel={[name, ...shown].join(', ')}
+                accessibilityLabel={[title, ...shown].join(', ')}
                 accessibilityHint="Opens this day to edit it"
                 onPress={() => router.navigate({ pathname: '/plan-day', params: { date: day } })}
                 style={({ pressed }) => [styles.day, border, pressed ? styles.pressed : null]}>
