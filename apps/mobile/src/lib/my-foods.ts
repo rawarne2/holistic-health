@@ -133,6 +133,8 @@ export async function updateFood(food: Food, { micronutrients, ...values }: Food
  * a food that cannot be deleted keeps its photo. `photoRemoved` is false when the photo is still stored.
  */
 export async function deleteFood(food: Pick<Food, 'id' | 'label_photo_path'>): Promise<{ photoRemoved: boolean }> {
+  // Without a sign-in no food is found either, and the photo would go while the food stays.
+  await signedInUserId();
   // No row means it is gone already, as after a reply that was lost. That is what was asked for.
   const { error } = await supabase.from('foods').delete().eq('id', food.id);
   if (error) throw new Error(error.message);
