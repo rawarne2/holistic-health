@@ -7,6 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Button } from '@/components/button';
 import { IconButton } from '@/components/icon-button';
+import { LoadError } from '@/components/load-error';
 import { FoodTrendCard } from '@/components/review/food-trend-card';
 import { NotInQuietHours } from '@/components/review/not-in-quiet-hours';
 import { RecordsCard } from '@/components/review/records-card';
@@ -17,6 +18,7 @@ import { ThemedView } from '@/components/themed-view';
 import { WeightCard } from '@/components/weight/weight-card';
 import { WorkoutBar } from '@/components/workout/workout-bar';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
+import { useAskAgain } from '@/hooks/use-ask-again';
 import { useWorkoutBarSpace } from '@/hooks/use-bar-space';
 import { useNow } from '@/hooks/use-now';
 import { dayKey } from '@/lib/day';
@@ -35,6 +37,7 @@ const WEEKS_BACK = 8;
  */
 export default function ProgressScreen() {
   const queryClient = useQueryClient();
+  const askAgain = useAskAgain();
   const insets = useSafeAreaInsets();
   const workoutBarSpace = useWorkoutBarSpace();
   const focused = useIsFocused();
@@ -54,9 +57,8 @@ export default function ProgressScreen() {
       // Later edits change a past week, so it is worked out again on every visit.
       void queryClient.invalidateQueries({ queryKey: ['meals', 'week'] });
       void queryClient.invalidateQueries({ queryKey: ['target-suggestion'] });
-      // The tab stays open, so what could not be loaded, such as without a connection, would never be asked for again.
-      void queryClient.refetchQueries({ type: 'active', predicate: ({ state }) => state.status === 'error' }, { cancelRefetch: false });
-    }, [queryClient]),
+      askAgain();
+    }, [askAgain, queryClient]),
   );
 
   // The first look at a new week starts on it, not on an older one left on screen. After that it counts as opened.
@@ -99,7 +101,7 @@ export default function ProgressScreen() {
             <IconButton icon="chevron.right" label="Week after" color="accent" disabled={back === 0} onPress={() => setBack(back - 1)} />
           </View>
 
-          {error ? <ThemedText themeColor="danger">{error.message}</ThemedText> : null}
+          {error ? <LoadError message={error.message} /> : null}
           {!review && !error ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
           {review ? (
             <>

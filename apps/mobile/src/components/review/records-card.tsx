@@ -5,6 +5,7 @@ import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { LoadError } from '@/components/load-error';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TextLink } from '@/components/workout/exercise-choices';
@@ -29,7 +30,7 @@ export function RecordsCard() {
   return (
     <ThemedView type="backgroundElement" style={styles.card}>
       <ThemedText type="heading">Best sets</ThemedText>
-      {records.error ? <ThemedText themeColor="danger">{records.error.message}</ThemedText> : null}
+      {records.error ? <LoadError message={records.error.message} /> : null}
       {records.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
       {records.isSuccess && found.length === 0 ? (
         <ThemedText themeColor="textSecondary">Your best set of each exercise shows here once you log a workout.</ThemedText>
