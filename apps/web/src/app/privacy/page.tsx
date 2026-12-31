@@ -55,6 +55,10 @@ export default function PrivacyPage() {
           <li>The photo of a nutrition label, when you save the food. Only your account can open it in the app.</li>
           <li>Your settings, such as units, check-ins, and when you allowed AI features.</li>
           <li>For each AI request: its kind, the model, its size and its cost. Not what you wrote.</li>
+          <li>
+            The time of each barcode lookup that had to ask Open Food Facts, to limit how many one person can make. Not which
+            barcode it was.
+          </li>
         </List>
         <p>
           Your phone also keeps your sign-in (encrypted), a meal or workout you have not finished, copies of label photos it
@@ -107,7 +111,10 @@ export default function PrivacyPage() {
 
       <Section title="How long we keep it, and how to delete it">
         <List>
-          <li>We keep your data for as long as you have an account.</li>
+          <li>
+            We keep your data for as long as you have an account. Only the times of barcode lookups go sooner: once they are 24
+            hours old, the next such lookup by anyone removes them.
+          </li>
           <li>You can delete single meals, workouts and body weights, and clear the chat with the coach, in the app.</li>
           <li>
             To have your account and everything in it deleted, write to <Blank>contact email</Blank>. It cannot be brought back.
@@ -117,7 +124,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             Product facts we saved from Open Food Facts stay, because everyone uses them. They hold nothing about you or who
-            looked them up.
+            looked them up. The same goes for the barcodes it did not know, which we remember for about a week.
           </li>
           <li>What was already sent to Google is kept under Google&apos;s own terms. Deleting your account here does not delete it there.</li>
         </List>
@@ -126,7 +133,8 @@ export default function PrivacyPage() {
       <Section title="Your rights">
         <p>
           You can see and correct your entries in the app. To get a copy of your data, open Profile, then Export my data. The
-          file has everything in your account except the pictures of nutrition labels, and it goes only where you send it. If
+          file has everything in your account except the pictures of nutrition labels, your password and the times of your
+          latest barcode lookups, and it goes only where you send it. If
           you cannot open the app, and want a copy or want your data deleted, write to <Blank>contact email</Blank>.{" "}
           <Blank>lawyer: rights and wording for each place the app is offered, such as state health data laws, the EU and the UK</Blank>
         </p>
