@@ -86,6 +86,9 @@ function RootNavigator() {
         <Stack.Screen name="history" options={{ presentation: 'modal' }} />
         <Stack.Screen name="targets" options={{ presentation: 'modal' }} />
         <Stack.Screen name="exercise" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="run" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="run-edit" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="runs" options={{ presentation: 'modal' }} />
         <Stack.Screen name="exercise-history" options={{ presentation: 'modal' }} />
         <Stack.Screen name="nutrients" options={{ presentation: 'modal' }} />
         <Stack.Screen name="weight" options={{ presentation: 'modal' }} />

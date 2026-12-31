@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { TimeRow } from '@/components/time-row';
 import { WorkoutEditor } from '@/components/workout/workout-editor';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -288,35 +289,12 @@ const styles = StyleSheet.create({
   },
   times: { gap: Spacing.three },
   timeCard: { borderRadius: Radius.card, paddingHorizontal: Spacing.three },
-  timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
-  divided: { borderTopWidth: StyleSheet.hairlineWidth },
   durationRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingBottom: Spacing.three },
   durationInput: { width: 64, height: 44, borderRadius: Radius.control, paddingHorizontal: Spacing.three, fontSize: 17, textAlign: 'center', fontVariant: ['tabular-nums'] },
   note: { padding: Spacing.four },
   error: { paddingHorizontal: Spacing.four },
   disabled: { opacity: 0.5 },
 });
-
-type TimeRowProps = { label: string; value: string; open: boolean; onPress: () => void; divided?: boolean };
-
-/** A row in the time card: its name, and its value, which opens the wheel to change it. */
-function TimeRow({ label, value, open, onPress, divided = false }: TimeRowProps) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${value}`}
-      accessibilityHint={open ? 'Closes the picker' : 'Opens a picker to change it'}
-      accessibilityState={{ expanded: open }}
-      onPress={onPress}
-      style={[styles.timeRow, divided ? [styles.divided, { borderTopColor: theme.separator }] : null]}>
-      <ThemedText>{label}</ThemedText>
-      <ThemedText type="smallBold" themeColor={open ? 'accent' : undefined} style={{ fontSize: 16 }}>
-        {value}
-      </ThemedText>
-    </Pressable>
-  );
-}
 
 /** Hours and minutes typed into two small fields. Each keystroke updates the workout's end time. */
 function DurationFields({ ms, onChange }: { ms: number; onChange: (ms: number) => void }) {

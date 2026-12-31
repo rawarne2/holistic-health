@@ -12,7 +12,7 @@ type Props = {
   beforeOpenFood?: () => void;
 };
 
-/** "+ Add to Tue, Dec 8": logs a missed meal (the tray, dated to that day) or a missed workout onto a past day. */
+/** "+ Add to Tue, Dec 8": logs a missed meal (the tray, dated to that day) a workout or a run onto a past day. */
 export function AddToDay({ date, beforeOpenFood }: Props) {
   const addFoodTo = useAddFoodTo();
   const name = dayName(date);
@@ -21,17 +21,28 @@ export function AddToDay({ date, beforeOpenFood }: Props) {
     router.push({ pathname: '/workout-edit', params: { date: dayKey(date) } });
   }
 
+  function addRun() {
+    router.push({ pathname: '/run-edit', params: { date: dayKey(date) } });
+  }
+
   return (
     <Button
       label={`Add to ${name}`}
       icon="plus"
       kind="secondary"
       onPress={() =>
-        Alert.alert(`Add to ${name}`, undefined, [
-          { text: 'Food', onPress: () => addFoodTo(date, { beforeOpen: beforeOpenFood }) },
-          { text: 'Workout', onPress: addWorkout },
-          { text: 'Cancel', style: 'cancel' },
-        ])
+        Alert.alert(
+          `Add to ${name}`,
+          undefined,
+          [
+            { text: 'Food', onPress: () => addFoodTo(date, { beforeOpen: beforeOpenFood }) },
+            { text: 'Workout', onPress: addWorkout },
+            { text: 'Run', onPress: addRun },
+            { text: 'Cancel', style: 'cancel' },
+          ],
+          // Android shows three buttons at most: there a tap outside stands in for Cancel.
+          { cancelable: true },
+        )
       }
     />
   );

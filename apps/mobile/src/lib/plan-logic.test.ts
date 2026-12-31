@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
-import { sessionsForDay, type Exercise, type PlanSession, type TrainingPlan } from '@hh/shared';
+import { emptyWeek, sessionsForDay, type Exercise, type PlanSession, type Run, type TrainingPlan } from '@hh/shared';
 
-import { awayFrom, exerciseNames, loggedForPlan, sessionDetail, spokenSets, toSessionRows, undoChange, withChange } from './plan-logic';
+import { awayFrom, closedNames, exerciseNames, loggedForPlan, loggedOnDay, sessionDetail, spokenSets, toSessionRows, undoChange, withChange } from './plan-logic';
 
 const exercise = (id: string, kind: Exercise['kind'] = 'weight_reps', is_mine = false): Exercise => ({
   id,
@@ -56,6 +56,39 @@ describe('loggedForPlan', () => {
     expect(loggedForPlan(logged('cardio', 'cardio'))).toEqual({ name: 'Push day', cardioOnly: true });
     expect(loggedForPlan(logged('cardio', 'weight_reps')).cardioOnly).toBe(false);
     expect(loggedForPlan(logged()).cardioOnly).toBe(false);
+  });
+});
+
+describe('runs and the plan', () => {
+  const run = (id: string, miles: number, at: Date) => ({ id, distance_m: miles * 1609.344, started_at: at.toISOString() }) as Run;
+  // 2027-01-05 is a Tuesday.
+  const plan: TrainingPlan = {
+    versions: [
+      {
+        effective_from: '2026-12-01',
+        days: emptyWeek().map((day, i) => (i === 1 ? [session('t', { kind: 'run', name: 'Threshold run', distance: 5 })] : day)),
+      },
+    ],
+    changes: [],
+  };
+
+  it('names the planned run each run closes, and nothing for a second one that day', () => {
+    const near = run('near', 5.1, new Date(2027, 0, 5, 18));
+    const extra = run('extra', 2, new Date(2027, 0, 5, 7));
+    const other = run('other', 5, new Date(2027, 0, 6, 7));
+    expect([...closedNames(plan, [extra, near, other])]).toEqual([['near', 'Threshold run']]);
+  });
+
+  it('counts a run that starts at 11:50 pm on that day', () => {
+    expect(closedNames(plan, [run('late', 5, new Date(2027, 0, 5, 23, 50))]).get('late')).toBe('Threshold run');
+  });
+
+  it('puts the day\'s workouts and runs together for the plan', () => {
+    const lift = { id: 'w', started_at: '', ended_at: '', name: 'Push day', exercises: [] };
+    expect(loggedOnDay([lift], [run('r', 1, new Date(2027, 0, 5))])).toEqual([
+      { name: 'Push day', cardioOnly: false },
+      { name: null, cardioOnly: false, run: { meters: 1609.344 } },
+    ]);
   });
 });
 

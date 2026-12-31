@@ -1,4 +1,4 @@
-import { isActive, isPlanned, sumNutrients, targetForDay, trayItemFromLogged } from '@hh/shared';
+import { isActive, isPlanned, sumNutrients, targetForDay, trayItemFromLogged, type Run } from '@hh/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -15,6 +15,7 @@ import { PlanCards } from '@/components/day/plan-cards';
 import { TotalsCard } from '@/components/day/totals-card';
 import { IconButton } from '@/components/icon-button';
 import { ReviewReady } from '@/components/review/review-ready';
+import { RunRow } from '@/components/run/run-row';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WorkoutRow } from '@/components/workout/workout-row';
@@ -22,12 +23,15 @@ import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
 import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { useWorkoutBarSpace } from '@/hooks/use-bar-space';
+import { useDistanceUnit } from '@/hooks/use-distance-unit';
 import { useFavorites } from '@/hooks/use-favorites';
 import { useGettingStarted } from '@/hooks/use-getting-started';
 import { addDays, clampToToday, dayFromKey, dayKey, dayName, dayRange, isToday } from '@/lib/day';
 import { todayWith } from '@/lib/getting-started-logic';
 import { deleteMeal, mealsQuery, type Meal } from '@/lib/meals';
 import { planQuery } from '@/lib/plan';
+import { closedNames, loggedOnDay } from '@/lib/plan-logic';
+import { dayRunsQuery, deleteRun, RUNS_KEY } from '@/lib/runs';
 import { targetsQuery } from '@/lib/targets';
 import { deleteWorkout, workoutsBetween, type LoggedWorkout } from '@/lib/workouts';
 
@@ -51,9 +55,11 @@ const workoutsQuery = (date: Date) => ({
   },
 });
 
-// What a pending delete is removing. Both kinds share the one 5-second undo window.
-type DeleteTarget = { kind: 'meal'; meal: Meal } | { kind: 'workout'; workout: LoggedWorkout };
-const targetId = (target: DeleteTarget) => (target.kind === 'meal' ? target.meal.id : target.workout.id);
+// What a pending delete is removing. All kinds share the one 5-second undo window.
+type DeleteTarget = { kind: 'meal'; meal: Meal } | { kind: 'workout'; workout: LoggedWorkout } | { kind: 'run'; run: Run };
+const targetId = (target: DeleteTarget) =>
+  target.kind === 'meal' ? target.meal.id : target.kind === 'workout' ? target.workout.id : target.run.id;
+const DELETED: Record<DeleteTarget['kind'], string> = { meal: 'Meal deleted.', workout: 'Workout deleted.', run: 'Run deleted.' };
 
 type Props = {
   /** The day to show. Only its calendar day counts, never its time. */
@@ -89,6 +95,8 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
   const key = dayKey(date);
   const meals = useQuery(mealsQuery(date));
   const workouts = useQuery(workoutsQuery(date));
+  const runs = useQuery(dayRunsQuery(date));
+  const unit = useDistanceUnit();
   // Not loaded, or failed: the card shows plain totals. Targets never hide the day.
   const targets = useQuery(targetsQuery);
   // The same for the plan: without it the day just shows no planned sessions.
@@ -99,7 +107,7 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
   // Getting started, for a new account. `todayWith` says what gives way to what.
   const { steps, putAway } = useGettingStarted(key, todayExtras);
   const [checkInShown, setCheckInShown] = useState(false);
-  const first = todayWith(steps, { loaded: meals.isSuccess && workouts.isSuccess, workout: active, checkIn: checkInShown });
+  const first = todayWith(steps, { loaded: meals.isSuccess && workouts.isSuccess && runs.isSuccess, workout: active, checkIn: checkInShown });
 
   // Finishing a workout clears it before the day's workouts have reloaded. Hold today's plan back until they
   // have, or the session just done would flash up again.
@@ -113,6 +121,7 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
     const before = addDays(dayFromKey(key), -1);
     void queryClient.prefetchQuery(mealsQuery(before));
     void queryClient.prefetchQuery(workoutsQuery(before));
+    void queryClient.prefetchQuery(dayRunsQuery(before));
   }, [key, queryClient]);
 
   // A right swipe goes a day back, a left swipe a day forward (never past today). It only takes over a
@@ -150,7 +159,8 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
   async function removeForReal(target: DeleteTarget) {
     try {
       if (target.kind === 'meal') await deleteMeal(target.meal.id);
-      else await deleteWorkout(target.workout.id);
+      else if (target.kind === 'workout') await deleteWorkout(target.workout.id);
+      else await deleteRun(target.run.id);
     } catch (error) {
       setDeleteError(error instanceof Error ? error.message : 'Could not delete that entry.');
     }
@@ -159,7 +169,7 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
       await queryClient.invalidateQueries({ queryKey: ['meals'] });
       await queryClient.invalidateQueries({ queryKey: ['foods'] });
     } else {
-      await queryClient.invalidateQueries({ queryKey: ['workouts'] });
+      await queryClient.invalidateQueries({ queryKey: target.kind === 'workout' ? ['workouts'] : RUNS_KEY });
     }
   }
 
@@ -229,17 +239,20 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
   const deletedId = pendingDelete ? targetId(pendingDelete) : null;
   const visibleMeals = (meals.data ?? []).filter((meal) => meal.id !== deletedId);
   const visibleWorkouts = (workouts.data ?? []).filter((logged) => logged.id !== deletedId);
+  const visibleRuns = (runs.data ?? []).filter((run) => run.id !== deletedId);
+  const runNames = plan.data ? closedNames(plan.data, visibleRuns) : null;
   const totals = sumNutrients(visibleMeals.flatMap((meal) => meal.meal_items));
 
-  // One timeline, earliest first, by when the meal was eaten or the workout started.
-  type Entry = ({ kind: 'meal'; meal: Meal } | { kind: 'workout'; workout: LoggedWorkout }) & { at: number };
+  // One timeline, earliest first, by when the meal was eaten or the workout or run started.
+  type Entry = ({ kind: 'meal'; meal: Meal } | { kind: 'workout'; workout: LoggedWorkout } | { kind: 'run'; run: Run }) & { at: number };
   const entries: Entry[] = [
     ...visibleMeals.map((meal): Entry => ({ kind: 'meal', meal, at: new Date(meal.eaten_at).getTime() })),
     ...visibleWorkouts.map((logged): Entry => ({ kind: 'workout', workout: logged, at: new Date(logged.started_at).getTime() })),
+    ...visibleRuns.map((run): Entry => ({ kind: 'run', run, at: new Date(run.started_at).getTime() })),
   ].sort((a, b) => a.at - b.at);
 
   // On today the running or ready card stands in for the empty state.
-  const nothing = meals.isSuccess && workouts.isSuccess && entries.length === 0 && !(todayExtras && active);
+  const nothing = meals.isSuccess && workouts.isSuccess && runs.isSuccess && entries.length === 0 && !(todayExtras && active);
 
   return (
     <ScrollView
@@ -262,7 +275,7 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
 
           {pendingDelete ? (
             <ThemedView type="backgroundElement" style={styles.undo}>
-              <ThemedText>{pendingDelete.kind === 'meal' ? 'Meal deleted.' : 'Workout deleted.'}</ThemedText>
+              <ThemedText>{DELETED[pendingDelete.kind]}</ThemedText>
               <Pressable accessibilityRole="button" onPress={undoDelete}>
                 <ThemedText type="linkPrimary">Undo</ThemedText>
               </Pressable>
@@ -271,6 +284,7 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
           {deleteError ? <ThemedText themeColor="danger">{deleteError}</ThemedText> : null}
           {meals.isError ? <ThemedText themeColor="danger">{meals.error.message}</ThemedText> : null}
           {workouts.isError ? <ThemedText themeColor="danger">{workouts.error.message}</ThemedText> : null}
+          {runs.isError ? <ThemedText themeColor="danger">{runs.error.message}</ThemedText> : null}
 
           {todayExtras && active ? (
             <Pressable
@@ -290,20 +304,20 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
           ) : null}
 
           {todayExtras && first.weekReady ? <ReviewReady today={key} /> : null}
-          {todayExtras && !active && workouts.data ? (
-            <CheckInCard key={`check-in-${key}`} today={key} logged={workouts.data} onShown={setCheckInShown} />
+          {todayExtras && !active && workouts.data && runs.data ? (
+            <CheckInCard key={`check-in-${key}`} today={key} workouts={workouts.data} runs={runs.data} onShown={setCheckInShown} />
           ) : null}
 
-          {plan.data && workouts.data && (!onToday || (todayExtras && !holdPlan)) ? (
-            <PlanCards key={key} day={key} plan={plan.data} logged={visibleWorkouts} today={onToday} />
+          {plan.data && workouts.data && runs.data && (!onToday || (todayExtras && !holdPlan)) ? (
+            <PlanCards key={key} day={key} plan={plan.data} logged={loggedOnDay(visibleWorkouts, visibleRuns)} today={onToday} />
           ) : null}
 
-          {meals.isPending || workouts.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
+          {meals.isPending || workouts.isPending || runs.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
           {nothing ? (
             onToday ? (
               <ThemedView type="backgroundElement" style={styles.empty}>
                 <ThemedText type="heading">Nothing logged yet</ThemedText>
-                <ThemedText themeColor="textSecondary">Meals and workouts you log today show up here, in order.</ThemedText>
+                <ThemedText themeColor="textSecondary">Meals, workouts and runs you log today show up here, in order.</ThemedText>
                 {todayExtras ? (
                   <>
                     <Button label="Log food" icon="fork.knife" onPress={() => router.navigate('/food')} />
@@ -319,7 +333,17 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
           ) : null}
 
           {entries.map((entry) =>
-            entry.kind === 'workout' ? (
+            entry.kind === 'run' ? (
+              unit ? (
+                <RunRow
+                  key={`r-${entry.run.id}`}
+                  run={entry.run}
+                  plannedName={runNames?.get(entry.run.id) ?? null}
+                  unit={unit}
+                  onDelete={() => startDelete({ kind: 'run', run: entry.run })}
+                />
+              ) : null
+            ) : entry.kind === 'workout' ? (
               <WorkoutRow
                 key={`w-${entry.workout.id}`}
                 workout={entry.workout}

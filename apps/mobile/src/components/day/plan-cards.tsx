@@ -5,6 +5,7 @@ import {
   sessionsForDay,
   sessionSummary,
   type DaySession,
+  type LoggedForPlan,
   type LoggedSet,
   type PlanChange,
   type TrainingPlan,
@@ -24,9 +25,9 @@ import { TextLink } from '@/components/workout/exercise-choices';
 import { Radius, Spacing } from '@/constants/theme';
 import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { dayFromKey, dayName } from '@/lib/day';
-import { loggedForPlan, planQuery, removePlanChange, savePlanChange } from '@/lib/plan';
+import { planQuery, removePlanChange, savePlanChange } from '@/lib/plan';
 import { awayFrom, findChange, sessionDetail, undoChange, withChange, type ChangeId } from '@/lib/plan-logic';
-import { lastSets, type LoggedWorkout } from '@/lib/workouts';
+import { lastSets } from '@/lib/workouts';
 
 const nameOf = (day: string) => dayName(dayFromKey(day));
 /** Unique within a day: a moved session keeps the date it was planned for. */
@@ -36,15 +37,15 @@ type Props = {
   /** The day shown, "YYYY-MM-DD". Give the component this as its `key` too: what it remembers belongs to one day. */
   day: string;
   plan: TrainingPlan;
-  /** The day's workouts, in start order. */
-  logged: LoggedWorkout[];
+  /** The day's workouts and runs: `loggedOnDay`. */
+  logged: LoggedForPlan[];
   /** `day` is today: cards with Start, move and skip. Otherwise one quiet line for each session not logged. */
   today: boolean;
 };
 
-/** The sessions the weekly plan has for a day that no logged workout has closed yet. */
+/** The sessions the weekly plan has for a day that nothing logged has closed yet. */
 export function PlanCards({ day, plan, logged, today }: Props) {
-  const open = openSessions(sessionsForDay(plan, day).sessions, logged.map(loggedForPlan));
+  const open = openSessions(sessionsForDay(plan, day).sessions, logged);
   if (today) return <TodayCards day={day} plan={plan} open={open} />;
   return open.map((planned) => (
     <ThemedText key={idOf(planned)} type="small" themeColor="textSecondary">
@@ -168,6 +169,13 @@ function SessionCard({ planned, day, starting, onStart, onChange }: CardProps) {
           kind="energy"
           disabled={starting}
           onPress={onStart}
+        />
+      ) : session.kind === 'run' ? (
+        <Button
+          label="Log run"
+          accessibilityLabel={`Log ${name}`}
+          kind="secondary"
+          onPress={() => router.navigate({ pathname: '/run-edit', params: { date: day, plannedKey: session.key } })}
         />
       ) : null}
       {rest ? null : (

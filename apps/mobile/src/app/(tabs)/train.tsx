@@ -7,8 +7,10 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Button } from '@/components/button';
 import { IconButton } from '@/components/icon-button';
+import { RunList } from '@/components/run/run-list';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { TextLink } from '@/components/workout/exercise-choices';
 import { MuscleSummary } from '@/components/workout/muscle-summary';
 import { useNow } from '@/components/workout/rest-timer';
 import { elapsedText, useWorkoutBarSpace, WorkoutBar } from '@/components/workout/workout-bar';
@@ -18,7 +20,12 @@ import { newWorkoutKey, useWorkout } from '@/ctx/workout';
 import { dayKey } from '@/lib/day';
 import { planQuery } from '@/lib/plan';
 import { todayText } from '@/lib/plan-form';
+import { recentRunsQuery, RUNS_KEY } from '@/lib/runs';
 import { muscleSets, recentWorkouts, type LoggedWorkout } from '@/lib/workouts';
+
+/** Runs listed here, and a few more read: those say whether there are others, and what else was run on the same day. */
+const RUNS_SHOWN = 3;
+const RUNS_READ = 8;
 
 export default function TrainScreen() {
   const queryClient = useQueryClient();
@@ -40,6 +47,7 @@ export default function TrainScreen() {
     queryKey: ['workouts', 'recent'],
     queryFn: () => recentWorkouts(10),
   });
+  const runs = useQuery(recentRunsQuery(RUNS_READ));
 
   // The first focus is the mount, which already fetches. Later visits pick up a workout just saved.
   const skipRefresh = useRef(true);
@@ -50,6 +58,7 @@ export default function TrainScreen() {
         return;
       }
       void queryClient.invalidateQueries({ queryKey: ['workouts'] });
+      void queryClient.invalidateQueries({ queryKey: RUNS_KEY });
     }, [queryClient]),
   );
 
@@ -106,6 +115,16 @@ export default function TrainScreen() {
               <MuscleSummary counts={countMuscles(muscles.data)} />
             )
           ) : null}
+
+          <View style={[styles.titleRow, styles.section]}>
+            <ThemedText type="heading">Runs</ThemedText>
+            {runs.data && runs.data.length > RUNS_SHOWN ? <TextLink label="All runs" onPress={() => router.navigate('/runs')} /> : null}
+          </View>
+          {runs.isPending ? <ThemedText themeColor="textSecondary">Loading…</ThemedText> : null}
+          {runs.isError ? <ThemedText themeColor="danger">{runs.error.message}</ThemedText> : null}
+          {runs.data?.length === 0 ? <ThemedText themeColor="textSecondary">No runs yet.</ThemedText> : null}
+          {runs.data ? <RunList runs={runs.data} shown={RUNS_SHOWN} /> : null}
+          <Button label="Log a run" icon="figure.run" kind="secondary" onPress={() => router.navigate('/run-edit')} />
 
           <ThemedText type="heading" style={styles.section}>
             Recent workouts

@@ -42,6 +42,7 @@ jest.mock('@/components/day/plan-cards', () => ({ PlanCards: () => null }));
 jest.mock('@/components/day/totals-card', () => ({ TotalsCard: () => null }));
 jest.mock('@/components/day/add-to-day', () => ({ AddToDay: () => null }));
 jest.mock('@/components/review/review-ready', () => ({ ReviewReady: () => null }));
+jest.mock('@/hooks/use-distance-unit', () => ({ useDistanceUnit: () => 'mi' }));
 jest.mock('@/hooks/use-bar-space', () => ({ useBarGrowth: () => 0, useWorkoutBarSpace: () => 0 }));
 jest.mock('@/hooks/use-getting-started', () => ({ useGettingStarted: () => ({ steps: [], putAway: () => undefined }) }));
 jest.mock('@/ctx/workout', () => ({ useWorkout: () => ({ workout: { exercises: [], startedAt: null }, dispatch: () => undefined }), newWorkoutKey: () => 'w' }));

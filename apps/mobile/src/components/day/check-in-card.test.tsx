@@ -33,7 +33,6 @@ jest.mock('@/lib/check-ins', () => ({
 }));
 jest.mock('@/lib/plan', () => ({
   planQuery: { queryKey: ['plan'], queryFn: async () => mockPlan },
-  loggedForPlan: () => ({ name: null, cardioOnly: false }),
 }));
 const mockAddFoodTo = jest.fn();
 jest.mock('@/hooks/use-add-food-to', () => ({ useAddFoodTo: () => mockAddFoodTo }));
@@ -54,7 +53,7 @@ let screen: Screen;
 const mockShown = jest.fn();
 async function open(options: { focused?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  screen = await render(<CheckInCard today={TODAY} logged={[]} onShown={mockShown} />, { client, focused: options.focused ?? true });
+  screen = await render(<CheckInCard today={TODAY} workouts={[]} runs={[]} onShown={mockShown} />, { client, focused: options.focused ?? true });
 }
 
 beforeEach(() => {

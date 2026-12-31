@@ -1,4 +1,4 @@
-import { checkInFor, LATE_ENTRY_HOUR, nextSession, type CheckIn } from '@hh/shared';
+import { checkInFor, LATE_ENTRY_HOUR, nextSession, type CheckIn, type Run } from '@hh/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -14,7 +14,8 @@ import { useAddFoodTo } from '@/hooks/use-add-food-to';
 import { useNow } from '@/hooks/use-now';
 import { answerCheckIn, checkInQuery, checkInsOnQuery, saveCheckIn, type CheckInAnswer } from '@/lib/check-ins';
 import { dayFromKey, dayKey, dayName } from '@/lib/day';
-import { loggedForPlan, planQuery } from '@/lib/plan';
+import { planQuery } from '@/lib/plan';
+import { loggedOnDay } from '@/lib/plan-logic';
 import type { LoggedWorkout } from '@/lib/workouts';
 
 const NOTHING_ALL_DAY =
@@ -26,8 +27,9 @@ type Thanks = { text: string; aboutFood: boolean };
 type Props = {
   /** Today, "YYYY-MM-DD". Give the component this as its `key` too. */
   today: string;
-  /** Today's workouts, to name the next session. */
-  logged: LoggedWorkout[];
+  /** Today's workouts and runs, to name the next session. */
+  workouts: LoggedWorkout[];
+  runs: Run[];
   /** Told whether there is something to show, so Today can put less beside it. */
   onShown?: (shown: boolean) => void;
 };
@@ -36,7 +38,7 @@ type Props = {
  * "Anything to log for food or training?", at most once a day, naming only the part that looks open. The rules are
  * `checkInFor` in @hh/shared. An answer is only remembered: it never changes the plan or the targets.
  */
-export function CheckInCard({ today, logged, onShown }: Props) {
+export function CheckInCard({ today, workouts, runs, onShown }: Props) {
   const queryClient = useQueryClient();
   const focused = useIsFocused();
   const now = useNow();
@@ -48,13 +50,13 @@ export function CheckInCard({ today, logged, onShown }: Props) {
   /** What to say after an answer, instead of the question. */
   const [thanks, setThanks] = useState<Thanks | null>(null);
 
-  // A workout saved or deleted meanwhile can close or reopen the training part. One saved for yesterday is not among
-  // `logged`, so look again on every return to this screen too.
-  const workouts = logged.map((workout) => workout.id).join();
+  // A workout or run saved or deleted meanwhile can close or reopen the training part. One saved for yesterday is not
+  // among these, so look again on every return to this screen too.
+  const logged = [...workouts, ...runs].map(({ id }) => id).join();
   useEffect(() => {
     if (!focused) return;
     void queryClient.invalidateQueries({ queryKey: ['meals', 'check-in', today] });
-  }, [queryClient, today, workouts, focused]);
+  }, [queryClient, today, logged, focused]);
 
   // Past midnight `today` is over until the screen moves on to the new day: nothing is asked for it any more.
   const asked: CheckIn | null =
@@ -106,6 +108,7 @@ export function CheckInCard({ today, logged, onShown }: Props) {
   const isToday = asked?.day === today;
   const food = asked?.food === true;
   const sessions = asked?.sessions ?? [];
+  const plannedRun = sessions.find(({ session }) => session.kind === 'run');
   const parts = [food ? 'food' : null, sessions.length > 0 ? 'training' : null].filter(Boolean).join(' or ');
 
   function nothingToAdd() {
@@ -113,13 +116,13 @@ export function CheckInCard({ today, logged, onShown }: Props) {
     answer.mutate({ given: { food_answer: 'nothing_to_add' }, thanks });
   }
   function notThisTime() {
-    const next = plan.data ? nextSession(plan.data, today, logged.map(loggedForPlan)) : null;
+    const next = plan.data ? nextSession(plan.data, today, loggedOnDay(workouts, runs)) : null;
     const when = next && (next.day === today ? 'today' : `on ${dayName(dayFromKey(next.day))}`);
     const text = `That's fine. Your plan stays as it is.${next ? ` Next up: ${next.session.name} ${when}.` : ''}`;
     answer.mutate({ given: { training_answer: 'not_this_time' }, thanks: { text, aboutFood: false } });
   }
   function stillPlanned() {
-    const text = "Sounds good. Log the workout whenever you've done it.";
+    const text = "Sounds good. Log it whenever you've done it.";
     answer.mutate({ given: { training_answer: 'still_planned' }, thanks: { text, aboutFood: false } });
   }
 
@@ -150,7 +153,15 @@ export function CheckInCard({ today, logged, onShown }: Props) {
       {sessions.length > 0 && asked ? (
         <View style={styles.part}>
           <ThemedText>{`${sessions.map((s) => s.session.name).join(' and ')} ${sessions.length === 1 ? 'was' : 'were'} planned.`}</ThemedText>
-          <Button label="Log workout" onPress={() => router.push({ pathname: '/workout-edit', params: { date: asked.day } })} />
+          {sessions.some(({ session }) => session.kind !== 'run') ? (
+            <Button label="Log workout" onPress={() => router.push({ pathname: '/workout-edit', params: { date: asked.day } })} />
+          ) : null}
+          {plannedRun ? (
+            <Button
+              label="Log run"
+              onPress={() => router.push({ pathname: '/run-edit', params: { date: asked.day, plannedKey: plannedRun.session.key } })}
+            />
+          ) : null}
           <ButtonRow>
             <Button label="Still planned" kind="secondary" disabled={answer.isPending} onPress={stillPlanned} />
             <Button label="Not this time" kind="secondary" disabled={answer.isPending} onPress={notThisTime} />

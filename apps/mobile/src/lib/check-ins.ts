@@ -3,8 +3,9 @@ import { z } from 'zod';
 
 import { addDays, dayKey, dayRange } from '@/lib/day';
 import { signedInUserId } from '@/lib/foods';
-import { loggedForPlan } from '@/lib/plan-logic';
+import { loggedForPlan, runForPlan } from '@/lib/plan-logic';
 import { inQuietHours } from '@/lib/quiet-hours';
+import { runsBetween } from '@/lib/runs';
 import { supabase } from '@/lib/supabase';
 import { workoutsBetween } from '@/lib/workouts';
 
@@ -44,9 +45,10 @@ type CheckInState = { days: LoggedDay[]; rows: CheckInRow[]; quiet: boolean };
 async function checkInState(today: string, now: Date): Promise<CheckInState> {
   const from = new Date(dayRange(addDays(now, -DAYS_BACK)).start);
   const to = new Date(dayRange(now).end);
-  const [meals, workouts, rows, quiet] = await Promise.all([
+  const [meals, workouts, runs, rows, quiet] = await Promise.all([
     supabase.from('meal_logs').select('eaten_at').gte('eaten_at', from.toISOString()).lt('eaten_at', to.toISOString()),
     workoutsBetween(from, to),
+    runsBetween(from, to),
     supabase.from('check_ins').select(COLUMNS).gte('day', addDaysToKey(today, -1)).lte('day', today),
     inQuietHours(now),
   ]);
@@ -65,11 +67,12 @@ async function checkInState(today: string, now: Date): Promise<CheckInState> {
     on(at).mealHours.push(at.getHours());
   }
   for (const workout of workouts) on(new Date(workout.started_at)).workouts.push(loggedForPlan(workout));
+  for (const run of runs) on(new Date(run.started_at)).workouts.push(runForPlan(run));
   return { days: [...days.values()], rows: z.array(CheckInRowSchema).parse(rows.data), quiet };
 }
 
 /**
- * Under ['meals'], so logging or deleting a meal refreshes it; `refreshCheckIns` covers workouts and answers.
+ * Under ['meals'], so logging or deleting a meal refreshes it; the card itself looks again after workouts, runs and answers.
  */
 export const checkInQuery = (today: string) => ({
   queryKey: ['meals', 'check-in', today],

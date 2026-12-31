@@ -7,6 +7,8 @@ import { useTheme } from '@/hooks/use-theme';
 
 type Props = {
   label: string;
+  /** What VoiceOver says, when the label alone is not clear, such as "Effort 7 of 10". */
+  spokenLabel?: string;
   selected: boolean;
   onPress: () => void;
   /** 'tab' when the chips switch between views (put them in a View with accessibilityRole="tablist"). */
@@ -17,11 +19,12 @@ type Props = {
 const HIT_SLOP = { top: 3, bottom: 3 };
 
 /** A small pill you tap to choose one option from a row. */
-export function Chip({ label, selected, onPress, role = 'button' }: Props) {
+export function Chip({ label, spokenLabel, selected, onPress, role = 'button' }: Props) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole={role}
+      accessibilityLabel={spokenLabel}
       accessibilityState={{ selected }}
       hitSlop={HIT_SLOP}
       onPress={onPress}

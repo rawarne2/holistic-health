@@ -1,4 +1,5 @@
 import {
+  closedBy,
   plannedSetsText,
   sessionsForDay,
   sessionSummary,
@@ -8,9 +9,11 @@ import {
   type PlanChange,
   type PlannedSets,
   type PlanSession,
+  type Run,
   type TrainingPlan,
 } from '@hh/shared';
 
+import { dayKey } from '@/lib/day';
 import { displayName } from '@/lib/exercise-name';
 import type { LoggedWorkout } from '@/lib/workouts';
 
@@ -30,6 +33,34 @@ export const loggedForPlan = ({ name, exercises }: LoggedWorkout): LoggedForPlan
   name,
   cardioOnly: exercises.length > 0 && exercises.every(({ exercise }) => exercise.kind === 'cardio'),
 });
+
+/** The same for a run from the run log. */
+export const runForPlan = ({ distance_m }: Pick<Run, 'distance_m'>): LoggedForPlan => ({
+  name: null,
+  cardioOnly: false,
+  run: { meters: distance_m },
+});
+
+/** Everything logged on a day, as the plan sees it. */
+export const loggedOnDay = (workouts: LoggedWorkout[], runs: Pick<Run, 'distance_m'>[]): LoggedForPlan[] => [
+  ...workouts.map(loggedForPlan),
+  ...runs.map(runForPlan),
+];
+
+/**
+ * The name of the planned session each run closes, by run id, on the local day it started. Runs choose before any
+ * workout does, so the workouts do not matter; all of a day's runs do.
+ */
+export function closedNames(plan: TrainingPlan, runs: Pick<Run, 'id' | 'distance_m' | 'started_at'>[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const day of new Set(runs.map((run) => dayKey(new Date(run.started_at))))) {
+    const own = runs.filter((run) => dayKey(new Date(run.started_at)) === day);
+    closedBy(sessionsForDay(plan, day).sessions, own.map(runForPlan)).forEach((closed, i) => {
+      if (closed) names.set(own[i].id, closed.session.name);
+    });
+  }
+  return names;
+}
 
 /** What `sessionSummary` says after the name: "5 exercises", "5 mi", or nothing. */
 export function sessionDetail(session: PlanSession): string {
