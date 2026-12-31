@@ -1,9 +1,9 @@
 import { lineChart, TIME_STEPS, type LineChart } from "./chart";
 import type { Exercise, ExerciseKind } from "./exercise";
+import { METERS_PER } from "./runs";
 import type { DistanceUnit, SetValues, WeightUnit } from "./workout";
 
 const KG_PER_LB = 0.45359237;
-const KM_PER_MI = 1.609344;
 
 export type RecordWorkout = { started_at: string; exercises: { exercise: Exercise; sets: SetValues[] }[] };
 
@@ -11,7 +11,7 @@ export type RecordWorkout = { started_at: string; exercises: { exercise: Exercis
 export type BestSet = { exercise: Exercise; best: SetValues; at: string; last: string };
 
 const inKg = (set: SetValues): number => (set.weight ?? 0) * (set.weight_unit === "lb" ? KG_PER_LB : 1);
-const inKm = (set: SetValues): number => (set.distance ?? 0) * (set.distance_unit === "mi" ? KM_PER_MI : 1);
+const inMeters = (set: SetValues): number => (set.distance ?? 0) * METERS_PER[set.distance_unit];
 
 /** What makes a set better, most important first, or null when it holds nothing to compare. */
 function rank(kind: ExerciseKind, set: SetValues): number[] | null {
@@ -19,7 +19,7 @@ function rank(kind: ExerciseKind, set: SetValues): number[] | null {
   if (kind === "hold") return set.seconds ? [set.seconds] : null;
   if (kind === "cardio") {
     // Farther first; the same distance in less time next. Without a distance, the longest.
-    if (set.distance) return [inKm(set), set.seconds ? -set.seconds : -Infinity];
+    if (set.distance) return [inMeters(set), set.seconds ? -set.seconds : -Infinity];
     return set.seconds ? [0, set.seconds] : null;
   }
   if (!set.reps || (kind === "weight_reps" && !set.weight)) return null;
@@ -141,7 +141,7 @@ export function exerciseTrend(kind: ExerciseKind, workouts: readonly ExerciseWor
   }
   const unit = kind === "cardio" ? all.filter((set) => set.distance).at(-1)?.distance_unit : undefined;
   if (!unit) return { measure: "seconds", unit: null, note: null, points: highest((set) => set.seconds) };
-  const inUnit = (set: SetValues) => (set.distance_unit === unit ? set.distance : roundTo(inKm(set) / (unit === "mi" ? KM_PER_MI : 1), 2));
+  const inUnit = (set: SetValues) => (set.distance_unit === unit ? set.distance : roundTo(inMeters(set) / METERS_PER[unit], 2));
   const points = highest(inUnit);
   return { measure: "distance", unit, note: points.length < inOrder.length ? "no_distance" : null, points };
 }
