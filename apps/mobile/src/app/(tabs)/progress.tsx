@@ -20,11 +20,12 @@ import { WorkoutBar } from '@/components/workout/workout-bar';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { useAskAgain } from '@/hooks/use-ask-again';
 import { useWorkoutBarSpace } from '@/hooks/use-bar-space';
+import { useDistanceUnit } from '@/hooks/use-distance-unit';
 import { useNow } from '@/hooks/use-now';
 import { dayKey } from '@/lib/day';
 import { planQuery } from '@/lib/plan';
 import { answersOf, reviewSeenQuery, saveReviewSeen, suggestionQuery, weekQuery, withTargets } from '@/lib/review';
-import { againstTarget, weekTitle } from '@/lib/review-text';
+import { againstTarget, trainingLines, weekTitle } from '@/lib/review-text';
 import { grouped } from '@/lib/target-text';
 import { targetsQuery } from '@/lib/targets';
 
@@ -42,6 +43,7 @@ export default function ProgressScreen() {
   const workoutBarSpace = useWorkoutBarSpace();
   const focused = useIsFocused();
   const now = useNow();
+  const unit = useDistanceUnit();
   const [back, setBack] = useState(0);
 
   const today = dayKey(now);
@@ -137,10 +139,14 @@ export default function ProgressScreen() {
 
               <ThemedView type="backgroundElement" style={styles.card}>
                 <ThemedText type="heading">Training</ThemedText>
-                <Fact
-                  value={review.workouts === 0 ? 'No workouts logged' : `${review.workouts} ${review.workouts === 1 ? 'workout' : 'workouts'}, ${review.minutes} min`}
-                  detail={review.planned > 0 ? `${review.done} of ${review.planned} planned sessions logged` : null}
-                />
+                {/* Miles until your own unit is known, a moment later. */}
+                {trainingLines(review, unit ?? 'mi').map((line, i, { length }) => (
+                  <Fact
+                    key={line}
+                    value={line}
+                    detail={review.planned > 0 && i === length - 1 ? `${review.done} of ${review.planned} planned sessions logged` : null}
+                  />
+                ))}
               </ThemedView>
 
               {suggestion ? <SuggestionCard key={start} start={start} suggestion={suggestion} /> : null}

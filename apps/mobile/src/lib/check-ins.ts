@@ -1,9 +1,9 @@
-import { addDaysToKey, FOOD_ANSWERS, TRAINING_ANSWERS, type CheckInRow, type FoodAnswer, type LoggedDay, type TrainingAnswer } from '@hh/shared';
+import { addDaysToKey, FOOD_ANSWERS, runForPlan, TRAINING_ANSWERS, type CheckInRow, type FoodAnswer, type LoggedDay, type TrainingAnswer } from '@hh/shared';
 import { z } from 'zod';
 
 import { addDays, dayKey, dayRange } from '@/lib/day';
 import { signedInUserId } from '@/lib/foods';
-import { loggedForPlan, runForPlan } from '@/lib/plan-logic';
+import { loggedForPlan } from '@/lib/plan-logic';
 import { inQuietHours } from '@/lib/quiet-hours';
 import { runsBetween } from '@/lib/runs';
 import { supabase } from '@/lib/supabase';
@@ -67,7 +67,7 @@ async function checkInState(today: string, now: Date): Promise<CheckInState> {
     on(at).mealHours.push(at.getHours());
   }
   for (const workout of workouts) on(new Date(workout.started_at)).workouts.push(loggedForPlan(workout));
-  for (const run of runs) on(new Date(run.started_at)).workouts.push(runForPlan(run));
+  for (const run of runs) on(new Date(run.started_at)).workouts.push(runForPlan(run.distance_m));
   return { days: [...days.values()], rows: z.array(CheckInRowSchema).parse(rows.data), quiet };
 }
 

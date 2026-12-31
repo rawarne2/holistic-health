@@ -17,6 +17,7 @@ const facts: CoachFacts = {
       day: "2026-12-23",
       meals: [{ type: "lunch", time: "12:45", items: [{ name: "Burrito bowl", portion: "1 bowl", kcal: 960, protein_g: 56, carbs_g: 120, fat_g: 27 }] }],
       workouts: [],
+      runs: [],
     },
   ],
 };

@@ -3,9 +3,10 @@
  * calculate is worked out here, targets, eaten and left are always named, and the order is fixed.
  */
 import type { TrainingAnswer } from "./check-ins";
-import type { CoachDay, CoachFacts, CoachWorkout } from "./coach";
+import type { CoachDay, CoachFacts, CoachRun, CoachWorkout } from "./coach";
 import { sumNutrients, type Nutrients } from "./food";
-import { addDaysToKey, openSessions, sessionsForDay, sessionSummary, weekdayOf, type PlanSession } from "./plan";
+import { addDaysToKey, openSessions, runForPlan, sessionsForDay, sessionSummary, weekdayOf, type PlanSession } from "./plan";
+import { distanceText, paceText, runTime, splitRows, type RunKind } from "./runs";
 import { progress, type TargetNumbers } from "./targets";
 import { plannedSetsText } from "./workout";
 
@@ -95,7 +96,7 @@ type Planned = {
 
 function plannedOn({ plan }: Known, day: CoachDay): Planned[] {
   const { sessions, away } = sessionsForDay(plan, day.day);
-  const logged = day.workouts.map(({ name, cardioOnly }) => ({ name, cardioOnly }));
+  const logged = [...day.workouts.map(({ name, cardioOnly }) => ({ name, cardioOnly })), ...day.runs.map((run) => runForPlan(run.meters))];
   const open = openSessions(sessions, logged);
   return [
     ...sessions.map((entry): Planned => {
@@ -150,15 +151,46 @@ const exerciseLines = (known: Known, day: CoachDay): string[] =>
 
 const workoutText = ({ name, time, minutes }: CoachWorkout): string => `${oneLine(name)} at ${time}, ${minutes} min`;
 
+const KIND_WORDS: Record<RunKind, string | null> = { easy: "easy", long: "long", workout: "hard", race: "race", other: null };
+
+/** "5.1 mi in 42:20 at 18:04, 8:18 /mi, easy, effort 7 of 10, average heart rate 152". What is missing is left out. */
+function runText({ time, meters, seconds, unit, kind, effort, avg_hr }: CoachRun): string {
+  return [
+    `${distanceText(meters, unit)} in ${runTime(seconds)} at ${time}`,
+    paceText(meters, seconds, unit),
+    KIND_WORDS[kind],
+    effort === null ? null : `effort ${effort} of 10`,
+    avg_hr === null ? null : `average heart rate ${avg_hr}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+const runsText = (runs: CoachRun[]): string => runs.map(runText).join("; ");
+
+/** "2 runs, 8 mi", or "" without any: a run may also be logged as a workout, so "none" could be wrong. */
+function runCount(days: CoachDay[]): string {
+  const runs = days.flatMap((d) => d.runs);
+  if (runs.length === 0) return "";
+  return `${count(runs.length, "run")}, ${distanceText(runs.reduce((sum, run) => sum + run.meters, 0), runs[0]!.unit)}`;
+}
+
+/** The line, or none when there is nothing to say on it. */
+const lineIf = (label: string, text: string): string[] => (text ? [`${label}: ${text}`] : []);
+
 /** One past (or coming) day on one line. */
 function dayLine(known: Known, day: CoachDay, todayNote?: string): string {
   const heading = dayHeading(day.day, known.today, todayNote);
   const planned = planText(known, day);
   if (day.day > known.today) return `${heading} | Planned training: ${planned || "nothing planned"}`;
   const workouts = day.workouts.map((w) => `${oneLine(w.name)}, ${w.minutes} min`).join("; ") || "nothing logged";
-  return [heading, `Eaten: ${eatenText(day)}`, `Workouts: ${workouts}`, ...(planned ? [`Planned training: ${planned}`] : [])].join(
-    " | ",
-  );
+  return [
+    heading,
+    `Eaten: ${eatenText(day)}`,
+    `Workouts: ${workouts}`,
+    ...lineIf("Runs", runsText(day.runs)),
+    ...lineIf("Planned training", planned),
+  ].join(" | ");
 }
 
 /** The average over the listed days before today with food logged, and the workouts on those days. */
@@ -171,6 +203,7 @@ function averageLines(days: CoachDay[], today: string): string[] {
   return [
     `Average eaten per day (${totals.length} of ${count(before.length, "day")} before today had food logged): ${average}`,
     `Workouts logged on those days: ${workoutCount(before)}`,
+    ...lineIf("Runs logged on those days", runCount(before)),
   ];
 }
 
@@ -180,7 +213,7 @@ function workoutCount(days: CoachDay[]): string {
   return workouts > 0 ? `${count(workouts, "workout")}, on ${count(days.filter((d) => d.workouts.length > 0).length, "day")}` : "none";
 }
 
-const emptyDay = (day: string): CoachDay => ({ day, meals: [], workouts: [] });
+const emptyDay = (day: string): CoachDay => ({ day, meals: [], workouts: [], runs: [] });
 const todayOf = (facts: CoachFacts): CoachDay => facts.days.find((d) => d.day === facts.today) ?? emptyDay(facts.today);
 const newestFirst = (days: CoachDay[]): CoachDay[] => [...days].sort((a, b) => b.day.localeCompare(a.day));
 
@@ -200,6 +233,7 @@ export function coachSummary(facts: CoachFacts): string {
     const names = w.exercises.map((e) => oneLine(e.name)).join(", ");
     return `${workoutText(w)}${names ? ` (${names})` : ""}`;
   });
+  const thisWeek = facts.days.filter((d) => d.day >= addDaysToKey(today, 1 - weekdayOf(today)) && d.day <= today);
   const ahead = Array.from({ length: DAYS_AHEAD }, (_, i) => emptyDay(addDaysToKey(today, i + 1)));
 
   return [
@@ -213,13 +247,15 @@ export function coachSummary(facts: CoachFacts): string {
     `Planned training today: ${planText(facts, day) || "nothing planned"}`,
     ...exerciseLines(facts, day),
     `Workouts logged today: ${done.join("; ") || "nothing logged"}`,
+    ...lineIf("Runs logged today", runsText(day.runs)),
     "",
     "BEFORE TODAY, newest first",
     ...newestFirst(facts.days.filter((d) => d.day < today)).map((d) => dayLine(facts, d)),
     "",
     "AVERAGES, today not counted",
     ...averageLines(facts.days, today),
-    `Workouts logged this week, Monday to today: ${workoutCount(facts.days.filter((d) => d.day >= addDaysToKey(today, 1 - weekdayOf(today)) && d.day <= today))}`,
+    `Workouts logged this week, Monday to today: ${workoutCount(thisWeek)}`,
+    ...lineIf("Runs logged this week, Monday to today", runCount(thisWeek)),
     ...(ahead.some((d) => planText(facts, d))
       ? ["", "PLANNED TRAINING AFTER TODAY", ...ahead.map((d) => `${dayHeading(d.day, today)}: ${planText(facts, d) || "nothing planned"}`)]
       : []),
@@ -259,6 +295,10 @@ export function daySummary(day: CoachDay, facts: Known): string {
     `- ${workoutText(w)}`,
     ...w.exercises.map((e) => `  - ${oneLine(e.name)}: ${oneLine(e.sets)}`),
   ]);
+  const runs = day.runs.flatMap((run) => {
+    const splits = splitRows(run).map(({ label, time }) => `${label} ${time}`);
+    return [`- ${runText(run)}`, ...(splits.length > 0 ? [`  - Splits: ${splits.join(", ")}`] : [])];
+  });
   const meals = day.meals
     .filter((m) => m.items.length > 0)
     .flatMap((m) => [
@@ -274,6 +314,7 @@ export function daySummary(day: CoachDay, facts: Known): string {
     planned,
     ...(isToday ? exerciseLines(facts, day) : []),
     ...(workouts.length > 0 ? ["Workouts logged:", ...workouts] : ["Workouts logged: nothing logged"]),
+    ...(runs.length > 0 ? ["Runs logged:", ...runs] : []),
     ...(meals.length > 0 ? ["Meals:", ...meals] : []),
   ].join("\n");
 }
@@ -328,7 +369,7 @@ function plainPlanned({ session, from, to, state }: Planned): string {
 
 function plainTraining(facts: CoachFacts, day: CoachDay): string {
   const planned = plannedOn(facts, day);
-  const names = day.workouts.map((w) => oneLine(w.name));
+  const names = [...day.workouts.map((w) => oneLine(w.name)), ...day.runs.map((run) => `a ${distanceText(run.meters, run.unit)} run`)];
   const logged = names.length > 0 ? `${listed(names)} ${names.length === 1 ? "is" : "are"} logged` : null;
   if (planned.length === 0) return `Training: ${logged ?? "nothing planned or logged yet"}.`;
 

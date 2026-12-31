@@ -78,6 +78,9 @@ export function sessionsForDay(plan: TrainingPlan, day: string): { sessions: Day
 /** Something logged on a day, as the plan sees it. `run` is set for a run from the run log. */
 export type LoggedForPlan = { name: string | null; cardioOnly: boolean; run?: { meters: number } };
 
+/** A run from the run log, as the plan sees it. It has no name: the distance tells which planned run it closes. */
+export const runForPlan = (meters: number): LoggedForPlan => ({ name: null, cardioOnly: false, run: { meters } });
+
 const sameName = (a: string | null, b: string): boolean => a?.trim().toLowerCase() === b.trim().toLowerCase();
 
 const plannedMeters = ({ distance, distance_unit }: PlanSession): number | null =>

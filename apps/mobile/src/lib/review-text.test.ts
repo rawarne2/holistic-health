@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { againstTarget, isReviewNew, weekTitle } from './review-text';
+import { againstTarget, isReviewNew, trainingLines, weekTitle } from './review-text';
 
 describe('weekTitle', () => {
   it('names the days, with the month again only when it changes', () => {
@@ -14,6 +14,16 @@ describe('againstTarget', () => {
     expect(againstTarget(2044, 2350, 'kcal')).toBe('306 kcal under your target of 2,350');
     expect(againstTarget(2400, 2350, 'kcal')).toBe('50 kcal over your target of 2,350');
     expect(againstTarget(160, 160, 'g')).toBe('right at your target of 160');
+  });
+});
+
+describe('trainingLines', () => {
+  it('has a line for workouts and one for runs, each only when there are any', () => {
+    const none = { workouts: 0, minutes: 0, runs: 0, run_m: 0 };
+    expect(trainingLines({ workouts: 1, minutes: 50, runs: 2, run_m: 12874.75 }, 'mi')).toEqual(['1 workout, 50 min', '2 runs, 8 mi']);
+    expect(trainingLines({ ...none, runs: 1, run_m: 5000 }, 'km')).toEqual(['1 run, 5 km']);
+    expect(trainingLines({ ...none, workouts: 3, minutes: 150 }, 'mi')).toEqual(['3 workouts, 150 min']);
+    expect(trainingLines(none, 'mi')).toEqual(['No workouts or runs logged']);
   });
 });
 

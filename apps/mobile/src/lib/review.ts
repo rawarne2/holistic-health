@@ -14,6 +14,7 @@ import { loggedForPlan } from '@/lib/plan-logic';
 import { inQuietHours } from '@/lib/quiet-hours';
 import { supabase } from '@/lib/supabase';
 import type { DailyTargets } from '@/lib/targets';
+import { runsBetween } from '@/lib/runs';
 import { workoutsBetween } from '@/lib/workouts';
 
 const MealSchema = z.object({
@@ -27,13 +28,14 @@ export type LoggedWeek = Omit<ReviewDay, 'target'>[];
 async function loggedWeek(start: string): Promise<LoggedWeek> {
   const from = new Date(dayRange(dayFromKey(start)).start);
   const to = new Date(dayRange(dayFromKey(addDaysToKey(start, 6))).end);
-  const [meals, workouts] = await Promise.all([
+  const [meals, workouts, runs] = await Promise.all([
     supabase
       .from('meal_logs')
       .select('eaten_at, meal_items(kcal, protein_g, carbs_g, fat_g)')
       .gte('eaten_at', from.toISOString())
       .lt('eaten_at', to.toISOString()),
     workoutsBetween(from, to),
+    runsBetween(from, to),
   ]);
   if (meals.error) throw new Error(meals.error.message);
   const eaten = z.array(MealSchema).parse(meals.data);
@@ -50,6 +52,7 @@ async function loggedWeek(start: string): Promise<LoggedWeek> {
           ...loggedForPlan(workout),
           minutes: Math.max(0, Math.floor((Date.parse(workout.ended_at) - Date.parse(workout.started_at)) / 60_000)),
         })),
+      runs: runs.filter((run) => dayKey(new Date(run.started_at)) === day).map((run) => ({ meters: run.distance_m, seconds: run.seconds })),
     };
   });
 }

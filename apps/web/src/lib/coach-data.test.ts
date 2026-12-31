@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { CoachFacts, SetValues } from "@hh/shared";
 import { describe, expect, it } from "vitest";
 import type { AuthedUser } from "@/lib/auth";
-import { clockIn, coachTools, groupDays, loadFacts, setsText, withAnswers, type MealRow, type WorkoutRow } from "./coach-data";
+import { clockIn, coachTools, groupDays, loadFacts, setsText, withAnswers, type MealRow, type RunRow, type WorkoutRow } from "./coach-data";
 
 const NEW_YORK = "America/New_York";
 
@@ -68,7 +68,7 @@ describe("groupDays", () => {
   const days = ["2026-12-22", "2026-12-23", "2026-12-24"];
 
   it("puts an 11:30 pm meal on the user's day, not the server's, and lists empty days", () => {
-    const grouped = groupDays(days, [mealRow("2026-12-24T04:30:00+00:00")], [], clockIn(NEW_YORK));
+    const grouped = groupDays(days, [mealRow("2026-12-24T04:30:00+00:00")], [], [], clockIn(NEW_YORK), "mi");
     expect(grouped.map((d) => [d.day, d.meals.map((m) => m.time)])).toEqual([
       ["2026-12-22", []],
       ["2026-12-23", ["23:30"]],
@@ -77,20 +77,20 @@ describe("groupDays", () => {
   });
 
   it("leaves out what falls on a local day outside the list", () => {
-    const grouped = groupDays(["2026-12-23"], [mealRow("2026-12-23T04:59:00+00:00"), mealRow("2026-12-24T05:00:00+00:00")], [], clockIn(NEW_YORK));
-    expect(grouped).toEqual([{ day: "2026-12-23", meals: [], workouts: [] }]);
+    const grouped = groupDays(["2026-12-23"], [mealRow("2026-12-23T04:59:00+00:00"), mealRow("2026-12-24T05:00:00+00:00")], [], [], clockIn(NEW_YORK), "mi");
+    expect(grouped).toEqual([{ day: "2026-12-23", meals: [], workouts: [], runs: [] }]);
   });
 
   it("keeps days and order right through both clock changes", () => {
     // Nov 1, 2026: 1:30 happens twice, and the day is 25 hours long.
     const autumn = [mealRow("2026-11-02T04:30:00Z", "Late"), mealRow("2026-11-01T06:30:00Z", "Second"), mealRow("2026-11-01T05:30:00Z", "First")];
-    const [nov1, nov2] = groupDays(["2026-11-01", "2026-11-02"], autumn, [], clockIn(NEW_YORK));
+    const [nov1, nov2] = groupDays(["2026-11-01", "2026-11-02"], autumn, [], [], clockIn(NEW_YORK), "mi");
     expect(nov1!.meals.map((m) => [m.items[0]!.name, m.time])).toEqual([["First", "01:30"], ["Second", "01:30"], ["Late", "23:30"]]);
     expect(nov2!.meals).toEqual([]);
 
     // Mar 14, 2027: 2:00 to 3:00 does not happen, and the day is 23 hours long.
     const spring = [mealRow("2027-03-14T04:59:00Z", "Before"), mealRow("2027-03-15T03:30:00Z", "Late"), mealRow("2027-03-15T04:00:00Z", "After")];
-    const grouped = groupDays(["2027-03-13", "2027-03-14", "2027-03-15"], spring, [], clockIn(NEW_YORK));
+    const grouped = groupDays(["2027-03-13", "2027-03-14", "2027-03-15"], spring, [], [], clockIn(NEW_YORK), "mi");
     expect(grouped.map((d) => d.meals.map((m) => m.items[0]!.name))).toEqual([["Before"], ["Late"], ["After"]]);
   });
 
@@ -98,7 +98,7 @@ describe("groupDays", () => {
     const meal = mealRow("2026-12-23T13:15:00Z");
     meal.meal_type = "breakfast";
     meal.meal_items = [{ ...meal.meal_items[0]!, position: 1, name: "Milk", portion_label: null, amount: 200, basis_unit: "ml" }, ...meal.meal_items];
-    expect(groupDays(["2026-12-23"], [meal], [], clockIn(NEW_YORK))[0]!.meals).toEqual([
+    expect(groupDays(["2026-12-23"], [meal], [], [], clockIn(NEW_YORK), "mi")[0]!.meals).toEqual([
       {
         type: "breakfast",
         time: "08:15",
@@ -122,7 +122,7 @@ describe("groupDays", () => {
         setRow(0, 0, "Bench press", { reps: 8, weight: 155 }),
       ],
     };
-    expect(groupDays(["2026-12-23"], [], [row], clockIn(NEW_YORK))[0]!.workouts).toEqual([
+    expect(groupDays(["2026-12-23"], [], [row], [], clockIn(NEW_YORK), "mi")[0]!.workouts).toEqual([
       {
         name: "Push day",
         time: "23:40",
@@ -142,14 +142,50 @@ describe("groupDays", () => {
     const lift: WorkoutRow = { ...at, workout_sets: [setRow(0, 0, "Bench press", { reps: 8, weight: 155 })] };
     const run: WorkoutRow = { ...at, workout_sets: [setRow(0, 0, "Treadmill", { seconds: 1680 }, "cardio")] };
     const empty: WorkoutRow = { ...at, workout_sets: [] };
-    const { workouts } = groupDays(["2026-12-23"], [], [lift, run, empty], clockIn(NEW_YORK))[0]!;
+    const { workouts } = groupDays(["2026-12-23"], [], [lift, run, empty], [], clockIn(NEW_YORK), "mi")[0]!;
     expect(workouts.map((w) => [w.name, w.cardioOnly])).toEqual([["Chest", false], ["Chest", true], ["Workout", false]]);
+  });
+});
+
+const runRow = (started_at: string, overrides: Partial<RunRow> = {}): RunRow => ({
+  started_at,
+  distance_m: 8207.65,
+  seconds: 2540,
+  kind: "easy",
+  effort: 7,
+  avg_hr: 152,
+  splits: [{ meters: 1609.34, seconds: 532 }],
+  split_unit: "mi",
+  ...overrides,
+});
+
+describe("runs", () => {
+  it("are on the day they started, in time order, in the person's unit", () => {
+    // 11:50 pm on the 23rd in New York, and that morning.
+    const rows = [runRow("2026-12-24T04:50:00Z"), runRow("2026-12-23T12:00:00Z", { effort: null, avg_hr: null, splits: [], split_unit: null })];
+    const [day, next] = groupDays(["2026-12-23", "2026-12-24"], [], [], rows, clockIn(NEW_YORK), "km");
+    expect(day!.runs).toEqual([
+      { time: "07:00", meters: 8207.65, seconds: 2540, unit: "km", kind: "easy", effort: null, avg_hr: null, splits: [], split_unit: null },
+      { time: "23:50", meters: 8207.65, seconds: 2540, unit: "km", kind: "easy", effort: 7, avg_hr: 152, splits: [{ meters: 1609.34, seconds: 532 }], split_unit: "mi" },
+    ]);
+    expect(next!.runs).toEqual([]);
+  });
+
+  it("are read with the units from the settings", async () => {
+    const now = new Date("2026-12-24T02:15:00Z");
+    const db = database({ runs: [runRow("2026-12-23T12:00:00Z")], profiles: [{ units: "metric" }] });
+    const facts = await loadFacts(db.user, NEW_YORK, now);
+    expect(facts.days.at(-1)!.runs).toMatchObject([{ time: "07:00", unit: "km" }]);
+    expect(db.sent("runs")[0]!.searchParams.getAll("started_at")).toEqual(["gte.2026-12-15T00:00:00Z", "lt.2026-12-25T00:00:00Z"]);
+    expect(db.sent("profiles")[0]!.searchParams.get("id")).toBe("eq.user-1");
+    const miles = await loadFacts(database({ runs: [runRow("2026-12-23T12:00:00Z")] }).user, NEW_YORK, now);
+    expect(miles.days.at(-1)!.runs[0]!.unit).toBe("mi");
   });
 });
 
 describe("withAnswers", () => {
   it("joins the two halves of a day asked about on two days, and leaves other days alone", () => {
-    const day = (key: string) => ({ day: key, meals: [], workouts: [] });
+    const day = (key: string) => ({ day: key, meals: [], workouts: [], runs: [] });
     const rows = [
       { day: "2026-12-22", food_answer: "nothing_to_add" as const, training_answer: null },
       { day: "2026-12-22", food_answer: null, training_answer: "not_this_time" as const },

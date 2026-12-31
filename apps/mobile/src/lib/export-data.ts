@@ -3,6 +3,7 @@ import {
   EXPORT_SECTIONS,
   exportJson,
   foodCsv,
+  runsCsv,
   weightCsv,
   workoutsCsv,
   type ExportKind,
@@ -29,6 +30,7 @@ function ownRows({ table, key, owner, select = '*' }: ExportSection, userId: str
 const TABLES: Record<Exclude<ExportKind, 'everything'>, string[]> = {
   food: ['meal_logs', 'meal_items'],
   workouts: ['workouts', 'workout_sets'],
+  runs: ['runs'],
   'body-weight': ['body_weights'],
 };
 
@@ -45,6 +47,7 @@ export async function exportText(kind: ExportKind, now: Date): Promise<string> {
   const of = (table: string) => rows[table] ?? [];
   if (kind === 'food') return foodCsv(of('meal_logs'), of('meal_items'));
   if (kind === 'workouts') return workoutsCsv(of('workouts'), of('workout_sets'));
+  if (kind === 'runs') return runsCsv(of('runs'));
   if (kind === 'body-weight') return weightCsv(of('body_weights'));
   return exportJson({ account: { id: user.id, email: user.email ?? null, created_at: user.created_at }, rows, now });
 }

@@ -1,4 +1,4 @@
-import { weightIn, type CoachSafety } from '@hh/shared';
+import { distanceText, paceText, runTime, weightIn, type CoachSafety, type DistanceUnit } from '@hh/shared';
 
 import { dayKey } from '@/lib/day';
 
@@ -128,6 +128,23 @@ export const EXPORT_SECTIONS: readonly ExportSection[] = [
     owner: 'owner_id',
     sort: ['created_at'],
     drop: ['search_text'],
+  },
+  {
+    table: 'runs',
+    name: 'runs',
+    about:
+      'Each run you logged. Distances are in meters and times in seconds. splits holds the time of each mile or kilometer (split_unit), and edited names what you typed or changed yourself.',
+    key: 'id',
+    owner: 'user_id',
+    sort: ['started_at'],
+  },
+  {
+    table: 'run_sources',
+    name: 'run_sources',
+    about: 'Where imported runs came from. run_id is the id of the run. One without a run is a run you deleted.',
+    key: 'id',
+    owner: 'user_id',
+    sort: ['created_at'],
   },
   {
     table: 'body_weights',
@@ -416,6 +433,50 @@ export function workoutsCsv(workouts: Row[], sets: Row[]): string {
   );
 }
 
+export function runsCsv(runs: Row[]): string {
+  return toCsv(
+    [
+      'day',
+      'start_time',
+      'distance_mi',
+      'distance_km',
+      'time',
+      'pace_per_mi',
+      'pace_per_km',
+      'kind',
+      'effort',
+      'average_heart_rate',
+      'highest_heart_rate',
+      'climb_m',
+      'indoor',
+      'note',
+    ],
+    sortedBy(runs, ['started_at']).map((run) => {
+      const at = new Date(String(run.started_at));
+      const [meters, seconds] = [Number(run.distance_m), Number(run.seconds)];
+      // The unit is in the column's name.
+      const distance = (unit: DistanceUnit) => Number.parseFloat(distanceText(meters, unit));
+      const pace = (unit: DistanceUnit) => paceText(meters, seconds, unit).replace(` /${unit}`, '');
+      return [
+        dayKey(at),
+        clock(at),
+        distance('mi'),
+        distance('km'),
+        runTime(seconds),
+        pace('mi'),
+        pace('km'),
+        run.kind as Cell,
+        run.effort as Cell,
+        run.avg_hr as Cell,
+        run.max_hr as Cell,
+        run.climb_m as Cell,
+        run.indoor === null ? null : run.indoor ? 'yes' : 'no',
+        run.note as Cell,
+      ];
+    }),
+  );
+}
+
 export function weightCsv(weights: Row[]): string {
   return toCsv(
     ['day', 'weight_lb', 'weight_kg'],
@@ -423,7 +484,7 @@ export function weightCsv(weights: Row[]): string {
   );
 }
 
-export type ExportKind = 'everything' | 'food' | 'workouts' | 'body-weight';
+export type ExportKind = 'everything' | 'food' | 'workouts' | 'runs' | 'body-weight';
 
 export const exportFileName = (kind: ExportKind, now: Date): string =>
   `holistic-health-${kind}-${dayKey(now)}.${kind === 'everything' ? 'json' : 'csv'}`;

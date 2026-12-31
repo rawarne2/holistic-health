@@ -15,7 +15,7 @@ import type { ExportKind } from '@/lib/export-logic';
 const IN_THE_FILE = [
   'Your email and settings',
   'Meals, favorites, and the foods you added',
-  'Workouts, and the exercises you added',
+  'Workouts, runs, and the exercises you added',
   'Body weights, daily targets and your weekly plan',
   'The chat with the coach, and your check-ins',
   'What you asked the AI to read, and what it answered',
@@ -24,6 +24,7 @@ const IN_THE_FILE = [
 const SPREADSHEETS: { kind: ExportKind; label: string }[] = [
   { kind: 'food', label: 'Food' },
   { kind: 'workouts', label: 'Workouts' },
+  { kind: 'runs', label: 'Runs' },
   { kind: 'body-weight', label: 'Body weight' },
 ];
 

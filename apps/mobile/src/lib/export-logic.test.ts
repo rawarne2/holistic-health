@@ -15,6 +15,7 @@ import {
   localStamp,
   shapeRow,
   toCsv,
+  runsCsv,
   weightCsv,
   workoutsCsv,
   type ExportSection,
@@ -270,6 +271,18 @@ describe('the spreadsheets', () => {
         '2026-12-29,08:05,Push,Bench press,1,yes,10,,,,,\r\n' +
         '2026-12-29,08:05,Push,Bench press,2,no,8,60,kg,,,\r\n' +
         '2026-12-29,08:05,Push,Run,1,no,,,,1200,3.1,km\r\n',
+    );
+  });
+
+  it('lists runs in both units, and leaves what is missing empty', () => {
+    const run = {
+      started_at: '2026-12-31T04:50:00Z', distance_m: 8207.65, seconds: 2540, kind: 'long', effort: 7, avg_hr: 152, max_hr: 171, climb_m: 26, indoor: false, note: 'Windy, cold',
+    };
+    const bare = { ...run, started_at: '2026-12-30T12:00:00Z', kind: 'easy', effort: null, avg_hr: null, max_hr: null, climb_m: null, indoor: null, note: null };
+    expect(runsCsv([run, bare])).toBe(
+      '\uFEFFday,start_time,distance_mi,distance_km,time,pace_per_mi,pace_per_km,kind,effort,average_heart_rate,highest_heart_rate,climb_m,indoor,note\r\n' +
+        '2026-12-30,07:00,5.1,8.21,42:20,8:18,5:09,easy,,,,,,\r\n' +
+        '2026-12-30,23:50,5.1,8.21,42:20,8:18,5:09,long,7,152,171,26,no,"Windy, cold"\r\n',
     );
   });
 

@@ -18,13 +18,14 @@ jest.mock('@/lib/workouts', () => ({ workoutsBetween: () => mockAnswer(mockWorko
 jest.mock('@/lib/quiet-hours', () => ({ inQuietHours: () => mockAnswer(false) }));
 jest.mock('@/lib/review', () => ({
   weekQuery: (start: string) => ({ queryKey: ['meals', 'week', start], queryFn: () => mockAnswer([]) }),
-  withTargets: () => [{ day: '2026-12-21', eaten: null, target: null, workouts: [] }],
+  withTargets: () => [{ day: '2026-12-21', eaten: null, target: null, workouts: [], runs: [] }],
   answersOf: () => null,
   suggestionQuery: (start: string) => ({ queryKey: ['target-suggestion', start], queryFn: () => mockAnswer({ decision: null, quiet: false }) }),
   reviewSeenQuery: { queryKey: ['review-seen'], queryFn: async () => '2026-12-21' },
   saveReviewSeen: async () => undefined,
 }));
 jest.mock('@/lib/plan', () => ({ planQuery: { queryKey: ['plan'], queryFn: () => mockAnswer({ versions: [], changes: [] }) } }));
+jest.mock('@/hooks/use-distance-unit', () => ({ useDistanceUnit: () => 'mi' }));
 jest.mock('@/lib/targets', () => ({ targetsQuery: { queryKey: ['targets'], queryFn: () => mockAnswer([]) } }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/components/weight/weight-card', () => ({ WeightCard: () => null }));
@@ -66,7 +67,7 @@ it('asks again on the next visit for what could not be loaded, also the cards fu
   mockOffline = false;
   await screen.focus(true);
   expect(text()).not.toContain('Network request failed');
-  expect(text()).toContain('No workouts logged');
+  expect(text()).toContain('No workouts or runs logged');
   expect(text()).toContain('Training by week');
 });
 
@@ -76,7 +77,7 @@ it('asks again for all of it from a button beside an error, without leaving the 
   mockOffline = false;
   await screen.press(button('Try again'));
   expect(text()).not.toContain('Network request failed');
-  expect(text()).toContain('No workouts logged');
+  expect(text()).toContain('No workouts or runs logged');
   expect(text()).toContain('Your best set of each exercise shows here');
   expect(document.querySelector('button[aria-label="Try again"]')).toBeNull();
 });

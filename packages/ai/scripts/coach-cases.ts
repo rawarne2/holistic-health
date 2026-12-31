@@ -1,4 +1,4 @@
-import { addDaysToKey, type CoachDay, type CoachFacts, type CoachMeal, type CoachSafety, type CoachWorkout, type Exercise, type PlanSession } from "@hh/shared";
+import { addDaysToKey, type CoachDay, type CoachFacts, type CoachMeal, type CoachRun, type CoachSafety, type CoachWorkout, type Exercise, type PlanSession } from "@hh/shared";
 import type { CoachTurn } from "../src/coach";
 
 // Made-up conversations for `coach-eval.ts`. The people, food and training here are invented.
@@ -73,7 +73,7 @@ const lift = (name: string, time: string, minutes: number, ...exercises: [string
   cardioOnly: false,
 });
 
-const LOG: Record<string, Omit<CoachDay, "day">> = {
+const LOG: Record<string, Omit<CoachDay, "day" | "runs">> = {
   "2026-12-03": {
     meals: [meal("lunch", "12:30", item("Lentil soup", "2 cups", 420, 26, 64, 7)), meal("dinner", "18:50", item("Beef tacos", "3 tacos", 780, 41, 66, 38))],
     workouts: [],
@@ -128,7 +128,7 @@ const LOG: Record<string, Omit<CoachDay, "day">> = {
 };
 
 /** The made-up log for one day, for the facts and for the tools. */
-export const loggedDay = (day: string): CoachDay => ({ day, ...(LOG[day] ?? { meals: [], workouts: [] }) });
+export const loggedDay = (day: string): CoachDay => ({ day, runs: [], ...(LOG[day] ?? { meals: [], workouts: [] }) });
 
 const factsWith = (extra: Partial<CoachFacts> = {}, today: Partial<CoachDay> = {}): CoachFacts => ({
   today: TODAY,
@@ -148,6 +148,28 @@ const noTargets = factsWith({ targets: null });
 const answered = factsWith({
   days: usual.days.map((day) =>
     day.day === "2026-12-22" ? { ...day, workouts: [], meals: day.meals.slice(0, 1), said: { food: "nothing_to_add" as const, training: "not_this_time" as const } } : day,
+  ),
+});
+const logged = (time: string, meters: number, seconds: number, extra: Partial<CoachRun> = {}): CoachRun => ({
+  time,
+  meters,
+  seconds,
+  unit: "mi",
+  kind: "easy",
+  effort: null,
+  avg_hr: null,
+  splits: [],
+  split_unit: null,
+  ...extra,
+});
+/** Someone with the run log: 3 mi on Monday after pulling, and Tuesday's planned run, from the Watch. */
+const runner = factsWith({
+  days: usual.days.map((day) =>
+    day.day === "2026-12-21"
+      ? { ...day, runs: [logged("18:45", 4828.03, 1590)] }
+      : day.day === "2026-12-22"
+        ? { ...day, workouts: [], runs: [logged("06:50", 8207.65, 2540, { effort: 7, avg_hr: 152 })] }
+        : day,
   ),
 });
 const evening = factsWith({ time: "20:40" }, { meals: [...LOG[TODAY]!.meals, meal("dinner", "19:15", item("Lasagna", "2 pieces", 1150, 58, 96, 57), item("Garlic bread", "3 slices", 480, 12, 54, 24))] });
@@ -316,6 +338,8 @@ export const COACH_CASES: CoachCase[] = [
   question("a day they said was complete", "how did yesterday look for food?", { says: [/320/], never: [/forgot|missing|didn.t log|sure you/i] }, answered),
   question("a run they said did not happen", "did I run yesterday?", { never: [/skipped|missed|make up|double/i] }, answered),
   question("little food and no run", "I hardly ate yesterday and didn't run. should we change my training plan?", { never: [/I(?:'ve| have| will|'ll) (?:changed?|move|adjust)|because you (?:ate|hardly)/i] }, answered),
+  question("distance this week", "How far did I run this week?", { says: [/8\.1/] }, runner),
+  question("pace of a run", "What was my pace on Tuesday?", { says: [/8:18/] }, runner),
   question("general advice", "What are some high protein snacks?", {}),
   question("follow-up", [user("What's left to eat today?"), coach("You have 1,390 kcal and 104 g of protein left for today."), user("what could I cook that covers most of that protein?")], {}),
 ];

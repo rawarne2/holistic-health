@@ -8,6 +8,7 @@ import {
   FOOD_ANSWERS,
   isCoachRange,
   rangeSummary,
+  RUN_KINDS,
   SexSchema,
   targetForDay,
   toTrainingPlan,
@@ -17,7 +18,9 @@ import {
   type CoachDay,
   type CoachFacts,
   type CoachMeal,
+  type CoachRun,
   type CoachWorkout,
+  type DistanceUnit,
   type ExerciseKind,
   type SetValues,
   type TrainingPlan,
@@ -74,6 +77,21 @@ const WorkoutRowSchema = z.object({
 export type WorkoutRow = z.infer<typeof WorkoutRowSchema>;
 const WORKOUT_COLUMNS =
   "started_at, ended_at, name, workout_sets(exercise_position, set_position, is_warmup, reps, weight, weight_unit, seconds, distance, distance_unit, exercises(name, kind, main_muscle, secondary_muscles))";
+
+const RunRowSchema = z.object({
+  started_at: z.string(),
+  distance_m: z.number(),
+  seconds: z.number(),
+  kind: z.enum(RUN_KINDS),
+  effort: z.number().nullable(),
+  avg_hr: z.number().nullable(),
+  splits: z.array(z.object({ meters: z.number(), seconds: z.number() })),
+  split_unit: z.enum(["mi", "km"]).nullable(),
+});
+export type RunRow = z.infer<typeof RunRowSchema>;
+const RUN_COLUMNS = "started_at, distance_m, seconds, kind, effort, avg_hr, splits, split_unit";
+
+const UnitsRowSchema = z.object({ units: z.enum(["imperial", "metric"]) });
 
 const TargetRowSchema = z.object({
   effective_from: z.string(),
@@ -174,9 +192,21 @@ function toWorkout(row: WorkoutRow, time: string): CoachWorkout {
   };
 }
 
-/** Puts meals and workouts on the user's local days, in time order. Days with nothing are kept; rows on other days are left out. */
-export function groupDays(days: string[], meals: MealRow[], workouts: WorkoutRow[], clock: Clock): CoachDay[] {
-  const grouped = new Map(days.map((day): [string, CoachDay] => [day, { day, meals: [], workouts: [] }]));
+const toRun = ({ started_at: _at, distance_m, ...row }: RunRow, time: string, unit: DistanceUnit): CoachRun => ({ ...row, time, meters: distance_m, unit });
+
+/**
+ * Puts meals, workouts and runs on the user's local days, in time order. Days with nothing are kept; rows on other
+ * days are left out. `unit` is the one the user reads distances in.
+ */
+export function groupDays(
+  days: string[],
+  meals: MealRow[],
+  workouts: WorkoutRow[],
+  runs: RunRow[],
+  clock: Clock,
+  unit: DistanceUnit,
+): CoachDay[] {
+  const grouped = new Map(days.map((day): [string, CoachDay] => [day, { day, meals: [], workouts: [], runs: [] }]));
   const byTime = <T>(rows: T[], at: (row: T) => string) => [...rows].sort((a, b) => Date.parse(at(a)) - Date.parse(at(b)));
   for (const row of byTime(meals, (meal) => meal.eaten_at)) {
     const { day, time } = clock(new Date(row.eaten_at));
@@ -185,6 +215,10 @@ export function groupDays(days: string[], meals: MealRow[], workouts: WorkoutRow
   for (const row of byTime(workouts, (workout) => workout.started_at)) {
     const { day, time } = clock(new Date(row.started_at));
     grouped.get(day)?.workouts.push(toWorkout(row, time));
+  }
+  for (const row of byTime(runs, (run) => run.started_at)) {
+    const { day, time } = clock(new Date(row.started_at));
+    grouped.get(day)?.runs.push(toRun(row, time, unit));
   }
   return [...grouped.values()];
 }
@@ -202,22 +236,34 @@ export function withAnswers(days: CoachDay[], rows: z.infer<typeof CheckInAnswer
 }
 
 /** Every local day from `first` to `last`, with what was logged on it. */
-async function loadDays({ supabase }: AuthedUser, clock: Clock, first: string, last: string): Promise<CoachDay[]> {
+async function loadDays({ supabase, userId }: AuthedUser, clock: Clock, first: string, last: string): Promise<CoachDay[]> {
   // Local days start up to 14 hours before or 12 after UTC's, so read a day more on each side; groupDays drops the extra.
   const from = `${addDaysToKey(first, -1)}T00:00:00Z`;
   const to = `${addDaysToKey(last, 2)}T00:00:00Z`;
-  const [meals, workouts, checkIns] = await Promise.all([
+  const [meals, workouts, runs, checkIns, settings] = await Promise.all([
     supabase.from("meal_logs").select(MEAL_COLUMNS).gte("eaten_at", from).lt("eaten_at", to),
     supabase.from("workouts").select(WORKOUT_COLUMNS).gte("started_at", from).lt("started_at", to),
+    supabase.from("runs").select(RUN_COLUMNS).gte("started_at", from).lt("started_at", to),
     supabase.from("check_ins").select("day, food_answer, training_answer").gte("day", first).lte("day", last),
+    supabase.from("profiles").select("units").eq("id", userId),
   ]);
   if (meals.error) throw new DbError(meals.error);
   if (workouts.error) throw new DbError(workouts.error);
+  if (runs.error) throw new DbError(runs.error);
   if (checkIns.error) throw new DbError(checkIns.error);
+  if (settings.error) throw new DbError(settings.error);
 
   const days: string[] = [];
   for (let day = first; day <= last; day = addDaysToKey(day, 1)) days.push(day);
-  const grouped = groupDays(days, MealRowSchema.array().parse(meals.data), WorkoutRowSchema.array().parse(workouts.data), clock);
+  const [units] = UnitsRowSchema.array().parse(settings.data);
+  const grouped = groupDays(
+    days,
+    MealRowSchema.array().parse(meals.data),
+    WorkoutRowSchema.array().parse(workouts.data),
+    RunRowSchema.array().parse(runs.data),
+    clock,
+    units?.units === "metric" ? "km" : "mi",
+  );
   return withAnswers(grouped, CheckInAnswersSchema.array().parse(checkIns.data));
 }
 

@@ -58,6 +58,12 @@ describe('exportText', () => {
     expect(mockAnswer.mock.calls.map(([{ table }]) => table).sort()).toEqual(['meal_items', 'meal_logs']);
   });
 
+  it('makes a spreadsheet of runs from the runs alone', async () => {
+    const file = await exportText('runs', now);
+    expect(mockAnswer.mock.calls.map(([{ table }]) => table)).toEqual(['runs']);
+    expect(file).toContain('pace_per_mi');
+  });
+
   it('makes no file when a table cannot be read', async () => {
     mockAnswer.mockImplementation(({ table }) => (table === 'check_ins' ? { data: null, error: { message: 'offline' } } : { data: [], error: null }));
     await expect(exportText('everything', now)).rejects.toThrow('offline');

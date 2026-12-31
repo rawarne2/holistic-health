@@ -1,6 +1,7 @@
 import {
   closedBy,
   plannedSetsText,
+  runForPlan,
   sessionsForDay,
   sessionSummary,
   type DaySession,
@@ -34,17 +35,10 @@ export const loggedForPlan = ({ name, exercises }: LoggedWorkout): LoggedForPlan
   cardioOnly: exercises.length > 0 && exercises.every(({ exercise }) => exercise.kind === 'cardio'),
 });
 
-/** The same for a run from the run log. */
-export const runForPlan = ({ distance_m }: Pick<Run, 'distance_m'>): LoggedForPlan => ({
-  name: null,
-  cardioOnly: false,
-  run: { meters: distance_m },
-});
-
 /** Everything logged on a day, as the plan sees it. */
 export const loggedOnDay = (workouts: LoggedWorkout[], runs: Pick<Run, 'distance_m'>[]): LoggedForPlan[] => [
   ...workouts.map(loggedForPlan),
-  ...runs.map(runForPlan),
+  ...runs.map((run) => runForPlan(run.distance_m)),
 ];
 
 /**
@@ -55,7 +49,7 @@ export function closedNames(plan: TrainingPlan, runs: Pick<Run, 'id' | 'distance
   const names = new Map<string, string>();
   for (const day of new Set(runs.map((run) => dayKey(new Date(run.started_at))))) {
     const own = runs.filter((run) => dayKey(new Date(run.started_at)) === day);
-    closedBy(sessionsForDay(plan, day).sessions, own.map(runForPlan)).forEach((closed, i) => {
+    closedBy(sessionsForDay(plan, day).sessions, own.map((run) => runForPlan(run.distance_m))).forEach((closed, i) => {
       if (closed) names.set(own[i].id, closed.session.name);
     });
   }

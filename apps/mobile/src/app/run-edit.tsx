@@ -1,4 +1,4 @@
-import { openSessions, RUN_KINDS, RUN_LIMITS, runTitle, sessionsForDay, sessionSummary, type DistanceUnit, type PlanSession, type Run } from '@hh/shared';
+import { openSessions, RUN_KINDS, RUN_LIMITS, runForPlan, runTitle, sessionsForDay, sessionSummary, type DistanceUnit, type PlanSession, type Run } from '@hh/shared';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -22,7 +22,6 @@ import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { dayFromKey, dayKey, dayName, isToday } from '@/lib/day';
 import { planQuery } from '@/lib/plan';
-import { runForPlan } from '@/lib/plan-logic';
 import { emptyRunForm, formFromRun, readRunForm, startOf, type RunForm } from '@/lib/run-form';
 import { clockText } from '@/lib/run-text';
 import { addRun, changeRun, dayRunsQuery, newRunId, runQuery, RUNS_KEY } from '@/lib/runs';
@@ -56,7 +55,7 @@ export default function RunEditScreen() {
   function plannedRun(): PlanSession | null {
     if (!plan.data) return null;
     const { sessions } = sessionsForDay(plan.data, dayKey(day ?? opened));
-    const open = openSessions(sessions, (runs.data ?? []).map(runForPlan));
+    const open = openSessions(sessions, (runs.data ?? []).map((run) => runForPlan(run.distance_m)));
     const named = open.find(({ session }) => session.key === plannedKey);
     return (named ?? open.find(({ session }) => session.kind === 'run'))?.session ?? null;
   }

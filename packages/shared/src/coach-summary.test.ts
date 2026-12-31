@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CoachDay, CoachFacts, CoachMeal, CoachWorkout } from "./coach";
+import type { CoachDay, CoachFacts, CoachMeal, CoachRun, CoachWorkout } from "./coach";
 import { coachSummary, daySummary, plainFacts, plannedNames, rangeSummary } from "./coach-summary";
 import type { Exercise, ExerciseKind } from "./exercise";
 import { addDaysToKey, type PlanChange, type PlanSession, type TrainingPlan } from "./plan";
@@ -71,7 +71,7 @@ const morningRun = workout("Morning run", {
   cardioOnly: true,
 });
 
-const day = (key: string, over: Partial<CoachDay> = {}): CoachDay => ({ day: key, meals: [], workouts: [], ...over });
+const day = (key: string, over: Partial<CoachDay> = {}): CoachDay => ({ day: key, meals: [], workouts: [], runs: [], ...over });
 /** A day with one meal of these totals. */
 const ate = (key: string, kcal: number, protein_g: number, carbs_g: number, fat_g: number, over: Partial<CoachDay> = {}) =>
   day(key, { meals: [meal("dinner", "19:00", item("Dinner", kcal, protein_g, carbs_g, fat_g))], ...over });
@@ -466,5 +466,65 @@ describe("plainFacts", () => {
       facts({ targets: null, plan: plan([[], [], [rest], [], [], [], []]), days: week(TODAY) }),
     ).split(/\. /);
     expect(sentences.length).toBeLessThanOrEqual(4);
+  });
+});
+
+describe("runs from the run log", () => {
+  const jog = (over: Partial<CoachRun> = {}): CoachRun => ({
+    time: "18:04",
+    meters: 8207.65,
+    seconds: 2540,
+    unit: "mi",
+    kind: "easy",
+    effort: null,
+    avg_hr: null,
+    splits: [],
+    split_unit: null,
+    ...over,
+  });
+  const full = jog({ effort: 7, avg_hr: 152, splits: [{ meters: 1609.34, seconds: 532 }, { meters: 1609.34, seconds: 469 }], split_unit: "mi" });
+  const FULL = "5.1 mi in 42:20 at 18:04, 8:18 /mi, easy, effort 7 of 10, average heart rate 152";
+
+  it("are on today and on their day, with what is missing left out", () => {
+    const summary = coachSummary(
+      facts({ days: week(day("2026-12-21", { runs: [jog({ meters: 4828.03, seconds: 1600, kind: "other" })] }), day("2026-12-23", { runs: [full] })) }),
+    );
+    expect(line(summary, "Runs logged today")).toBe(`Runs logged today: ${FULL}`);
+    expect(line(summary, "Workouts logged today")).toBe("Workouts logged today: nothing logged");
+    expect(line(summary, "Monday 2026-12-21")).toContain(" | Workouts: nothing logged | Runs: 3 mi in 26:40 at 18:04, 8:53 /mi | ");
+    expect(summary).not.toContain("Mile 1");
+  });
+
+  it("are added up for the days before and for the week, in the person's unit", () => {
+    const summary = coachSummary(
+      facts({ days: week(day("2026-12-19", { runs: [jog({ meters: 4828.032 })] }), day("2026-12-21", { runs: [jog({ meters: 8046.72 })] }), day("2026-12-23", { runs: [jog()] })) }),
+    );
+    expect(line(summary, "Runs logged on those days")).toBe("Runs logged on those days: 2 runs, 8 mi");
+    expect(line(summary, "Runs logged this week")).toBe("Runs logged this week, Monday to today: 2 runs, 10.1 mi");
+    const metric = coachSummary(facts({ days: week(day("2026-12-23", { runs: [jog({ meters: 5000, unit: "km" })] })) }));
+    expect(line(metric, "Runs logged this week")).toBe("Runs logged this week, Monday to today: 1 run, 5 km");
+  });
+
+  it("are not mentioned when there are none: a run may be logged as a workout", () => {
+    expect(coachSummary(facts())).not.toContain("Runs");
+    expect(daySummary(TODAY, facts())).not.toContain("Runs");
+    expect(rangeSummary(week(TODAY), facts())).not.toContain("Runs");
+  });
+
+  it("close a planned run, and never a lift", () => {
+    const summary = coachSummary(facts({ days: week(day("2026-12-23", { runs: [jog()] })) }));
+    expect(line(summary, "Planned training today")).toBe("Planned training today: Easy run · 5 mi (logged); Push day · 2 exercises (planned, not logged)");
+  });
+
+  it("have their splits only when one day is looked up", () => {
+    const text = daySummary(day("2026-12-22", { runs: [full] }), facts());
+    expect(text).toContain(`Runs logged:\n- ${FULL}\n  - Splits: Mile 1 8:52, Mile 2 7:49`);
+    expect(rangeSummary([day("2026-12-22", { runs: [full] })], facts())).not.toContain("Mile 1");
+  });
+
+  it("are named in the reply written by code", () => {
+    const rested = plan([[], [], [rest], [], [], [], []]);
+    expect(plainFacts(facts({ plan: rested, days: week(day("2026-12-23", { runs: [jog()] })) }))).toContain("Training: today is a planned rest day. You logged a 5.1 mi run.");
+    expect(plainFacts(facts({ plan: noPlan, days: week(day("2026-12-23", { runs: [jog()], workouts: [workout("Core")] })) }))).toContain("Training: Core and a 5.1 mi run are logged.");
   });
 });

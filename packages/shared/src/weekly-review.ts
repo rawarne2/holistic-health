@@ -3,7 +3,7 @@
  * user to approve. Fixed rules, no AI. It never looks at answers to check-ins, never touches the workout plan, and
  * never suggests eating less: without a weight log there is nothing safe to base that on.
  */
-import { addDaysToKey, openSessions, sessionsForDay, weekdayOf, type LoggedForPlan, type TrainingPlan } from "./plan";
+import { addDaysToKey, openSessions, runForPlan, sessionsForDay, weekdayOf, type LoggedForPlan, type TrainingPlan } from "./plan";
 import { calculateTargets, type TargetAnswers, type TargetNumbers } from "./targets";
 
 /** A Sunday counts as the end of its week from this local hour on. */
@@ -39,6 +39,8 @@ export type ReviewDay = {
   target: TargetNumbers | null;
   /** In start order. */
   workouts: (LoggedForPlan & { minutes: number })[];
+  /** From the run log. */
+  runs: { meters: number; seconds: number }[];
 };
 
 export type WeekReview = {
@@ -49,11 +51,15 @@ export type WeekReview = {
   average: Eaten | null;
   /** The targets of those same days, averaged; null when one of them had none. */
   target: Eaten | null;
-  /** Sessions the plan had, rest and skipped ones left out, and how many a workout closed. */
+  /** Sessions the plan had, rest and skipped ones left out, and how many a workout or a run closed. */
   planned: number;
   done: number;
   workouts: number;
+  /** Of the workouts only. */
   minutes: number;
+  runs: number;
+  /** Meters over all of them. */
+  run_m: number;
 };
 
 function averageOf(values: Eaten[]): Eaten | null {
@@ -77,12 +83,13 @@ export function weekFood(days: Pick<ReviewDay, "eaten" | "target">[]): Pick<Week
 export function weekReview(days: ReviewDay[], plan: TrainingPlan): WeekReview {
   let planned = 0;
   let open = 0;
-  for (const { day, workouts } of days) {
+  for (const { day, workouts, runs } of days) {
     const sessions = sessionsForDay(plan, day).sessions.filter(({ session }) => session.kind !== "rest");
     planned += sessions.length;
-    open += openSessions(sessions, workouts).length;
+    open += openSessions(sessions, [...workouts, ...runs.map((run) => runForPlan(run.meters))]).length;
   }
   const workouts = days.flatMap((day) => day.workouts);
+  const runs = days.flatMap((day) => day.runs);
   return {
     start: days[0]!.day,
     end: days.at(-1)!.day,
@@ -91,6 +98,8 @@ export function weekReview(days: ReviewDay[], plan: TrainingPlan): WeekReview {
     done: planned - open,
     workouts: workouts.length,
     minutes: workouts.reduce((sum, workout) => sum + workout.minutes, 0),
+    runs: runs.length,
+    run_m: Math.round(runs.reduce((sum, run) => sum + run.meters, 0) * 100) / 100,
   };
 }
 

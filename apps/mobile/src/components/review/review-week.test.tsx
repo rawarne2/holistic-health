@@ -13,7 +13,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/components/weight/weight-card', () => ({ WeightCard: () => null }));
 jest.mock('@/lib/review', () => ({
   weekQuery: (start: string) => ({ queryKey: ['meals', 'week', start], queryFn: async () => [] }),
-  withTargets: () => [{ day: '2026-12-21', eaten: null, target: null, workouts: [] }],
+  withTargets: () => [{ day: '2026-12-21', eaten: null, target: null, workouts: [], runs: [] }],
   answersOf: () => null,
   suggestionQuery: (start: string) => ({ queryKey: ['target-suggestion', start], queryFn: async () => ({ decision: null, quiet: false }) }),
   reviewSeenQuery: { queryKey: ['review-seen'], queryFn: async () => mockSeen },
@@ -22,6 +22,7 @@ jest.mock('@/lib/review', () => ({
   },
 }));
 jest.mock('@/lib/plan', () => ({ planQuery: { queryKey: ['plan'], queryFn: async () => ({ versions: [], changes: [] }) } }));
+jest.mock('@/hooks/use-distance-unit', () => ({ useDistanceUnit: () => 'mi' }));
 jest.mock('@/lib/targets', () => ({ targetsQuery: { queryKey: ['targets'], queryFn: async () => [] } }));
 jest.mock('@/components/review/food-trend-card', () => ({ FoodTrendCard: () => null }));
 jest.mock('@/components/review/records-card', () => ({ RecordsCard: () => null }));

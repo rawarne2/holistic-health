@@ -33,6 +33,7 @@ export default function PrivacyPage() {
           <li>Your email address, and your password in a scrambled form that we cannot read.</li>
           <li>Meals, foods and portions you log or add, with their times, and the ones you mark as favorites.</li>
           <li>Workouts, sets and exercises you log or add, and your weekly plan.</li>
+          <li>Runs you log: when, how far and how long, and effort, heart rate, climb and notes if you add them.</li>
           <li>Body weights you log, with their days.</li>
           <li>
             If you set daily targets: your sex, birth date, height, weight, activity, goal and pace, and the targets worked
@@ -86,8 +87,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>The coach</strong> runs on a computer that belongs to the owner of this app, not at an AI company. It gets
-            your messages and a summary of your food, workouts, targets, plan and check-in answers. It is not given your body
-            details, unless you write them. <Blank>before launch: name the company that will run the coach, and ask everyone again</Blank>
+            your messages and a summary of your food, workouts, runs (with heart rate), targets, plan and check-in answers. It is
+            not given your body details, unless you write them. <Blank>before launch: name the company that will run the coach, and ask everyone again</Blank>
           </li>
           <li>
             <strong>Open Food Facts</strong> gets the number of a barcode you scan when we do not know it yet. It is asked by
@@ -116,7 +117,7 @@ export default function PrivacyPage() {
             hours old, the next such lookup by anyone removes them.
           </li>
           <li>
-            You can delete single meals, workouts and body weights, and foods you added with their label photos, and clear the
+            You can delete single meals, workouts, runs and body weights, and foods you added with their label photos, and clear the
             chat with the coach, in the app.
           </li>
           <li>

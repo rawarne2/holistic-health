@@ -16,7 +16,7 @@ const TARGET: TargetNumbers = { kcal: 2000, protein_g: 160, carbs_g: 190, fat_g:
 
 /** Seven days from Monday; null is a day with no food logged. */
 const week = (food: ([number, number] | null)[], over: Partial<Record<number, Partial<ReviewDay>>> = {}): ReviewDay[] =>
-  food.map((eaten, i) => ({ day: addDaysToKey(START, i), eaten: eaten && { kcal: eaten[0], protein_g: eaten[1] }, target: TARGET, workouts: [], ...over[i] }));
+  food.map((eaten, i) => ({ day: addDaysToKey(START, i), eaten: eaten && { kcal: eaten[0], protein_g: eaten[1] }, target: TARGET, workouts: [], runs: [], ...over[i] }));
 const same = (kcal: number, protein: number, days = 7) => week(Array.from({ length: 7 }, (_, i) => (i < days ? [kcal, protein] : null)));
 
 describe("newestWeek", () => {
@@ -59,6 +59,23 @@ describe("weekReview", () => {
     const days = week([null, null, null, null, null, null, null], { 3: { workouts: [{ name: "Pull day", minutes: 50, cardioOnly: false }] } });
     expect(weekReview(days, moved)).toMatchObject({ planned: 4, done: 1 });
   });
+});
+
+describe("weekReview with runs", () => {
+  const nothing = [null, null, null, null, null, null, null];
+  const lift = { name: "Pull day", minutes: 50, cardioOnly: false };
+
+  it("counts them and their distance apart from workouts, and as done when one closes a planned run", () => {
+    const both: TrainingPlan = { ...plan, versions: [{ effective_from: "2026-12-01", days: [[session("pull", "Pull day")], [session("run", "Easy run", "run")], [], [], [], [], []] }] };
+    const days = week(nothing, { 0: { workouts: [lift] }, 1: { runs: [{ meters: 4828.032, seconds: 1600 }] }, 4: { runs: [{ meters: 8046.72, seconds: 2600 }] } });
+    expect(weekReview(days, both)).toMatchObject({ planned: 2, done: 2, workouts: 1, minutes: 50, runs: 2, run_m: 12874.75 });
+  });
+
+  it("does not take a run for a lift", () => {
+    expect(weekReview(week(nothing, { 0: { runs: [{ meters: 5000, seconds: 1600 }] } }), plan)).toMatchObject({ done: 0, runs: 1 });
+  });
+
+  it("is zero without any", () => expect(weekReview(week(nothing), plan)).toMatchObject({ runs: 0, run_m: 0 }));
 });
 
 describe("suggestionFor", () => {

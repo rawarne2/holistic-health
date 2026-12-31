@@ -2,7 +2,9 @@ import { z } from "zod";
 
 import type { FoodAnswer, TrainingAnswer } from "./check-ins";
 import { addDaysToKey, type TrainingPlan } from "./plan";
+import type { RunKind, RunSplit } from "./runs";
 import type { Sex, TargetNumbers } from "./targets";
+import type { DistanceUnit } from "./workout";
 
 export const COACH_LIMITS = {
   /** Characters in one message. */
@@ -75,11 +77,26 @@ export type CoachWorkout = {
   cardioOnly: boolean;
 };
 
+/** A run from the run log. */
+export type CoachRun = {
+  time: string;
+  meters: number;
+  seconds: number;
+  /** The person's own unit, from their settings. */
+  unit: DistanceUnit;
+  kind: RunKind;
+  effort: number | null;
+  avg_hr: number | null;
+  splits: RunSplit[];
+  split_unit: DistanceUnit | null;
+};
+
 /** One local day of the log. A day with nothing logged has empty lists. */
 export type CoachDay = {
   day: string;
   meals: CoachMeal[];
   workouts: CoachWorkout[];
+  runs: CoachRun[];
   /** What they answered when the app asked about this day. */
   said?: { food: FoodAnswer | null; training: TrainingAnswer | null };
 };

@@ -47,7 +47,7 @@ describe("foodWeeks", () => {
 
   it("agrees with the weekly review", () => {
     const days = week("2026-12-21", [1987, 2203, null, 2111, 1899, null, 2307]);
-    const review = weekReview(days.map((day) => ({ ...day, workouts: [] })), { versions: [], changes: [] });
+    const review = weekReview(days.map((day) => ({ ...day, workouts: [], runs: [] })), { versions: [], changes: [] });
     const { daysLogged, average, target: its } = review;
     expect(foodWeeks(days)[0]).toMatchObject({ daysLogged, average, target: its });
   });
