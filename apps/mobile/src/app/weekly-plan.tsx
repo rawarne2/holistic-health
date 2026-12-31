@@ -11,6 +11,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { dayKey } from '@/lib/day';
 import { planQuery } from '@/lib/plan';
 import { WEEKDAY_NAMES } from '@/lib/plan-form';
+import { exerciseNames } from '@/lib/plan-logic';
 
 /** The repeating week, Monday first. Each day opens to be edited. One-off moves and skips are not shown here. */
 export default function WeeklyPlanScreen() {
@@ -51,11 +52,14 @@ export default function WeeklyPlanScreen() {
 
 function DayRow({ weekday, sessions, isToday }: { weekday: number; sessions: PlanSession[]; isToday: boolean }) {
   const name = WEEKDAY_NAMES[weekday - 1];
-  const lines = sessions.length > 0 ? sessions.map(sessionSummary) : ['Not set'];
+  const lines =
+    sessions.length > 0
+      ? sessions.map((session) => ({ summary: sessionSummary(session), names: exerciseNames(session) }))
+      : [{ summary: 'Not set', names: '' }];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[name, ...(isToday ? ['Today'] : []), ...lines].join(', ')}
+      accessibilityLabel={[name, ...(isToday ? ['Today'] : []), ...lines.flatMap(({ summary, names }) => (names ? [summary, names] : [summary]))].join(', ')}
       accessibilityHint="Opens this day to edit it"
       // Not push: a quick double tap would open the day twice.
       onPress={() => router.navigate({ pathname: '/plan-day', params: { weekday: String(weekday) } })}
@@ -69,10 +73,17 @@ function DayRow({ weekday, sessions, isToday }: { weekday: number; sessions: Pla
             </ThemedText>
           ) : null}
         </View>
-        {lines.map((line, index) => (
-          <ThemedText key={index} type="small" themeColor="textSecondary">
-            {line}
-          </ThemedText>
+        {lines.map(({ summary, names }, index) => (
+          <View key={index}>
+            <ThemedText type={names ? 'smallBold' : 'small'} themeColor={names ? 'text' : 'textSecondary'}>
+              {summary}
+            </ThemedText>
+            {names ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {names}
+              </ThemedText>
+            ) : null}
+          </View>
         ))}
       </ThemedView>
     </Pressable>

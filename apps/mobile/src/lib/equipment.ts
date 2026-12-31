@@ -1,3 +1,5 @@
+import { displayName } from '@/lib/exercise-name';
+
 /**
  * Equipment filters for exercise search. The library stores one equipment value per exercise ("dumbbell",
  * "leverage machine", ...); the app groups those into a short list of kinds a person would pick from.
@@ -32,6 +34,13 @@ export const EQUIPMENT_KINDS: readonly { id: EquipmentKindId; label: string; val
 ];
 
 const BODYWEIGHT = 'body weight';
+
+/** A library value as a person would say it. */
+export function equipmentLabel(value: string): string {
+  if (value === BODYWEIGHT) return 'Bodyweight';
+  if (value === 'weighted') return 'Weighted vest or belt';
+  return displayName(value);
+}
 
 /** Any equipment, bodyweight only, or exercises that use equipment (optionally one kind of it). */
 export type EquipmentFilter = { scope: 'any' | 'bodyweight' | 'equipment'; kind: EquipmentKindId | null };

@@ -8,6 +8,9 @@ export type ThemedTextProps = TextProps & {
   themeColor?: ThemeColor;
 };
 
+/** How far a screen's title grows. It starts large: any further and it breaks inside a word ("Weekl-y plan"). */
+const TITLE_SCALE = 1.8;
+
 export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
   const theme = useTheme();
 
@@ -15,7 +18,14 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
   const color = theme[themeColor ?? (type === 'linkPrimary' ? 'accent' : 'text')];
   // VoiceOver can jump from title to title.
   const role = type === 'subtitle' || type === 'heading' ? 'header' : undefined;
-  return <Text accessibilityRole={role} style={[styles[type], { color }, style]} {...rest} />;
+  return (
+    <Text
+      accessibilityRole={role}
+      maxFontSizeMultiplier={type === 'subtitle' ? TITLE_SCALE : undefined}
+      style={[styles[type], { color }, style]}
+      {...rest}
+    />
+  );
 }
 
 const styles = StyleSheet.create({

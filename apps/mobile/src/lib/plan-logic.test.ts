@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { sessionsForDay, type Exercise, type PlanSession, type TrainingPlan } from '@hh/shared';
 
-import { awayFrom, loggedForPlan, sessionDetail, toSessionRows, undoChange, withChange } from './plan-logic';
+import { awayFrom, exerciseNames, loggedForPlan, sessionDetail, spokenSets, toSessionRows, undoChange, withChange } from './plan-logic';
 
 const exercise = (id: string, kind: Exercise['kind'] = 'weight_reps', is_mine = false): Exercise => ({
   id,
@@ -66,6 +66,32 @@ describe('sessionDetail', () => {
     expect(sessionDetail(session('Easy run', { kind: 'run', distance: 5 }))).toBe('5 mi');
     expect(sessionDetail(session('Yoga', { kind: 'activity' }))).toBe('');
     expect(sessionDetail(session('Rest', { kind: 'rest' }))).toBe('');
+  });
+});
+
+describe('spokenSets', () => {
+  it('says what "3 x 8 to 12" shows', () => {
+    expect(spokenSets({ sets: 3, reps_min: 8, reps_max: 12 }, 'weight_reps')).toBe('3 sets of 8 to 12 reps');
+    expect(spokenSets({ sets: 1, reps_min: 5, reps_max: 5 }, 'bodyweight')).toBe('1 set of 5 reps');
+    expect(spokenSets({ sets: 2, reps_min: 1, reps_max: 1 }, 'weight_reps')).toBe('2 sets of 1 rep');
+    expect(spokenSets({ sets: 3, reps_min: null, reps_max: null }, 'weight_reps')).toBe('3 sets');
+    expect(spokenSets({ sets: 1, reps_min: null, reps_max: null }, 'hold')).toBe('1 set');
+  });
+});
+
+describe('exerciseNames', () => {
+  const planned = (...ids: string[]) =>
+    session('Push', { exercises: ids.map((id) => ({ exercise: exercise(id), sets: 3, reps_min: null, reps_max: null })) });
+
+  it('lists them, and counts the rest of a long workout', () => {
+    expect(exerciseNames(planned('bench press'))).toBe('Bench press');
+    expect(exerciseNames(planned('a', 'b', 'c', 'd', 'e'))).toBe('A, B, C, D, E');
+    expect(exerciseNames(planned('a', 'b', 'c', 'd', 'e', 'f'))).toBe('A, B, C, D and 2 more');
+  });
+
+  it('is empty for a session without exercises', () => {
+    expect(exerciseNames(planned())).toBe('');
+    expect(exerciseNames(session('Easy run', { kind: 'run', distance: 5 }))).toBe('');
   });
 });
 
