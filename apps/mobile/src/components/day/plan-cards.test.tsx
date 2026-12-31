@@ -1,0 +1,61 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { emptyWeek, type PlanSession, type TrainingPlan } from '@hh/shared';
+import { QueryClient } from '@tanstack/react-query';
+
+import { button, render, text, type Screen } from '@/test/render';
+
+jest.mock('@/ctx/workout', () => ({ newWorkoutKey: () => 'key', useWorkout: () => ({ workout: { exercises: [] }, dispatch: () => undefined }) }));
+jest.mock('@/lib/plan', () => ({ ...jest.requireActual<object>('@/lib/plan-logic'), planQuery: { queryKey: ['plan'] } }));
+jest.mock('@/lib/workouts', () => ({ lastSets: async () => new Map() }));
+type MockLink = { label: string; onPress: () => void };
+jest.mock('@/components/workout/exercise-choices', () => ({ TextLink: ({ label, onPress }: MockLink) => <button aria-label={label} onClick={onPress} /> }));
+jest.mock('@/components/chip', () => ({ Chip: () => null }));
+Object.assign(jest.requireMock<object>('expo-router'), { useNavigation: () => ({ isFocused: () => true }) });
+
+const { PlanCards } = jest.requireActual<typeof import('./plan-cards')>('./plan-cards');
+
+const push: PlanSession = {
+  key: 'push',
+  kind: 'workout',
+  name: 'Push day',
+  distance: null,
+  distance_unit: 'mi',
+  exercises: [
+    {
+      exercise: { id: 'bench', name: 'bench press', kind: 'weight_reps', equipment: null, body_part: null, main_muscle: 'chest', secondary_muscles: [], is_mine: false },
+      sets: 3,
+      reps_min: 8,
+      reps_max: 12,
+    },
+  ],
+};
+const DAY = '2026-12-30'; // a Wednesday
+const plan: TrainingPlan = {
+  versions: [{ effective_from: '2026-12-01', days: emptyWeek().map((day, i) => (i === 2 ? [push] : day)) }],
+  changes: [],
+};
+
+let screen: Screen;
+const open = async (today: boolean) => {
+  screen = await render(<PlanCards day={DAY} plan={plan} logged={[]} today={today} />, { client: new QueryClient() });
+};
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+afterEach(async () => {
+  await screen.close();
+  jest.useRealTimers();
+});
+
+describe('PlanCards', () => {
+  it("lists what is in today's workout above Start", async () => {
+    await open(true);
+    expect(text()).toBe('Push day1 exerciseBench press3 x 8 to 12');
+    expect(button('Bench press, 3 sets of 8 to 12 reps').compareDocumentPosition(button('Start')) & 4).toBe(4);
+  });
+
+  it('keeps a past day to one quiet line', async () => {
+    await open(false);
+    expect(text()).toBe('Planned: Push day · 1 exercise');
+  });
+});

@@ -9,7 +9,7 @@ describe('equipmentLabel', () => {
       'Smith machine',
       'Bodyweight',
       'Weighted vest or belt',
-      'Assisted machine',
+      'Assisted',
     ]);
   });
 });

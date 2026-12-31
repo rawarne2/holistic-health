@@ -39,7 +39,6 @@ const BODYWEIGHT = 'body weight';
 export function equipmentLabel(value: string): string {
   if (value === BODYWEIGHT) return 'Bodyweight';
   if (value === 'weighted') return 'Weighted vest or belt';
-  if (value === 'assisted') return 'Assisted machine';
   return displayName(value);
 }
 
