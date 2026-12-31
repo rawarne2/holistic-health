@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lastPortion, nutrientsFor, portionText, type Portion } from "./index";
+import { lastPortion, logAgain, nutrientsFor, portionText, type Portion } from "./index";
 
 const hundred: Portion = { label: "100 g", amount: 100 };
 const last = (label: string, amount: number, own: Portion[] = [hundred], unit: "g" | "ml" = "g") => lastPortion(label, amount, unit, own);
@@ -129,5 +129,27 @@ describe("a portion logged, reopened, and logged again", () => {
     const banana = { kcal_per_100: 89, protein_g_per_100: 1.1, carbs_g_per_100: 22.8, fat_g_per_100: 0.3 };
     const { portion } = last("1 medium", 118)!;
     expect(nutrientsFor(banana, portion.amount * 2).kcal).toBe(210);
+  });
+});
+
+describe("logAgain", () => {
+  const bar = { basis_unit: "g" as const, serving_label: "1 bar", serving_amount: 45 };
+  const again = (portionLabel: string | null, amount: number, food: Parameters<typeof logAgain>[1] = bar) => logAgain({ portionLabel, amount }, food);
+
+  it("counts a serving at what it weighs now", () => {
+    expect(again("1 bar", 40)).toEqual({ portionLabel: "1 bar", amount: 45 });
+    expect(again("3 bars", 120)).toEqual({ portionLabel: "3 bars", amount: 135 });
+    expect(again("0.5 bar", 20)).toEqual({ portionLabel: "0.5 bar", amount: 22.5 });
+    expect(again("2 x 1 cup, chopped", 100, { ...bar, serving_label: "1 cup, chopped", serving_amount: 60 })).toEqual({ portionLabel: "2 x 1 cup, chopped", amount: 120 });
+  });
+
+  it("leaves a weight and any other portion as logged", () => {
+    for (const label of ["40 g", "1 slice", null]) expect(again(label, 40)).toEqual({ portionLabel: label, amount: 40 });
+    expect(again("1 bar", 40, { ...bar, serving_label: null, serving_amount: null })).toEqual({ portionLabel: "1 bar", amount: 40 });
+  });
+
+  it("drops a weight in the unit the food had before", () => {
+    expect(again("40 g", 40, { ...bar, basis_unit: "ml" })).toBeNull();
+    expect(again("40.5 ml", 40.5, { ...bar, basis_unit: "ml" })).not.toBeNull();
   });
 });

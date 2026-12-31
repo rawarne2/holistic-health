@@ -55,6 +55,11 @@ export default function ProfileScreen() {
             onPress={() => router.push('/targets')}
           />
           <OpenRow
+            title="Your foods"
+            hint="Opens the foods you added, to change or delete them"
+            onPress={() => router.push('/my-foods')}
+          />
+          <OpenRow
             title="AI features"
             value={consentText}
             hint="Opens what the AI is sent, and lets you turn it on or off"

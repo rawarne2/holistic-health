@@ -1,4 +1,4 @@
-import type { Portion } from "./food";
+import type { Food, Portion } from "./food";
 import { parsePortionLabel } from "./tray";
 
 /** Sizes you count without a noun: "2 medium". They have no plural. */
@@ -89,4 +89,30 @@ export function portionText(label: string, quantity: number): string {
   if (quantity === 1) return label;
   const words = /^1 /.test(label) ? countedUnit(label.slice(2)) : null;
   return words ? `${quantity} ${quantity > 1 ? words.many : words.one}` : `${quantity} x ${label}`;
+}
+
+/** How many of the portion called `name` a label says, or null when it is about something else. */
+function countOf(name: string, label: string): number | null {
+  if (sameLabel(label, name)) return 1;
+  const times = parsePortionLabel(label);
+  if (times) return sameLabel(times.portion, name) ? times.quantity : null;
+  const counted = /^(\d+(?:\.\d+)?) +(.+)$/.exec(label.trim());
+  const words = counted ? countedUnit(counted[2]!) : null;
+  const quantity = Number(counted?.[1]);
+  return words && quantity > 0 && sameLabel(`1 ${words.one}`, name) ? quantity : null;
+}
+
+/**
+ * An amount last logged, for a food whose serving may have been corrected since: "2 bars" are two of the serving as it
+ * is now. A weight stays that weight; null when it is in the unit the food had before.
+ */
+export function logAgain<T extends { amount: number; portionLabel: string | null }>(
+  last: T,
+  food: Pick<Food, "basis_unit" | "serving_label" | "serving_amount">,
+): T | null {
+  const label = last.portionLabel ?? "";
+  const unit = /^\d+(?:\.\d+)? *(g|ml)$/i.exec(label.trim())?.[1]?.toLowerCase();
+  if (unit) return unit === food.basis_unit ? last : null;
+  const count = food.serving_label && food.serving_amount ? countOf(food.serving_label, label) : null;
+  return count === null ? last : { ...last, amount: Math.round(food.serving_amount! * count * 10) / 10 };
 }

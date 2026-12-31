@@ -7,6 +7,7 @@ import {
   INSTRUCTION_MAX,
   itemNutrients,
   lastPortion,
+  logAgain,
   modeNames,
   nutrientsFor,
   parseCookedCups,
@@ -31,6 +32,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { FavoriteFoodButton } from '@/components/favorites/favorite-button';
+import { FoodEditor } from '@/components/food-editor';
+import { IconButton } from '@/components/icon-button';
 import { NutrientSummary } from '@/components/nutrient-summary';
 import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
@@ -157,12 +160,12 @@ type Props = {
   onDone: (item: TrayItem) => void;
 };
 
-/** Pick how much of a food you had, then add it to the tray (or update it there). */
+/** Pick how much of a food you had, then add it to the tray (or update it there). One of your own can be changed first. */
 export function PortionSheet({ food, initial = null, fetchPortions = true, note = null, onClose, onDone }: Props) {
   return (
     <Modal visible={food !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       {food ? (
-        <PortionForm
+        <FoodSheet
           key={initial?.key ?? food.id}
           food={food}
           initial={initial}
@@ -173,6 +176,45 @@ export function PortionSheet({ food, initial = null, fetchPortions = true, note 
         />
       ) : null}
     </Modal>
+  );
+}
+
+function FoodSheet({
+  food: opened,
+  initial,
+  fetchPortions,
+  note,
+  onClose,
+  onDone,
+}: { food: Food; initial: Initial | null; fetchPortions: boolean; note: string | null } & Pick<Props, 'onClose' | 'onDone'>) {
+  // The food as you last saved it here.
+  const [food, setFood] = useState(opened);
+  // In this sheet and not a screen of its own, which would open behind it.
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <FoodEditor
+        food={food}
+        onClose={() => setEditing(false)}
+        onSaved={(saved) => {
+          setFood(saved);
+          setEditing(false);
+        }}
+        onDeleted={onClose}
+      />
+    );
+  }
+  return (
+    <PortionForm
+      food={food}
+      // The serving of your own food may have been corrected since you last logged it.
+      initial={initial && food.is_mine ? logAgain(initial, food) : initial}
+      fetchPortions={fetchPortions}
+      note={note}
+      onClose={onClose}
+      onDone={onDone}
+      onEditFood={food.is_mine && fetchPortions ? () => setEditing(true) : undefined}
+    />
   );
 }
 
@@ -222,6 +264,7 @@ function PortionForm({
   edit = null,
   onClose,
   onDone,
+  onEditFood,
 }: {
   food: Food;
   initial: Initial | null;
@@ -230,6 +273,8 @@ function PortionForm({
   edit?: Edit | null;
   onClose: () => void;
   onDone: (item: TrayItem) => void;
+  /** Opens the food itself, for one of your own. */
+  onEditFood?: () => void;
 }) {
   const theme = useTheme();
   const portions = useQuery({
@@ -432,7 +477,19 @@ function PortionForm({
       <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
         <SheetHeader label="Cancel" onClose={onClose}>
           {/* Only a database food can be a favorite; an item logged without one, or being edited, is not that food. */}
-          {fetchPortions && !edit ? <FavoriteFoodButton food={food} /> : null}
+          {fetchPortions && !edit ? (
+            <View style={styles.actions}>
+              {onEditFood ? (
+                <IconButton
+                  icon={{ ios: 'pencil', android: 'edit', web: 'edit' }}
+                  label={`Change or delete ${food.name}`}
+                  color="accent"
+                  onPress={onEditFood}
+                />
+              ) : null}
+              <FavoriteFoodButton food={food} />
+            </View>
+          ) : null}
         </SheetHeader>
         <ScrollView
           ref={scroll}
@@ -647,6 +704,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
   content: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.four },
+  actions: { flexDirection: 'row', gap: Spacing.four },
   block: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   fields: { flexDirection: 'row', gap: Spacing.three },

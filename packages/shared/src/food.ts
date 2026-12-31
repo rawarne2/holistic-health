@@ -123,6 +123,21 @@ export function per100FromServing(perServing: Nutrients & ExtraNutrients, servin
 }
 
 /**
+ * The other way: a stored amount per 100, per serving. The shortest number that converts back to exactly the stored
+ * one, so it reads as it was typed, and saving a food again unchanged changes nothing. `decimals` is how many are stored.
+ */
+export function perServing(per100: number, servingAmount: number, decimals = 2): number {
+  const factor = per100Factor(servingAmount);
+  const exact = per100 / factor;
+  const stored = (value: number) => Math.round(value * factor * 10 ** decimals) / 10 ** decimals;
+  for (let digits = 0; digits <= 8; digits++) {
+    const short = Number(exact.toFixed(digits));
+    if (stored(short) === per100) return short;
+  }
+  return exact;
+}
+
+/**
  * True when the calories are far from 4 x protein + 4 x carbs + 9 x fat, which usually
  * means a typo or a misread label. Differences under 20 kcal are ignored.
  */

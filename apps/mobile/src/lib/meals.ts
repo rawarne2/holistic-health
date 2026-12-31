@@ -4,6 +4,7 @@ import {
   mealItemRows,
   MealTypeSchema,
   uniqueMeals,
+  type LoggedItem,
   type MealType,
   type TrayItem,
 } from '@hh/shared';
@@ -72,6 +73,21 @@ export class DbError extends Error {
 /** `save_meal` raises P0002 when the meal being edited no longer exists (or is not yours). */
 export const isMealNotFound = (error: unknown): boolean => error instanceof DbError && error.code === 'P0002';
 
+/** What the database answers when an item points at a food that is not there: its policy, or its foreign key. */
+const FOOD_REFUSED = ['42501', '23503'];
+
+/**
+ * The items without their ties to foods that were deleted since they were added, here or on another phone. They carry
+ * their own numbers, so they are logged as they are. Null when that is not what is wrong.
+ */
+async function withoutDeletedFoods(rows: LoggedItem[]): Promise<LoggedItem[] | null> {
+  const ids = [...new Set(rows.map((row) => row.food_id))].filter((id) => id !== null);
+  const { data, error } = await supabase.from('foods').select('id').in('id', ids);
+  if (error || data.length === ids.length) return null;
+  const there = new Set(data.map(({ id }) => id));
+  return rows.map((row) => (there.has(row.food_id) ? row : { ...row, food_id: null }));
+}
+
 /** Creates a meal, or rewrites the meal `mealId` when editing. Returns the meal's id. */
 export async function saveMeal(input: {
   mealId: string | null;
@@ -79,12 +95,19 @@ export async function saveMeal(input: {
   mealType: MealType;
   items: TrayItem[];
 }): Promise<string> {
-  const { data, error } = await supabase.rpc('save_meal', {
-    p_meal_id: input.mealId,
-    p_eaten_at: input.eatenAt.toISOString(),
-    p_meal_type: input.mealType,
-    p_items: mealItemRows(input.items),
-  });
+  const save = (items: LoggedItem[]) =>
+    supabase.rpc('save_meal', {
+      p_meal_id: input.mealId,
+      p_eaten_at: input.eatenAt.toISOString(),
+      p_meal_type: input.mealType,
+      p_items: items,
+    });
+  const rows = mealItemRows(input.items);
+  let { data, error } = await save(rows);
+  if (error && FOOD_REFUSED.includes(error.code)) {
+    const without = await withoutDeletedFoods(rows);
+    if (without) ({ data, error } = await save(without));
+  }
   if (error) throw new DbError(error.message, error.code);
   return z.string().parse(data);
 }
@@ -133,8 +156,9 @@ export async function recentMeals(limit = 40): Promise<Meal[]> {
 }
 
 /**
- * Items you logged without a database food, such as AI estimates, newest first, one per name.
- * `recent_foods` only returns database foods, so these would otherwise never show in Recents.
+ * Estimates you logged, without a database food, newest first, one per name. `recent_foods` only returns database
+ * foods, so these would otherwise never show in Recents. An item whose food you deleted has none either, but is not an
+ * estimate: it stays in its meal and is not offered again.
  */
 export async function recentUnmatchedItems(limit = 100): Promise<UnmatchedItem[]> {
   const { data, error } = await supabase
@@ -143,6 +167,7 @@ export async function recentUnmatchedItems(limit = 100): Promise<UnmatchedItem[]
       'food_id, name, detail, brand, amount, basis_unit, portion_label, kcal, protein_g, carbs_g, fat_g, numbers_from, created_at, entered_as, cooked_kind, is_generic',
     )
     .is('food_id', null)
+    .eq('numbers_from', 'estimate')
     .order('created_at', { ascending: false })
     .limit(limit);
   if (error) throw new Error(error.message);

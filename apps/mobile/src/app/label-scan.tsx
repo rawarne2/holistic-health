@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { ButtonRow } from '@/components/button-row';
-import { FoodForm, fieldsToCheck, formTextFromLabel, type FoodFormValues } from '@/components/food-form';
+import { FoodForm, fieldsToCheck, formTextFromLabel } from '@/components/food-form';
 import { PortionSheet } from '@/components/portion-sheet';
 import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
@@ -17,9 +17,9 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTray } from '@/ctx/tray';
 import { ApiRequestError, postLabel } from '@/lib/api';
-import { createFoodWithNutrients } from '@/lib/food-nutrients';
 import { saveLabelPhoto } from '@/lib/foods';
 import { prepareImage } from '@/lib/image';
+import { createFood, type FoodValues } from '@/lib/my-foods';
 import { notKeptText } from '@/lib/nutrient-form';
 
 type Photo = { uri: string; image: CaptureImage };
@@ -37,7 +37,7 @@ async function pickPhoto(source: 'camera' | 'library'): Promise<Photo | null> {
   return { uri: asset.uri, image: await prepareImage(asset) };
 }
 
-/** Photograph a nutrition label, check what was read, name it, and save it to My foods. */
+/** Photograph a nutrition label, check what was read, name it, and save it to your foods. */
 export default function LabelScanScreen() {
   const queryClient = useQueryClient();
   const { dispatch } = useTray();
@@ -68,8 +68,8 @@ export default function LabelScanScreen() {
   });
 
   const save = useMutation({
-    mutationFn: async (values: FoodFormValues) => {
-      const { food, nutrientsKept } = await createFoodWithNutrients({ ...values, source: 'label', barcode: barcode ?? null });
+    mutationFn: async (values: FoodValues) => {
+      const { food, nutrientsKept } = await createFood({ ...values, source: 'label', barcode: barcode ?? null });
       let kept = true;
       if (label) {
         try {
@@ -161,7 +161,7 @@ export default function LabelScanScreen() {
                   showExamples={review === 'manual'}
                   soldState={review === 'manual' ? null : review.sold_state}
                   micronutrients={review === 'manual' ? undefined : review.micronutrients}
-                  saveLabel="Save to My foods"
+                  saveLabel="Save to your foods"
                   saving={save.isPending}
                   error={save.isError ? save.error.message : null}
                   onSave={(values) => save.mutate(values)}
