@@ -1,6 +1,8 @@
 import {
   currentWeek,
+  NO_EXTRAS,
   PLAN_LIMITS,
+  RACE_PLAN_LIMITS,
   planFromWorkout,
   sessionsForDay,
   weekdayOf,
@@ -8,6 +10,8 @@ import {
   type Exercise,
   type PlanExercise,
   type PlanSession,
+  type RunKind,
+  type SessionExtras,
   type SessionKind,
   type SetValues,
   type TrainingPlan,
@@ -26,6 +30,18 @@ export type PlanExerciseForm = {
   repsTo: string;
 };
 
+/** What only a dated plan's session has, as typed. `kept` is what the form does not show and saves as it was. */
+export type ExtrasForm = {
+  runKind: RunKind | null;
+  minutes: string;
+  effortFrom: string;
+  effortTo: string;
+  steps: string;
+  note: string;
+  startTime: string;
+  kept: Pick<SessionExtras, 'reason' | 'lighter'>;
+};
+
 /** A session in the form. The name and distance are as typed. */
 export type SessionForm = {
   /** Stays when the session is edited, so a one-off move or skip still finds it. */
@@ -35,6 +51,8 @@ export type SessionForm = {
   distance: string;
   distanceUnit: DistanceUnit;
   exercises: PlanExerciseForm[];
+  /** Only in a dated plan. */
+  extras?: ExtrasForm;
 };
 
 /** One day of the plan being edited: its sessions, in order. */
@@ -55,19 +73,39 @@ const exerciseForm = ({ exercise, sets, reps_min, reps_max }: PlanExercise, id: 
   repsTo: shown(reps_max),
 });
 
-export function formFromSessions(sessions: PlanSession[]): PlanDayForm {
-  return sessions.map(({ key, kind, name, distance, distance_unit, exercises }) => ({
+const extrasForm = ({ run_kind, minutes, effort_low, effort_high, steps, note, start_time, reason, lighter }: SessionExtras): ExtrasForm => ({
+  runKind: run_kind,
+  minutes: shown(minutes),
+  effortFrom: shown(effort_low),
+  effortTo: shown(effort_high),
+  steps: steps ?? '',
+  note: note ?? '',
+  startTime: start_time === null ? '' : clockTime(start_time),
+  kept: { reason, lighter },
+});
+
+/** "06:30" as "6:30 AM". */
+export function clockTime(time: string): string {
+  const [hours, minutes] = time.split(':').map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`;
+}
+
+/** The form for a day. `dated` is for a day of a dated plan, whose sessions hold more. */
+export function formFromSessions(sessions: PlanSession[], dated = false): PlanDayForm {
+  return sessions.map(({ key, kind, name, distance, distance_unit, exercises, extras }) => ({
     key,
     kind,
     name,
     distance: shown(distance),
     distanceUnit: distance_unit,
     exercises: exercises.map(exerciseForm),
+    ...(dated ? { extras: extrasForm(extras ?? NO_EXTRAS) } : {}),
   }));
 }
 
-export function newSession(kind: SessionKind, key: string, units: Units): SessionForm {
-  return { key, kind, name: '', distance: '', distanceUnit: units === 'imperial' ? 'mi' : 'km', exercises: [] };
+export function newSession(kind: SessionKind, key: string, units: Units, dated = false): SessionForm {
+  const extras = dated ? { extras: extrasForm(NO_EXTRAS) } : {};
+  return { key, kind, name: '', distance: '', distanceUnit: units === 'imperial' ? 'mi' : 'km', exercises: [], ...extras };
 }
 
 /** The session with `exercise` at the end, or as it was when it already has the most a session takes. */
@@ -105,7 +143,7 @@ export const DEFAULT_NAMES: Record<Exclude<SessionKind, 'activity'>, string> = {
 /** The day's sessions as typed, or the first reason they cannot be saved. */
 export function readPlanDay(form: PlanDayForm): { sessions: PlanSession[] } | { problem: string } {
   const sessions: PlanSession[] = [];
-  for (const { key, kind, name: typedName, distance: typedDistance, distanceUnit, exercises: typed } of form) {
+  for (const { key, kind, name: typedName, distance: typedDistance, distanceUnit, exercises: typed, extras: typedExtras } of form) {
     const name = typedName.trim() || (kind === 'activity' ? '' : DEFAULT_NAMES[kind]);
     if (name === '') return { problem: 'Name the activity.' };
 
@@ -118,9 +156,51 @@ export function readPlanDay(form: PlanDayForm): { sessions: PlanSession[] } | { 
       if (reps === 'unreadable') return { problem: `Check the reps for ${displayName(exercise.name)}.` };
       exercises.push({ exercise, sets, ...reps });
     }
-    sessions.push({ key, kind, name, distance, distance_unit: distanceUnit, exercises });
+    const extras = typedExtras && readExtras(typedExtras, kind);
+    if (extras && 'problem' in extras) return extras;
+    sessions.push({ key, kind, name, distance, distance_unit: distanceUnit, exercises, ...(extras ? { extras } : {}) });
   }
   return { sessions };
+}
+
+/** A typed whole number, null when blank. */
+function readCount(text: string, most: number): number | null | 'unreadable' {
+  if (text.trim() === '') return null;
+  const value = Number(text);
+  return Number.isInteger(value) && value >= 1 && value <= most ? value : 'unreadable';
+}
+
+/** "6:30", "6:30 am", "6 pm" or "18:30" as "06:30" or "18:30". Without am or pm it is the time as written. */
+export function readClock(text: string): string | null | 'unreadable' {
+  if (text.trim() === '') return null;
+  const match = /^(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?(?:m\.?)?$/i.exec(text.trim());
+  if (!match) return 'unreadable';
+  const [hour, minute, half] = [Number(match[1]), Number(match[2] ?? 0), match[3]?.toLowerCase()];
+  if (minute > 59 || (half ? hour < 1 || hour > 12 : hour > 23)) return 'unreadable';
+  const hours = half ? (hour % 12) + (half === 'p' ? 12 : 0) : hour;
+  return `${String(hours).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+function readExtras(typed: ExtrasForm, kind: SessionKind): SessionExtras | { problem: string } {
+  const isRun = kind === 'run';
+  const minutes = isRun ? readCount(typed.minutes, RACE_PLAN_LIMITS.minutes) : null;
+  if (minutes === 'unreadable') return { problem: 'Check the minutes.' };
+  // One end alone is both, in either order, as with reps.
+  const ends = isRun ? [typed.effortFrom, typed.effortTo].map((text) => readCount(text, 10)) : [];
+  if (ends.includes('unreadable')) return { problem: 'Effort goes from 1 to 10.' };
+  const efforts = ends.filter((end) => typeof end === 'number');
+  const start_time = readClock(typed.startTime);
+  if (start_time === 'unreadable') return { problem: 'Write the start time like 6:30 AM.' };
+  return {
+    ...typed.kept,
+    run_kind: isRun ? typed.runKind : null,
+    minutes,
+    effort_low: efforts.length > 0 ? Math.min(...efforts) : null,
+    effort_high: efforts.length > 0 ? Math.max(...efforts) : null,
+    steps: isRun ? typed.steps.trim() || null : null,
+    note: typed.note.trim() || null,
+    start_time,
+  };
 }
 
 /** A typed distance, with a decimal point or comma. Blank is null. */

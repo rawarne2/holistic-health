@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
-import type { PlanSession, Run } from '@hh/shared';
+import { NO_EXTRAS, type PlanSession, type Run } from '@hh/shared';
 
-import { changedValues, emptyRunForm, formFromRun, readRunForm, startOf, type RunForm } from './run-form';
+import { changedValues, emptyRunForm, formFromRun, offeredKind, readRunForm, startOf, type RunForm } from './run-form';
 
 const now = new Date(2027, 0, 7, 18, 46, 20); // a Thursday
 const form = (over: Partial<RunForm> = {}): RunForm => ({ ...emptyRunForm(null, 'mi'), ...over });
@@ -93,6 +93,19 @@ describe('a planned run', () => {
     expect(emptyRunForm(planned({}), 'mi')).toEqual({ ...emptyRunForm(null, 'mi'), distance: '5' });
     expect(emptyRunForm(planned({ distance: 8, distance_unit: 'km' }), 'mi').distance).toBe('4.97');
     expect(emptyRunForm(planned({ distance: null }), 'mi')).toEqual(emptyRunForm(null, 'mi'));
+  });
+});
+
+describe('a run of a dated plan', () => {
+  it('has its kind and minutes, and the kind is not called typed', () => {
+    const threshold = planned({ distance: null, extras: { ...NO_EXTRAS, run_kind: 'workout', minutes: 40 } });
+    const offered = emptyRunForm(threshold, 'mi');
+    expect(offered).toMatchObject({ distance: '', minutes: '40', kind: 'workout' });
+    const result = readRunForm({ ...offered, distance: '5' }, 'mi', null, null, now, offeredKind(threshold));
+    expect(result).toMatchObject({ ok: true, values: { kind: 'workout', seconds: 2400 }, edited: ['distance_m', 'seconds'] });
+    expect(readRunForm({ ...offered, distance: '5', kind: 'easy' }, 'mi', null, null, now, offeredKind(threshold))).toMatchObject({
+      edited: ['distance_m', 'seconds', 'kind'],
+    });
   });
 });
 

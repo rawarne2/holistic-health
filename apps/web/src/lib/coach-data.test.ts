@@ -239,7 +239,7 @@ describe("loadFacts", () => {
 
     expect(facts).toMatchObject({ today: "2026-12-23", weekday: "Wednesday", time: "21:15" });
     expect(facts.targets).toEqual({ kcal: 2350, protein_g: 160, carbs_g: 230, fat_g: 70, sex: "male" });
-    expect(facts.plan).toEqual({ versions: [], changes: [{ date: "2026-12-23", session_key: "push", moved_to: null }] });
+    expect(facts.plan).toEqual({ versions: [], changes: [{ date: "2026-12-23", session_key: "push", moved_to: null }], races: [] });
     expect(facts.days.map((d) => d.day)).toEqual([
       "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23",
     ]);

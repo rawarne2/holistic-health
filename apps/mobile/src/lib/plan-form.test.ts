@@ -1,4 +1,13 @@
-import { emptyWeek, PLAN_LIMITS, type Exercise, type PlanSession, type SetValues, type TrainingPlan } from '@hh/shared';
+import {
+  emptyWeek,
+  PLAN_LIMITS,
+  type Exercise,
+  type PlanSession,
+  type SetValues,
+  type TrainingPlan,
+  NO_EXTRAS,
+  type SessionExtras,
+} from '@hh/shared';
 import { describe, expect, it } from '@jest/globals';
 
 import {
@@ -10,6 +19,9 @@ import {
   todayText,
   weekdayFromParam,
   type SessionForm,
+  clockTime,
+  readClock,
+  type ExtrasForm,
 } from './plan-form';
 
 const exercise = (name: string, kind: Exercise['kind'] = 'weight_reps'): Exercise => ({
@@ -204,5 +216,46 @@ describe('weekdayFromParam', () => {
     for (const param of [undefined, '', '0', '8', '1.5', 'abc', ['1', '2']]) {
       expect(weekdayFromParam(param, '2026-12-23')).toBe(3);
     }
+  });
+});
+
+describe('a day of a dated plan', () => {
+  const extras: SessionExtras = { ...NO_EXTRAS, run_kind: 'workout', effort_low: 7, effort_high: 8, steps: 'Hard', reason: 'First one', note: 'Hat', start_time: '06:30' };
+  const run: PlanSession = { key: 't', kind: 'run', name: 'Threshold', distance: 5, distance_unit: 'mi', exercises: [], extras };
+  const readOne = (change: Partial<ExtrasForm>) => {
+    const [form] = formFromSessions([run], true);
+    return readPlanDay([{ ...form, extras: { ...form.extras!, ...change } }]);
+  };
+
+  it('comes back as it was when nothing is changed, also what the form does not show', () => {
+    expect(readOne({})).toEqual({ sessions: [run] });
+    const plain = { ...run, extras: undefined };
+    expect(readPlanDay(formFromSessions([plain], true))).toEqual({ sessions: [{ ...run, extras: NO_EXTRAS }] });
+    expect(readPlanDay(formFromSessions([plain]))).toEqual({ sessions: [{ key: 't', kind: 'run', name: 'Threshold', distance: 5, distance_unit: 'mi', exercises: [] }] });
+  });
+
+  it('reads one end of the effort as both, and either order', () => {
+    expect(readOne({ effortFrom: '', effortTo: '6' })).toMatchObject({ sessions: [{ extras: { effort_low: 6, effort_high: 6 } }] });
+    expect(readOne({ effortFrom: '8', effortTo: '5' })).toMatchObject({ sessions: [{ extras: { effort_low: 5, effort_high: 8 } }] });
+  });
+
+  it('says what cannot be read', () => {
+    expect(readOne({ minutes: '601' })).toEqual({ problem: 'Check the minutes.' });
+    expect(readOne({ effortFrom: '11' })).toEqual({ problem: 'Effort goes from 1 to 10.' });
+    expect(readOne({ startTime: 'dawn' })).toEqual({ problem: 'Write the start time like 6:30 AM.' });
+  });
+
+  it('keeps what is only for a run off another session', () => {
+    const [form] = formFromSessions([run], true);
+    expect(readPlanDay([{ ...form, kind: 'activity' }])).toMatchObject({ sessions: [{ distance: null, extras: { run_kind: null, minutes: null, effort_low: null, steps: null, note: 'Hat' } }] });
+  });
+
+  it.each([['6:30', '06:30'], ['6:30 am', '06:30'], ['6 PM', '18:00'], ['12 am', '00:00'], ['12:15p.m.', '12:15'], ['18:05', '18:05'], ['', null], ['13 pm', 'unreadable'], ['24:00', 'unreadable'], ['6:75', 'unreadable']])(
+    'reads the time %s',
+    (typed, time) => expect(readClock(typed)).toBe(time),
+  );
+
+  it('writes a time as a person would', () => {
+    expect(['00:00', '06:30', '12:05', '18:00'].map(clockTime)).toEqual(['12:00 AM', '6:30 AM', '12:05 PM', '6:00 PM']);
   });
 });

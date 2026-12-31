@@ -42,15 +42,19 @@ const USUAL_KIND: RunKind = 'easy';
 const distanceNumber = (meters: number, unit: DistanceUnit): string => distanceText(meters, unit).replace(` ${unit}`, '');
 const numberText = (value: number | null): string => (value === null ? '' : String(Math.round(value)));
 
-/** An empty form, with the distance of the run it is for when one is planned. */
+/** The kind a new run has until it is changed: the planned run's, when the plan says. */
+export const offeredKind = (planned: PlanSession | null): RunKind => planned?.extras?.run_kind ?? USUAL_KIND;
+
+/** An empty form, with the distance, the kind and the minutes of the run it is for, as far as they are planned. */
 export function emptyRunForm(planned: PlanSession | null, unit: DistanceUnit): RunForm {
+  const minutes = planned?.extras?.minutes ?? null;
   return {
     distance: planned?.distance ? distanceNumber(planned.distance * METERS_PER[planned.distance_unit], unit) : '',
     hours: '',
-    minutes: '',
+    minutes: minutes === null ? '' : String(minutes),
     seconds: '',
     startedAt: null,
-    kind: USUAL_KIND,
+    kind: offeredKind(planned),
     effort: null,
     avgHr: '',
     maxHr: '',
@@ -124,9 +128,9 @@ type Read = { ok: true; values: RunValues; edited: RunField[] } | { ok: false; p
 
 /**
  * The run a form describes, and which of its values were typed or changed by hand: an import leaves those alone.
- * `before` is the run being edited. A field whose text did not change keeps its value, which the text may only round.
+ * `offered` is the kind the form opened with; `before` is the run being edited. A field whose text did not change keeps its value, which the text may only round.
  */
-export function readRunForm(form: RunForm, unit: DistanceUnit, before: Run | null, day: Date | null, now: Date): Read {
+export function readRunForm(form: RunForm, unit: DistanceUnit, before: Run | null, day: Date | null, now: Date, offered: RunKind = USUAL_KIND): Read {
   const shown = before && formFromRun(before, unit);
   const same = (...fields: (keyof RunForm)[]): boolean => shown !== null && fields.every((field) => form[field] === shown[field]);
   const bad = (problem: string): Read => ({ ok: false, problem });
@@ -183,7 +187,7 @@ export function readRunForm(form: RunForm, unit: DistanceUnit, before: Run | nul
         started_at: startChanged,
         distance_m: true,
         seconds: true,
-        kind: values.kind !== USUAL_KIND,
+        kind: values.kind !== offered,
         effort: values.effort !== null,
         avg_hr: avg_hr !== null,
         max_hr: max_hr !== null,

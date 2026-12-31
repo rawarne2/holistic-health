@@ -23,7 +23,7 @@ import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { dayFromKey, dayKey, dayName, isSameDay } from '@/lib/day';
 import { planQuery } from '@/lib/plan';
-import { changedValues, emptyRunForm, formFromRun, readRunForm, startOf, type RunForm } from '@/lib/run-form';
+import { changedValues, emptyRunForm, formFromRun, offeredKind, readRunForm, startOf, type RunForm } from '@/lib/run-form';
 import { clockText } from '@/lib/run-text';
 import { addRun, changeRun, dayRunsQuery, newRunId, runQuery, RUNS_KEY } from '@/lib/runs';
 
@@ -126,7 +126,7 @@ function Editor({ before: loaded, planned: offered, day, unit }: EditorProps) {
 
   function saveNow() {
     if (saving.current) return;
-    const read = readRunForm(form, unit, before, day, new Date());
+    const read = readRunForm(form, unit, before, day, new Date(), offeredKind(planned));
     if (!read.ok) {
       setProblem(read.problem);
       AccessibilityInfo.announceForAccessibility(read.problem);
