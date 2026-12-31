@@ -105,7 +105,7 @@ export async function signedInUserId(): Promise<string> {
 
 /**
  * Stores a food's label photo privately at labels/<user id>/<food id>.jpg and records the path
- * on the food. Returns the path.
+ * on the food. Returns the path. Without that record nothing would ever delete the photo, so then it is not kept.
  */
 export async function saveLabelPhoto(foodId: string, jpegBase64: string): Promise<string> {
   const userId = await signedInUserId();
@@ -116,8 +116,12 @@ export async function saveLabelPhoto(foodId: string, jpegBase64: string): Promis
     .upload(path, base64ToBytes(jpegBase64), { contentType: 'image/jpeg', upsert: true });
   if (uploadError) throw new Error(uploadError.message);
 
-  const { error } = await supabase.from('foods').update({ label_photo_path: path }).eq('id', foodId);
-  if (error) throw new Error(error.message);
+  const { data, error } = await supabase.from('foods').update({ label_photo_path: path }).eq('id', foodId).select('id');
+  // No row: the food was deleted while the photo was uploading.
+  if (error || data.length === 0) {
+    await removeLabelPhoto(path);
+    throw new Error(error?.message ?? 'This food is no longer in your foods.');
+  }
   return path;
 }
 
