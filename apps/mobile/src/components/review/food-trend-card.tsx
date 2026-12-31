@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Chip } from '@/components/chip';
+import { LoadError } from '@/components/load-error';
 import { FoodTrendChartView } from '@/components/review/food-trend-chart';
 import { NotInQuietHours } from '@/components/review/not-in-quiet-hours';
 import { ThemedText } from '@/components/themed-text';
@@ -48,7 +49,7 @@ function Weeks({ newest, measure, onMeasure, open, onOpen }: WeeksProps) {
   const targets = useQuery(targetsQuery);
   const error = days.error ?? targets.error;
   if (!days.data || !targets.data) {
-    return error ? <ThemedText themeColor="danger">{error.message}</ThemedText> : <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
+    return error ? <LoadError message={error.message} /> : <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
   }
 
   const weeks = foodWeeks(withDayTargets(days.data, targets.data));

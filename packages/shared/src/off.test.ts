@@ -110,9 +110,11 @@ describe("nutrientsFromOffProduct", () => {
     for (const nothing of [null, undefined, {}, { nutriments: null }]) expect(nutrientsFromOffProduct(nothing)).toEqual({});
   });
 
-  it("believes a 0 only for what every US label prints", () => {
+  it("believes no 0: products have zeros for what their label prints, and for what it does not", () => {
     const zeros = Object.fromEntries(OFF_NUTRIENTS.map(({ off }) => [`${off}_100g`, 0]));
-    expect(from(zeros)).toEqual({ vitamin_d_mcg: 0, calcium_mg: 0, iron_mg: 0, potassium_mg: 0, cholesterol_mg: 0 });
+    expect(from(zeros)).toEqual({});
+    // Almond Breeze, 0041570054161: its label lists vitamin D.
+    expect(from({ "vitamin-d_100g": 0, cholesterol_100g: "0", calcium_100g: 0.1875 })).toEqual({ calcium_mg: 187.5 });
   });
 
   it("makes a value no food has unknown, such as milligrams entered as grams", () => {

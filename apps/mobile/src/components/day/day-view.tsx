@@ -257,7 +257,7 @@ export function DayView({ date, onChangeDate, showTodayExtras, beforeOpenFood, i
             totals={totals}
             target={targetForDay(targets.data ?? [], key)}
             onSetTargets={todayExtras && first.targetsLink && targets.isSuccess && targets.data.length === 0 ? () => router.push('/targets') : undefined}>
-            <NutrientsLink day={key} meals={visibleMeals} />
+            <NutrientsLink day={key} meals={visibleMeals} without={deletedId} />
           </TotalsCard>
 
           {pendingDelete ? (

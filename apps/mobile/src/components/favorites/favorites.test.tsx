@@ -243,6 +243,25 @@ describe('the Food tab', () => {
     expect(mockDb.meals).toHaveLength(1);
   });
 
+  it('asks again on the next visit for what could not be loaded, and not for what was', async () => {
+    mockDb.offline = true;
+    await open(<FoodScreen />);
+    await screen.wait(30_000); // until it stops trying by itself
+    expect(text()).toContain('Network request failed');
+    expect(labels()).not.toContain('Favorites');
+    await screen.focus(false);
+    mockDb.offline = false;
+    await screen.focus(true);
+    expect(text()).toContain('Oats');
+    expect(text()).toContain('Rice, Curry');
+    expect(labels()).toContain('Favorites');
+
+    mockDb.asked = [];
+    await screen.focus(false);
+    await screen.focus(true);
+    expect(mockDb.asked).toEqual([]);
+  });
+
   it('works without favorites in the database: no tab, no hearts, no error, and no asking again', async () => {
     mockDb.applied = false;
     await open(<FoodScreen />);

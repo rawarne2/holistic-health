@@ -34,12 +34,14 @@ function dayOf(day: string | undefined): Date {
 
 /** The vitamins and minerals of one day's food, next to the Daily Values. It only shows: no total is good or bad. */
 export default function NutrientsScreen() {
-  const { day } = useLocalSearchParams<{ day?: string }>();
+  // `without` is a meal deleted a moment ago, which the day's totals no longer count while it can be brought back.
+  const { day, without } = useLocalSearchParams<{ day?: string; without?: string }>();
   // Read once, so a screen open past midnight stays on its day.
   const [date] = useState(() => dayOf(day));
   const quiet = useQuietHours();
   const meals = useQuery(mealsQuery(date));
-  const foods = useQuery({ ...foodNutrientsQuery(meals.data ?? []), enabled: meals.isSuccess });
+  const counted = (meals.data ?? []).filter(({ id }) => id !== without);
+  const foods = useQuery({ ...foodNutrientsQuery(counted), enabled: meals.isSuccess });
   const error = meals.error ?? foods.error;
 
   return (
@@ -50,7 +52,7 @@ export default function NutrientsScreen() {
           // Only when opened by a link: what leads here is hidden then too.
           <ThemedText style={styles.content}>There&apos;s nothing to show here right now.</ThemedText>
         ) : quiet === false && meals.data && foods.data ? (
-          <Totals date={date} totals={dayMicronutrients(meals.data.flatMap((meal) => meal.meal_items), foods.data)} />
+          <Totals date={date} totals={dayMicronutrients(counted.flatMap((meal) => meal.meal_items), foods.data)} />
         ) : error ? (
           <View style={styles.content}>
             <ThemedText themeColor="danger">{error.message}</ThemedText>

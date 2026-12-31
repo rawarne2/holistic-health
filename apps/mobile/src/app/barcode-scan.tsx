@@ -125,7 +125,7 @@ export default function BarcodeScanScreen() {
             {status.state === 'unavailable' ? (
               <View style={styles.block}>
                 <ThemedText themeColor="danger">
-                  Couldn't reach Open Food Facts to look up {status.code}. Try again, or scan the label instead.
+                  Couldn't look up {status.code} right now. Try again later, or scan the label instead.
                 </ThemedText>
                 {/* The code is already normalized: 8 digits there is always EAN-8 (UPC-E was expanded). */}
                 <Button label="Try again" onPress={() => look(status.code, status.code.length === 8 ? 'ean8' : undefined)} />

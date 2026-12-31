@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { LoadError } from '@/components/load-error';
 import { NotInQuietHours } from '@/components/review/not-in-quiet-hours';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -38,7 +39,7 @@ function Weights({ today }: { today: string }) {
     return error ? (
       <ThemedView type="backgroundElement" style={styles.card}>
         <ThemedText type="heading">Body weight</ThemedText>
-        <ThemedText themeColor="danger">{error.message}</ThemedText>
+        <LoadError message={error.message} />
       </ThemedView>
     ) : null;
   }

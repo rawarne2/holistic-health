@@ -22,6 +22,7 @@ import { TRAY_BAR_HEIGHT, TrayBar, useTrayBarBottom } from '@/components/tray-ba
 import { WorkoutBar } from '@/components/workout/workout-bar';
 import { Spacing } from '@/constants/theme';
 import { newTrayKey, useTray } from '@/ctx/tray';
+import { useAskAgain } from '@/hooks/use-ask-again';
 import { useBarGrowth, useWorkoutBarSpace } from '@/hooks/use-bar-space';
 import { useFavorites } from '@/hooks/use-favorites';
 import { useTheme } from '@/hooks/use-theme';
@@ -94,6 +95,7 @@ export default function FoodScreen() {
       [],
     ),
   );
+  useFocusEffect(useAskAgain());
 
   /** Opens another screen, first dropping the keyboard and the search box's focus. */
   function go(href: Parameters<typeof router.push>[0]) {

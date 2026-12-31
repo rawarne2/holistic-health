@@ -3,6 +3,7 @@
 // sends nutrition numbers: this function fetches them, so no user can write numbers others see.
 import { withSupabase } from "@supabase/server";
 
+import { mayAsk, rememberMiss } from "./limit.ts";
 import { foodFromOffProduct, isNormalizedBarcode, isStoreBarcode, nutrientsFromOffProduct, OFF_FIELDS } from "./off.ts";
 
 const APP = "HolisticHealth/0.4";
@@ -36,19 +37,26 @@ export default {
       return reply("unavailable");
     }
 
+    const allowed = await mayAsk(ctx.supabaseAdmin, ctx.userClaims?.id, barcode);
+    if (allowed !== "ask") return reply(allowed);
+    const missed = async () => {
+      await rememberMiss(ctx.supabaseAdmin, barcode);
+      return reply("not_found");
+    };
+
     let product: unknown;
     try {
       const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode}?fields=${OFF_FIELDS}`, {
         headers: { "User-Agent": `${APP} (${contact})` },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (res.status === 404) return reply("not_found");
+      if (res.status === 404) return await missed();
       if (!res.ok) {
         console.warn(`Open Food Facts answered ${res.status} for ${barcode}`);
         return reply("unavailable"); // 429 rate limit, 503 overload, ...
       }
       const json = await res.json();
-      if (json?.status !== 1) return reply("not_found");
+      if (json?.status !== 1) return await missed();
       product = json.product;
     } catch (error) {
       console.warn(`Open Food Facts lookup failed for ${barcode}: ${error}`);
@@ -56,7 +64,7 @@ export default {
     }
 
     const mapped = foodFromOffProduct(barcode, product);
-    if (!mapped) return reply("not_found");
+    if (!mapped) return await missed();
 
     // Shared rows need the admin client: row-level security only lets users insert foods they own.
     const admin = ctx.supabaseAdmin;

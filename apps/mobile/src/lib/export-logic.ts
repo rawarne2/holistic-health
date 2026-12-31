@@ -233,7 +233,10 @@ export const EXPORT_SECTIONS: readonly ExportSection[] = [
 ];
 
 /** Tables that are not exported, each with the reason. */
-export const LEFT_OUT: Readonly<Record<string, string>> = {};
+export const LEFT_OUT: Readonly<Record<string, string>> = {
+  barcode_lookups: 'Only the times of your barcode lookups of about the last day, to limit how many there are. Not which barcodes. The app cannot read it.',
+  barcode_misses: 'Barcodes that Open Food Facts did not know. Nothing in it says who looked them up.',
+};
 
 /**
  * What each fixed reply of the coach is about. The export has these and not the marks in the database, which would
@@ -315,7 +318,7 @@ export function exportJson({ account, rows, now }: { account: Row; rows: Record<
     sortedBy(rows[section.table] ?? [], section.sort).map((row) => shapeRow(section, row)),
   ]);
   const about = {
-    what: 'Everything Holistic Health keeps in your account, except the pictures of nutrition labels and your password.',
+    what: 'Everything Holistic Health keeps in your account, except the pictures of nutrition labels, your password and the times of your latest barcode lookups.',
     made_at: localStamp(now.toISOString()),
     time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     times: 'Times are in the time zone of the phone that made this file. Days are the days you logged them on.',

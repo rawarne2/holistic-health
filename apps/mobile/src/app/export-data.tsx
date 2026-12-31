@@ -76,7 +76,7 @@ export default function ExportDataScreen() {
               <ThemedText key={what}>{what}</ThemedText>
             ))}
             <ThemedText type="small" themeColor="textSecondary">
-              Not in it: pictures of nutrition labels, your password, and a meal or workout you have not saved yet.
+              Not in it: pictures of nutrition labels, your password, the times of your latest barcode lookups, and a meal or workout you have not saved yet.
             </ThemedText>
           </ThemedView>
           <ThemedText>
