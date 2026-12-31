@@ -49,7 +49,8 @@ const asFood = (id: string, values: FoodValues, kept: Pick<Food, 'source' | 'lab
 });
 
 /**
- * Creates a food of your own. All of it is saved or none, so trying again after an error never makes a second one.
+ * Creates a food of your own. All of it is saved or none, so trying again after a refusal does not make a second one.
+ * Only when the answer is lost on the way does it: the food is there, and can be deleted in Your foods.
  * `nutrientsKept` is false when only its vitamins and minerals could not be saved, so the screen can say so.
  */
 export async function createFood(input: NewFood): Promise<{ food: Food; nutrientsKept: boolean }> {
