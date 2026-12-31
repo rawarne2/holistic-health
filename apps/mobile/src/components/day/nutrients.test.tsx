@@ -1,17 +1,20 @@
-import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
-import { render, text, type Screen } from '@/test/render';
+import { button, render, text, type Screen } from '@/test/render';
 
 import type { Meal } from '@/lib/meals';
 
 let mockQuiet = false;
 jest.mock('@/lib/quiet-hours', () => ({ inQuietHours: async () => mockQuiet }));
+/** While set, no table answers. */
+let mockWaiting: Promise<void> | null = null;
 /** What each table answers. */
 let mockTables: Record<string, { data: unknown[] | null; error: { message: string; code: string } | null }> = {};
 jest.mock('@/lib/supabase', () => {
   const query = (table: string) => {
-    const answer = Promise.resolve().then(() => mockTables[table]);
+    const answer = Promise.resolve(mockWaiting).then(() => mockTables[table]);
     const chain = { select: () => chain, in: () => chain, gte: () => chain, lt: () => chain, order: () => chain, then: answer.then.bind(answer) };
     return chain;
   };
@@ -49,6 +52,7 @@ const open = async (element: React.ReactElement) => {
 };
 beforeEach(() => {
   mockQuiet = false;
+  mockWaiting = null;
   mockTables = {
     meal_logs: { data: MEALS, error: null },
     foods: { data: [food('egg'), food('bar', { fiber_g_per_100: 10 })], error: null },
@@ -83,6 +87,65 @@ it.each([
   mockTables.food_nutrients = answer;
   await open(link);
   expect(text()).toBe('');
+});
+
+describe('when the day changes under it', () => {
+  const more = [{ ...MEALS[0]!, id: 'later', meal_items: [item('egg', 200), item('new', 100)] }] as Meal[];
+  function Day() {
+    const [shown, setShown] = useState({ day: '2026-12-30', meals: MEALS });
+    return (
+      <>
+        <button aria-label="Log a food" onClick={() => setShown({ day: '2026-12-30', meals: more })} />
+        <button aria-label="Day before" onClick={() => setShown({ day: '2026-12-29', meals: more })} />
+        <NutrientsLink {...shown} />
+      </>
+    );
+  }
+  /** Holds back every answer until the function it returns is called. */
+  const hold = () => {
+    let answer = () => {};
+    mockWaiting = new Promise((resolve) => (answer = resolve));
+    return answer;
+  };
+
+  it('stays in place while a newly logged food loads', async () => {
+    await open(<Day />);
+    const answer = hold();
+    await screen.press(button('Log a food'));
+    expect(text()).toBe(LINK);
+    answer();
+    await screen.wait(1);
+    expect(text()).toBe(LINK);
+  });
+
+  it('goes once the new answer is that there are none', async () => {
+    await open(<Day />);
+    const answer = hold();
+    mockTables.food_nutrients = { data: [], error: null };
+    await screen.press(button('Log a food'));
+    expect(text()).toBe(LINK);
+    answer();
+    await screen.wait(1);
+    expect(text()).toBe('');
+  });
+
+  it('does not show for another day until that day is known', async () => {
+    await open(<Day />);
+    const answer = hold();
+    await screen.press(button('Day before'));
+    expect(text()).toBe('');
+    answer();
+    await screen.wait(1);
+    expect(text()).toBe(LINK);
+  });
+
+  it('stays away in the quiet hours', async () => {
+    mockQuiet = true;
+    await open(<Day />);
+    hold();
+    await screen.press(button('Log a food'));
+    expect(text()).toBe('');
+  });
 });
 
 it('shows totals, says which are incomplete, and names what is unknown instead of showing 0', async () => {
