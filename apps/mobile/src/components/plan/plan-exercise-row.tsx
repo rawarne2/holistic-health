@@ -1,5 +1,6 @@
 import { PLAN_LIMITS } from '@hh/shared';
-import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { IconButton } from '@/components/icon-button';
 import { NumberField } from '@/components/targets/number-field';
@@ -23,9 +24,17 @@ export function PlanExerciseRow({ planned, onChange, onRemove }: Props) {
   return (
     <View style={[styles.row, { borderTopColor: theme.separator }]}>
       <View style={styles.header}>
-        <ThemedText type="smallBold" style={styles.name}>
-          {name}
-        </ThemedText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={name}
+          accessibilityHint="Shows the muscles, equipment and steps"
+          hitSlop={Spacing.two}
+          onPress={() => router.navigate({ pathname: '/exercise', params: { id: exercise.id } })}
+          style={({ pressed }) => [styles.name, pressed ? styles.pressed : null]}>
+          <ThemedText type="smallBold" themeColor="accent">
+            {name}
+          </ThemedText>
+        </Pressable>
         <IconButton icon={{ ios: 'trash', android: 'delete', web: 'delete' }} label={`Remove ${name}`} onPress={onRemove} />
       </View>
       <View style={styles.fields}>
@@ -86,6 +95,7 @@ const styles = StyleSheet.create({
   row: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.three, gap: Spacing.two },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   name: { flex: 1 },
+  pressed: { opacity: 0.5 },
   fields: { flexDirection: 'row', gap: Spacing.three },
   sets: { gap: Spacing.one },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 50 },

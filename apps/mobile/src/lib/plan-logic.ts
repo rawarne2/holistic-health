@@ -1,13 +1,17 @@
 import {
+  plannedSetsText,
   sessionsForDay,
   sessionSummary,
   type DaySession,
+  type ExerciseKind,
   type LoggedForPlan,
   type PlanChange,
+  type PlannedSets,
   type PlanSession,
   type TrainingPlan,
 } from '@hh/shared';
 
+import { displayName } from '@/lib/exercise-name';
 import type { LoggedWorkout } from '@/lib/workouts';
 
 /** A week as `save_training_plan` takes it: every session in order, with its weekday (1 is Monday). */
@@ -31,6 +35,24 @@ export const loggedForPlan = ({ name, exercises }: LoggedWorkout): LoggedForPlan
 export function sessionDetail(session: PlanSession): string {
   if (session.kind === 'rest') return '';
   return sessionSummary({ ...session, name: '' }).replace(' · ', '');
+}
+
+/** `plannedSetsText` in words, for VoiceOver: "3 sets of 8 to 12 reps". */
+export function spokenSets(plan: PlannedSets, kind: ExerciseKind): string {
+  const sets = `${plan.sets} ${plan.sets === 1 ? 'set' : 'sets'}`;
+  const [, reps] = plannedSetsText(plan, kind).split(' x ');
+  return reps ? `${sets} of ${reps} ${reps === '1' ? 'rep' : 'reps'}` : sets;
+}
+
+/** Exercises a week's row names before it counts the rest. */
+const NAMED = 4;
+
+/** "Bench press, Dip", or "Bench press, Dip, Fly, Push-up and 3 more". Empty without exercises. */
+export function exerciseNames({ exercises }: PlanSession): string {
+  const names = exercises.map(({ exercise }) => displayName(exercise.name));
+  // One more than that is simply named.
+  if (names.length <= NAMED + 1) return names.join(', ');
+  return `${names.slice(0, NAMED).join(', ')} and ${names.length - NAMED} more`;
 }
 
 /** Which session a one-off change is for: the day it was planned for, and its key. */

@@ -1,6 +1,18 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { EQUIPMENT_KINDS, equipmentValues } from './equipment';
+import { EQUIPMENT_KINDS, equipmentLabel, equipmentValues } from './equipment';
+
+describe('equipmentLabel', () => {
+  it('says a library value as a person would', () => {
+    expect(['barbell', 'smith machine', 'body weight', 'weighted', 'assisted'].map(equipmentLabel)).toEqual([
+      'Barbell',
+      'Smith machine',
+      'Bodyweight',
+      'Weighted vest or belt',
+      'Assisted machine',
+    ]);
+  });
+});
 
 describe('equipmentValues', () => {
   it('sends no filter for Any', () => {
