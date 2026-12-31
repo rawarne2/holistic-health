@@ -115,7 +115,10 @@ export default function PrivacyPage() {
             We keep your data for as long as you have an account. Only the times of barcode lookups go sooner: once they are 24
             hours old, the next such lookup by anyone removes them.
           </li>
-          <li>You can delete single meals, workouts and body weights, and clear the chat with the coach, in the app.</li>
+          <li>
+            You can delete single meals, workouts and body weights, and foods you added with their label photos, and clear the
+            chat with the coach, in the app.
+          </li>
           <li>
             To have your account and everything in it deleted, write to <Blank>contact email</Blank>. It cannot be brought back.
           </li>

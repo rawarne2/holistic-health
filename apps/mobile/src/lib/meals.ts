@@ -73,8 +73,12 @@ export class DbError extends Error {
 /** `save_meal` raises P0002 when the meal being edited no longer exists (or is not yours). */
 export const isMealNotFound = (error: unknown): boolean => error instanceof DbError && error.code === 'P0002';
 
-/** What the database answers when an item points at a food that is not there: its policy, or its foreign key. */
-const FOOD_REFUSED = ['42501', '23503'];
+/**
+ * Whether the database refused an item, as it does for a food that is not there: by its policy, or its foreign key. The
+ * same codes come without the table's name when a sign-in lapsed for a moment, and then no food at all can be seen.
+ */
+const isItemRefused = ({ code, message }: { code: string; message: string }): boolean =>
+  ['42501', '23503'].includes(code) && message.includes('"meal_items"');
 
 /**
  * The items without their ties to foods that were deleted since they were added, here or on another phone. They carry
@@ -104,7 +108,7 @@ export async function saveMeal(input: {
     });
   const rows = mealItemRows(input.items);
   let { data, error } = await save(rows);
-  if (error && FOOD_REFUSED.includes(error.code)) {
+  if (error && isItemRefused(error)) {
     const without = await withoutDeletedFoods(rows);
     if (without) ({ data, error } = await save(without));
   }

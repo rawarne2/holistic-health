@@ -94,7 +94,8 @@ export function FoodEditor({ food, onClose, onSaved, onDeleted }: Props) {
   }
 
   return (
-    <Frame label="Cancel" onClose={onClose}>
+    // Not while it saves: the portion sheet would go on with the numbers from before.
+    <Frame label="Cancel" onClose={() => (save.isPending ? undefined : onClose())}>
       <ThemedText type="subtitle">Edit food</ThemedText>
       <ThemedText themeColor="textSecondary">
         Meals you already logged keep their calories and macros. Vitamins and minerals on past days follow what you change here.

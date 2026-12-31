@@ -55,7 +55,7 @@ beforeEach(() => {
   mockSave.mockReset().mockImplementation(({ p_items }) =>
     p_items.every(({ food_id }) => food_id === null || mockFoods.has(food_id))
       ? { data: 'meal-1', error: null }
-      : { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } },
+      : { data: null, error: { message: 'new row violates row-level security policy for table "meal_items"', code: '42501' } },
   );
 });
 
@@ -70,6 +70,14 @@ it('logs what was in the tray with its own numbers when its food was deleted sin
 
 it('does not try again when every food is there', async () => {
   mockSave.mockReturnValue({ data: null, error: { message: 'permission denied', code: '42501' } });
+  await expect(save('kept')).rejects.toThrow('permission denied');
+  expect(mockSave).toHaveBeenCalledTimes(1);
+});
+
+it('keeps every tie when the save was refused for another reason, such as a sign-in that lapsed for a moment', async () => {
+  // Without a sign-in no food can be seen, not even a shared one, and nothing says so.
+  mockFoods.clear();
+  mockSave.mockReturnValueOnce({ data: null, error: { message: 'permission denied for function save_meal', code: '42501' } }).mockReturnValue({ data: 'meal-1', error: null });
   await expect(save('kept')).rejects.toThrow('permission denied');
   expect(mockSave).toHaveBeenCalledTimes(1);
 });

@@ -6,10 +6,11 @@ type Answer = { data: unknown; error: { message: string; code: string } | null }
 const mockRpc = jest.fn<(name: string, args: Record<string, unknown>) => Answer>();
 const mockInsert = jest.fn<(table: string, row: Record<string, unknown>) => Answer>();
 const mockDelete = jest.fn<(table: string, id: string) => Answer>();
+let mockSession: { user: { id: string } } | null = null;
 const mockRemove = jest.fn<(paths: string[]) => { error: { message: string } | null }>();
 jest.mock('@/lib/supabase', () => ({
   supabase: {
-    auth: { getSession: async () => ({ data: { session: { user: { id: 'me' } } } }) },
+    auth: { getSession: async () => ({ data: { session: mockSession } }) },
     rpc: async (name: string, args: Record<string, unknown>) => mockRpc(name, args),
     from: (table: string) => ({
       insert: (row: Record<string, unknown>) => {
@@ -43,6 +44,7 @@ const NOT_THERE = fails('Could not find the function', 'PGRST202');
 const rowsIn = (table: string) => mockInsert.mock.calls.filter(([name]) => name === table).map(([, row]) => row);
 
 beforeEach(() => {
+  mockSession = { user: { id: 'me' } };
   mockRpc.mockReset().mockReturnValue({ data: 'food-1', error: null });
   mockInsert.mockReset().mockReturnValue({ data: { id: 'food-1' }, error: null });
   mockDelete.mockReset().mockReturnValue({ data: null, error: null });
@@ -134,6 +136,13 @@ describe('deleteFood', () => {
   it('keeps the photo when the food could not be deleted', async () => {
     mockDelete.mockReturnValue(fails('offline'));
     await expect(deleteFood(food)).rejects.toThrow('offline');
+    expect(mockRemove).not.toHaveBeenCalled();
+  });
+
+  it('deletes nothing without a sign-in, when the database would find no food and not say why', async () => {
+    mockSession = null;
+    await expect(deleteFood(food)).rejects.toThrow('Please sign in again.');
+    expect(mockDelete).not.toHaveBeenCalled();
     expect(mockRemove).not.toHaveBeenCalled();
   });
 
