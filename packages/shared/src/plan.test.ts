@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Exercise, ExerciseKind } from "./exercise";
 import {
   addDaysToKey,
+  closedBy,
   currentWeek,
   emptyWeek,
   moveDays,
@@ -172,11 +173,49 @@ describe("openSessions", () => {
   const lifted = (name: string | null = null): LoggedForPlan => ({ name, cardioOnly: false });
   const ran = (name: string | null = null): LoggedForPlan => ({ name, cardioOnly: true });
 
-  it("closes a single session with any logged workout, rest included", () => {
-    for (const only of [lift, run, own(yoga, day), own(rest, day)]) {
-      expect(openSessions([only], [lifted("Core")])).toEqual([]);
-      expect(openSessions([only], [ran()])).toEqual([]);
-    }
+  const jogged = (miles: number): LoggedForPlan => ({ name: null, cardioOnly: false, run: { meters: miles * 1609.344 } });
+
+  it("keeps a run and a lift apart, also as the only session", () => {
+    expect(openSessions([lift], [jogged(3)])).toEqual([lift]);
+    expect(openSessions([lift], [ran()])).toEqual([lift]);
+    expect(openSessions([run], [lifted()])).toEqual([run]);
+    expect(openSessions([run], [jogged(1)])).toEqual([]); // whatever the distance
+    expect(openSessions([run], [ran()])).toEqual([]);
+    expect(openSessions([run, lift], [jogged(5)])).toEqual([lift]);
+  });
+
+  it("lets anything logged end a rest day", () => {
+    for (const one of [lifted(), ran(), jogged(3)]) expect(openSessions([own(rest, day)], [one])).toEqual([]);
+    expect(openSessions([own(rest, day)], [])).toEqual([own(rest, day)]);
+  });
+
+  it("closes an activity with a run only when no run is planned", () => {
+    const flow = own(yoga, day);
+    expect(openSessions([flow], [jogged(3)])).toEqual([]);
+    expect(openSessions([run, flow], [jogged(5), jogged(3)])).toEqual([flow]);
+  });
+
+  it("gives each of two planned runs the nearest distance", () => {
+    const short = own(session("s", "Shakeout", { kind: "run", distance: 2 }), day);
+    expect(closedBy([run, short], [jogged(2.2), jogged(5)])).toEqual([short, run]);
+    expect(openSessions([run, short], [jogged(2.2)])).toEqual([run]);
+  });
+
+  it("compares a distance planned in kilometers, and takes a run without a distance last", () => {
+    const tenK = own(session("k", "10K", { kind: "run", distance: 10, distance_unit: "km" }), day);
+    const free = own(session("f", "Free run", { kind: "run" }), day);
+    expect(closedBy([run, tenK], [jogged(6.2)])).toEqual([tenK]);
+    expect(closedBy([free, run], [jogged(1), jogged(9)])).toEqual([run, free]);
+  });
+
+  it("does not close a run by name with a lift", () => {
+    expect(openSessions([run], [lifted("Easy run")])).toEqual([run]);
+    expect(openSessions([run], [ran("Easy run")])).toEqual([]);
+  });
+
+  it("says which session each entry closed, in the order logged", () => {
+    expect(closedBy([lift, run], [lifted(), jogged(3), lifted()])).toEqual([lift, run, null]);
+    expect(closedBy([own(rest, day)], [jogged(3)])).toEqual([null]);
   });
 
   it("closes nothing when nothing is logged", () => {

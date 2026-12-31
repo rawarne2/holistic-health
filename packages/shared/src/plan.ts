@@ -1,4 +1,5 @@
 import type { Exercise } from "./exercise";
+import { METERS_PER } from "./runs";
 import { targetForDay } from "./targets";
 import type { DistanceUnit, PlannedSets, SetValues } from "./workout";
 
@@ -74,28 +75,56 @@ export function sessionsForDay(plan: TrainingPlan, day: string): { sessions: Day
   return { sessions: [...sessions.filter((s) => s.session.kind !== "rest"), ...arrived], away };
 }
 
-export type LoggedForPlan = { name: string | null; cardioOnly: boolean };
+/** Something logged on a day, as the plan sees it. `run` is set for a run from the run log. */
+export type LoggedForPlan = { name: string | null; cardioOnly: boolean; run?: { meters: number } };
 
 const sameName = (a: string | null, b: string): boolean => a?.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** The day's sessions that no logged workout closes yet, in order. `logged` is in start order. */
-export function openSessions(sessions: DaySession[], logged: LoggedForPlan[]): DaySession[] {
-  if (sessions.length <= 1) return logged.length > 0 ? [] : sessions;
-  let open = sessions;
-  let unused = logged;
-  /** Each unused workout closes the first open session it matches, if any. */
-  const pass = (matches: (session: PlanSession, workout: LoggedForPlan) => boolean): void => {
-    unused = unused.filter((workout) => {
-      const closed = open.find(({ session }) => matches(session, workout));
-      if (!closed) return true;
-      open = open.filter((s) => s !== closed);
-      return false;
+const plannedMeters = ({ distance, distance_unit }: PlanSession): number | null =>
+  distance === null ? null : distance * METERS_PER[distance_unit];
+
+/**
+ * The session each logged entry closes, or null for one that closes none. An entry closes one session at most, and a
+ * session is closed once. A run and a lift never stand in for each other. Rest is never closed: see `openSessions`.
+ */
+export function closedBy(sessions: DaySession[], logged: LoggedForPlan[]): (DaySession | null)[] {
+  const closed: (DaySession | null)[] = logged.map(() => null);
+  const isOpen = (session: DaySession): boolean => !closed.includes(session);
+  const plannedRuns = sessions.filter(({ session }) => session.kind === "run");
+
+  // Each run and planned run, the nearest distances first; a planned run without a distance comes last.
+  const pairs = logged.flatMap(({ run }, index) =>
+    run
+      ? plannedRuns.map((planned) => {
+          const meters = plannedMeters(planned.session);
+          return { index, planned, off: meters === null ? Infinity : Math.abs(meters - run.meters) };
+        })
+      : [],
+  );
+  // Compared rather than subtracted: Infinity less Infinity is not a number.
+  for (const { index, planned } of pairs.sort((a, b) => (a.off === b.off ? 0 : a.off < b.off ? -1 : 1))) {
+    if (closed[index] === null && isOpen(planned)) closed[index] = planned;
+  }
+
+  /** Each entry that has closed nothing yet closes the first open session it matches, if any. */
+  const pass = (matches: (session: PlanSession, entry: LoggedForPlan) => boolean): void =>
+    logged.forEach((entry, index) => {
+      closed[index] ??= sessions.find((planned) => isOpen(planned) && matches(planned.session, entry)) ?? null;
     });
-  };
-  pass((session, workout) => sameName(workout.name, session.name));
-  pass((session, workout) => session.kind === (workout.cardioOnly ? "run" : "workout"));
-  pass((session) => session.kind === "activity");
-  return open;
+  if (plannedRuns.length === 0) pass(({ kind }, { run }) => run !== undefined && kind === "activity");
+  pass(
+    ({ kind, name }, entry) =>
+      !entry.run && kind !== "rest" && (kind !== "run" || entry.cardioOnly) && sameName(entry.name, name),
+  );
+  pass(({ kind }, { run, cardioOnly }) => !run && kind === (cardioOnly ? "run" : "workout"));
+  pass(({ kind }, { run }) => !run && kind === "activity");
+  return closed;
+}
+
+/** The day's sessions that nothing logged closes yet, in order. Rest is open only while nothing at all is logged. */
+export function openSessions(sessions: DaySession[], logged: LoggedForPlan[]): DaySession[] {
+  const closed = closedBy(sessions, logged);
+  return sessions.filter((planned) => (planned.session.kind === "rest" ? logged.length === 0 : !closed.includes(planned)));
 }
 
 /** The days a session can move to from `today`: after today, before it comes round again. */
