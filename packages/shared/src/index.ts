@@ -13,6 +13,7 @@ export * from "./modify";
 export * from "./muscles";
 export * from "./plan";
 export * from "./plan-rows";
+export * from "./race-plan";
 export * from "./runs";
 export * from "./run-import";
 export * from "./portion-label";

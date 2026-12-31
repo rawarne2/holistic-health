@@ -1,4 +1,5 @@
 import type { Exercise } from "./exercise";
+import { racePlanOn, type RacePlan, type SessionExtras } from "./race-plan";
 import { METERS_PER } from "./runs";
 import { targetForDay } from "./targets";
 import type { DistanceUnit, PlannedSets, SetValues } from "./workout";
@@ -17,6 +18,8 @@ export type PlanSession = {
   distance: number | null;
   distance_unit: DistanceUnit;
   exercises: PlanExercise[];
+  /** Only a session of a dated plan has them. */
+  extras?: SessionExtras;
 };
 
 /** One version of the week. `days[0]` is Monday; each day lists its sessions in order. */
@@ -25,7 +28,8 @@ export type PlanVersion = { effective_from: string; days: PlanSession[][] };
 /** A one-off change to the session planned for `date`: moved to another day, or skipped (`moved_to` null). */
 export type PlanChange = { date: string; session_key: string; moved_to: string | null };
 
-export type TrainingPlan = { versions: PlanVersion[]; changes: PlanChange[] };
+/** The weekly plan's versions, the one-off changes, and the dated plans, which come first on their own days. */
+export type TrainingPlan = { versions: PlanVersion[]; changes: PlanChange[]; races?: RacePlan[] };
 
 export const emptyWeek = (): PlanSession[][] => Array.from({ length: 7 }, () => []);
 
@@ -48,8 +52,12 @@ export function addDaysToKey(day: string, days: number): string {
 export type DaySession = { session: PlanSession; plannedFor: string };
 
 /** The sessions the plan has on `day`, before any one-off change. */
-const plannedOn = (plan: TrainingPlan, day: string): PlanSession[] =>
-  targetForDay(plan.versions, day)?.days[weekdayOf(day) - 1] ?? [];
+function plannedOn(plan: TrainingPlan, day: string): PlanSession[] {
+  const race = racePlanOn(plan, day);
+  // A dated plan with nothing on a day means nothing, not the weekly plan's.
+  if (race) return race.days[day] ?? [];
+  return targetForDay(plan.versions, day)?.days[weekdayOf(day) - 1] ?? [];
+}
 
 /** A session the plan has on a day that was then moved to `movedTo`, or skipped (null). */
 export type AwaySession = { session: PlanSession; movedTo: string | null };
@@ -179,11 +187,12 @@ export function planFromWorkout(exercises: { exercise: Exercise; sets: SetValues
   });
 }
 
-/** "Push day · 5 exercises", "Easy run · 5 mi", "Yoga", "Rest day". */
+/** "Push day · 5 exercises", "Easy run · 5 mi", "Easy run · 40 min", "Yoga", "Rest day". */
 export function sessionSummary(session: PlanSession): string {
-  const { kind, name, distance, distance_unit, exercises } = session;
+  const { kind, name, distance, distance_unit, exercises, extras } = session;
   if (kind === "rest") return "Rest day";
   if (kind === "run" && distance !== null) return `${name} · ${Math.round(distance * 100) / 100} ${distance_unit}`;
+  if (kind === "run" && extras?.minutes) return `${name} · ${extras.minutes} min`;
   if (kind === "workout" && exercises.length > 0) {
     return `${name} · ${exercises.length} ${exercises.length === 1 ? "exercise" : "exercises"}`;
   }
