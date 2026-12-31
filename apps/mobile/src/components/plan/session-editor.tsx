@@ -5,6 +5,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { IconButton } from '@/components/icon-button';
+import { ExtrasEditor } from '@/components/plan/extras-editor';
 import { PlanExerciseRow } from '@/components/plan/plan-exercise-row';
 import { NumberField } from '@/components/targets/number-field';
 import { ThemedText } from '@/components/themed-text';
@@ -88,6 +89,13 @@ export function SessionEditor({ session, onChange, onRemove, onAddExercise }: Pr
             ))}
           </View>
         </View>
+      ) : null}
+      {session.extras && kind !== 'rest' ? (
+        <ExtrasEditor
+          kind={kind}
+          extras={session.extras}
+          onChange={(change) => onChange((current) => (current.extras ? { ...current, extras: { ...current.extras, ...change } } : current))}
+        />
       ) : null}
       {kind === 'workout' ? <Exercises session={session} onChange={onChange} onAddExercise={onAddExercise} /> : null}
     </ThemedView>

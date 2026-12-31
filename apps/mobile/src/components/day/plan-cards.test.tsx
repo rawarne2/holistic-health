@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { emptyWeek, type LoggedForPlan, type PlanSession, type TrainingPlan } from '@hh/shared';
+import { emptyWeek, NO_EXTRAS, type LoggedForPlan, type PlanSession, type TrainingPlan } from '@hh/shared';
 import { QueryClient } from '@tanstack/react-query';
 
 import { button, render, text, type Screen } from '@/test/render';
@@ -63,6 +63,15 @@ describe('PlanCards', () => {
     await screen.close();
     await open(true, easyRun, [{ name: null, cardioOnly: false, run: { meters: 3000 } }]);
     expect(text()).toBe('');
+  });
+
+  it('shows what a dated plan says about a run, and only what is there', async () => {
+    const extras = { ...NO_EXTRAS, effort_low: 7, effort_high: 8, steps: '3 x 5 min hard', reason: 'First hard run', start_time: '06:30' };
+    await open(true, { ...easyRun, extras });
+    expect(text()).toBe('Easy run5 mi6:30 AM · Effort 7 to 8 of 103 x 5 min hardWhy: First hard run');
+    await screen.close();
+    await open(true, { ...easyRun, extras: NO_EXTRAS });
+    expect(text()).toBe('Easy run5 mi');
   });
 
   it('keeps leg day open after a run', async () => {

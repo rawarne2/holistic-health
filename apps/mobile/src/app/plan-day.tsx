@@ -1,9 +1,11 @@
 import {
   currentWeek,
   PLAN_LIMITS,
+  racePlanOn,
   versionsAfterSave,
   weekWithDay,
-  type PlanVersion,
+  type PlanSession,
+  type RacePlan,
   type SessionKind,
   type TrainingPlan,
 } from '@hh/shared';
@@ -19,7 +21,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { newWorkoutKey } from '@/ctx/workout';
-import { dayKey } from '@/lib/day';
+import { dayFromKey, dayKey, dayName } from '@/lib/day';
 import { planQuery, savePlan } from '@/lib/plan';
 import {
   addExercise,
@@ -32,29 +34,73 @@ import {
   type SessionForm,
 } from '@/lib/plan-form';
 import { registerPlanPicker } from '@/lib/plan-picker';
+import { saveRacePlanDay } from '@/lib/race-plan';
 import { unitsQuery, type Units } from '@/lib/targets';
 
-/** Edits one weekday of the repeating week. */
+/** What the editor works on: how the day is called, what is on it, and how it is saved. */
+type Source = {
+  title: string;
+  sessions: PlanSession[];
+  /** A day of a dated plan, whose sessions hold more. */
+  dated: boolean;
+  save: (sessions: PlanSession[]) => Promise<void>;
+  /** The plan with the day saved, to show at once. */
+  apply: (plan: TrainingPlan, sessions: PlanSession[]) => TrainingPlan;
+};
+
+/** One weekday of the repeating week. Saved from the day it is then, which may be after midnight. */
+function weekdaySource(plan: TrainingPlan, weekday: number): Source {
+  const version = (sessions: PlanSession[]) => ({ effective_from: dayKey(new Date()), days: weekWithDay(plan, weekday, sessions) });
+  return {
+    title: WEEKDAY_NAMES[weekday - 1],
+    sessions: currentWeek(plan)[weekday - 1],
+    dated: false,
+    save: (sessions) => savePlan(version(sessions)),
+    apply: (current, sessions) => ({ ...current, versions: versionsAfterSave(current.versions, version(sessions)) }),
+  };
+}
+
+/** One date of a dated plan. */
+function dateSource(race: RacePlan, date: string): Source {
+  return {
+    title: dayName(dayFromKey(date)),
+    sessions: race.days[date] ?? [],
+    dated: true,
+    save: (sessions) => saveRacePlanDay(race.id, date, sessions),
+    apply: (current, sessions) => ({
+      ...current,
+      races: current.races?.map((one) => (one.id === race.id ? { ...one, days: { ...one.days, [date]: sessions } } : one)),
+    }),
+  };
+}
+
+/** Edits one weekday of the repeating week, or with `date` that day of the dated plan. */
 export default function PlanDayScreen() {
-  const params = useLocalSearchParams<{ weekday?: string }>();
+  const params = useLocalSearchParams<{ weekday?: string; date?: string }>();
   // Read once, so a screen open past midnight stays on its day.
   const [weekday] = useState(() => weekdayFromParam(params.weekday, dayKey(new Date())));
   const plan = useQuery(planQuery);
   const units = useQuery(unitsQuery);
   const error = plan.error ?? units.error;
+  const { date } = params;
+  const race = plan.data && date ? racePlanOn(plan.data, date) : null;
+  // The editor keeps the source it opened with, so a refresh behind it changes nothing in it.
+  const source = !plan.data ? null : !date ? weekdaySource(plan.data, weekday) : race && date >= dayKey(new Date()) ? dateSource(race, date) : null;
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.container}>
         {/* Data first: once loaded, a refresh that fails must not replace a form being filled in. */}
-        {plan.data && units.data ? (
-          <DayEditor weekday={weekday} plan={plan.data} units={units.data} />
+        {source && units.data ? (
+          <DayEditor source={source} units={units.data} />
         ) : (
           <>
             <Header onClose={() => router.back()} />
             <View style={styles.content}>
-              <ThemedText type="subtitle">{WEEKDAY_NAMES[weekday - 1]}</ThemedText>
-              {error ? (
+              {date ? null : <ThemedText type="subtitle">{WEEKDAY_NAMES[weekday - 1]}</ThemedText>}
+              {plan.data && date && !source ? (
+                <ThemedText>This day can&apos;t be changed: it is past, or no dated plan has it.</ThemedText>
+              ) : error ? (
                 <>
                   <ThemedText themeColor="danger">{error.message}</ThemedText>
                   <Button
@@ -92,15 +138,14 @@ const FIRST_KINDS: SessionKind[] = ['workout', 'run', 'activity', 'rest'];
 const SECOND_KINDS: SessionKind[] = ['workout', 'run', 'activity'];
 
 type EditorProps = {
-  weekday: number;
-  /** The plan as it is now. It fills in the form once, when the form opens; a later refresh leaves the form alone. */
-  plan: TrainingPlan;
+  /** The day as it is now. It fills in the form once, when the form opens; a later refresh leaves the form alone. */
+  source: Source;
   units: Units;
 };
 
-function DayEditor({ weekday, plan, units }: EditorProps) {
+function DayEditor({ source, units }: EditorProps) {
   const queryClient = useQueryClient();
-  const [opened] = useState<PlanDayForm>(() => formFromSessions(currentWeek(plan)[weekday - 1]));
+  const [opened] = useState<PlanDayForm>(() => formFromSessions(source.sessions, source.dated));
   const [form, setForm] = useState(opened);
   const changed = JSON.stringify(form) !== JSON.stringify(opened);
   /** The kinds for a second session are showing. */
@@ -112,12 +157,12 @@ function DayEditor({ weekday, plan, units }: EditorProps) {
   // Set synchronously on tap, so a quick double tap saves once.
   const saving = useRef(false);
   const save = useMutation({
-    mutationFn: (version: PlanVersion) => savePlan(version),
-    onSuccess: (_, version) => {
+    mutationFn: (sessions: PlanSession[]) => source.save(sessions),
+    onSuccess: (_, sessions) => {
       // In the cache at once, so the week and today's cards never show the old plan, then refreshed.
       queryClient.setQueryData<TrainingPlan>(
         planQuery.queryKey,
-        (current) => current && { ...current, versions: versionsAfterSave(current.versions, version) },
+        (current) => current && source.apply(current, sessions),
       );
       void queryClient.invalidateQueries({ queryKey: planQuery.queryKey });
     },
@@ -136,7 +181,7 @@ function DayEditor({ weekday, plan, units }: EditorProps) {
     change((current) => current.map((session) => (session.key === key ? update(session) : session)));
 
   function add(kind: SessionKind) {
-    const session = newSession(kind, newWorkoutKey(), units);
+    const session = newSession(kind, newWorkoutKey(), units, source.dated);
     // Checked again on the form as it is then: a quick double tap must not go past two, or put anything beside rest.
     change((current) => {
       const fits = kind === 'rest' ? current.length === 0 : current.length < PLAN_LIMITS.sessionsPerDay;
@@ -162,9 +207,7 @@ function DayEditor({ weekday, plan, units }: EditorProps) {
     setTriedToSave(true);
     if ('problem' in read) return;
     saving.current = true;
-    // The day is read now, not when the screen last drew, which may have been before midnight.
-    const version = { effective_from: dayKey(new Date()), days: weekWithDay(plan, weekday, read.sessions) };
-    save.mutate(version, { onSuccess: () => router.back() });
+    save.mutate(read.sessions, { onSuccess: () => router.back() });
   }
 
   const close = useCallback(() => {
@@ -203,7 +246,7 @@ function DayEditor({ weekday, plan, units }: EditorProps) {
         // The number pads have no Done key, so a drag closes them.
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets>
-        <ThemedText type="subtitle">{WEEKDAY_NAMES[weekday - 1]}</ThemedText>
+        <ThemedText type="subtitle">{source.title}</ThemedText>
         {form.length > 0 ? (
           <View pointerEvents={locked ? 'none' : 'auto'} style={[styles.sessions, locked ? styles.disabled : null]}>
             {form.map((session) => (

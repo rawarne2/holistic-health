@@ -18,6 +18,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { PlannedExercises } from '@/components/day/planned-exercises';
+import { SessionNotes } from '@/components/day/session-notes';
 import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -148,6 +149,7 @@ function SessionCard({ planned, day, starting, onStart, onChange }: CardProps) {
           </ThemedText>
         ) : null}
       </View>
+      {session.extras ? <SessionNotes extras={session.extras} /> : null}
       {session.kind === 'workout' && session.exercises.length > 0 ? <PlannedExercises exercises={session.exercises} /> : null}
       {moving ? (
         <View style={styles.move}>

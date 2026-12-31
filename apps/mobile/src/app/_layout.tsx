@@ -94,6 +94,8 @@ function RootNavigator() {
         <Stack.Screen name="weight" options={{ presentation: 'modal' }} />
         <Stack.Screen name="weekly-plan" options={{ presentation: 'modal' }} />
         <Stack.Screen name="plan-day" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="race-plan" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="race-plan-new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="ai-consent" options={{ presentation: 'modal' }} />
         <Stack.Screen name="about" options={{ presentation: 'modal' }} />
         <Stack.Screen name="export-data" options={{ presentation: 'modal' }} />

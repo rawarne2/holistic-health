@@ -1,4 +1,4 @@
-import { currentWeek, sessionSummary, weekdayOf, type PlanSession } from '@hh/shared';
+import { currentWeek, racePlanOn, sessionSummary, weekdayOf, weeklyPlanBack, type PlanSession } from '@hh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -8,7 +8,7 @@ import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
-import { dayKey } from '@/lib/day';
+import { dayFromKey, dayKey, dayName } from '@/lib/day';
 import { planQuery } from '@/lib/plan';
 import { WEEKDAY_NAMES } from '@/lib/plan-form';
 import { exerciseNames } from '@/lib/plan-logic';
@@ -17,6 +17,7 @@ import { exerciseNames } from '@/lib/plan-logic';
 export default function WeeklyPlanScreen() {
   const plan = useQuery(planQuery);
   const today = weekdayOf(dayKey(new Date()));
+  const race = plan.data ? racePlanOn(plan.data, dayKey(new Date())) : null;
 
   return (
     <ThemedView style={styles.container}>
@@ -29,12 +30,14 @@ export default function WeeklyPlanScreen() {
         <ScrollView contentContainerStyle={styles.content}>
           <ThemedText type="subtitle">Weekly plan</ThemedText>
           <ThemedText themeColor="textSecondary">
-            Repeats every week. Changes start today; past days keep what was planned.
+            {race
+              ? `Waiting while ${race.name} runs. It is back on ${dayName(dayFromKey(weeklyPlanBack(race)))}, with any changes you make here.`
+              : 'Repeats every week. Changes start today; past days keep what was planned.'}
           </ThemedText>
           {/* Data first: once loaded, a refresh that fails leaves the week on screen. */}
           {plan.data ? (
             currentWeek(plan.data).map((sessions, index) => (
-              <DayRow key={index} weekday={index + 1} sessions={sessions} isToday={index + 1 === today} />
+              <DayRow key={index} weekday={index + 1} sessions={sessions} isToday={!race && index + 1 === today} />
             ))
           ) : plan.isError ? (
             <>

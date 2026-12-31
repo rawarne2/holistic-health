@@ -1,4 +1,4 @@
-import { countMuscles, isActive, isPlanned, isRunning, weekStart } from '@hh/shared';
+import { countMuscles, currentRacePlan, isActive, isPlanned, isRunning, racePlanOn, timeToGo, weeklyPlanBack, weekStart } from '@hh/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef } from 'react';
@@ -17,7 +17,7 @@ import { elapsedText, useWorkoutBarSpace, WorkoutBar } from '@/components/workou
 import { WorkoutRow } from '@/components/workout/workout-row';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { newWorkoutKey, useWorkout } from '@/ctx/workout';
-import { dayKey } from '@/lib/day';
+import { dayFromKey, dayKey, dayName } from '@/lib/day';
 import { planQuery } from '@/lib/plan';
 import { todayText } from '@/lib/plan-form';
 import { recentRunsQuery, RUNS_KEY } from '@/lib/runs';
@@ -101,7 +101,7 @@ export default function TrainScreen() {
               }}
             />
           )}
-          <WeeklyPlanCard />
+          <PlanCardsOnTrain />
 
           <ThemedText type="heading" style={styles.section}>
             This week
@@ -150,23 +150,52 @@ export default function TrainScreen() {
   );
 }
 
-/** Opens the weekly plan, and says what it has for today. */
-function WeeklyPlanCard() {
+/** Opens the weekly plan and the race plan. The one in use says what it has for today; a waiting one says when it is on. */
+function PlanCardsOnTrain() {
   const plan = useQuery(planQuery);
-  const text = plan.data ? todayText(plan.data, dayKey(new Date())) : plan.isError ? plan.error.message : 'Loading…';
+  const today = dayKey(new Date());
+  const race = plan.data ? currentRacePlan(plan.data, today) : null;
+  const running = plan.data ? racePlanOn(plan.data, today) : null;
+  const weekly = running
+    ? `Back on ${dayName(dayFromKey(weeklyPlanBack(running)))}`
+    : plan.data
+      ? todayText(plan.data, today)
+      : plan.isError
+        ? plan.error.message
+        : 'Loading…';
+  const last = race && (race.race_date ?? race.ends_on);
+  const dated = race && last ? `${race.name} · ${timeToGo(today, last)}` : 'Follow a plan with its own dates, up to a race';
+  const waiting = race && !running ? `Starts ${dayName(dayFromKey(race.starts_on))}` : null;
+  return (
+    <>
+      {plan.data ? (
+        <PlanCard
+          title="Race plan"
+          lines={[dated, running ? todayText(plan.data, today) : waiting].filter((line) => line !== null)}
+          onPress={() => router.navigate(race ? '/race-plan' : '/race-plan-new')}
+        />
+      ) : null}
+      <PlanCard title="Weekly plan" lines={[weekly]} isError={!plan.data && plan.isError} onPress={() => router.navigate('/weekly-plan')} />
+    </>
+  );
+}
+
+function PlanCard({ title, lines, isError = false, onPress }: { title: string; lines: string[]; isError?: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Weekly plan, ${text}`}
-      accessibilityHint="Opens your weekly plan"
-      // Not push: a quick double tap would open it twice.
-      onPress={() => router.navigate('/weekly-plan')}
+      accessibilityLabel={[title, ...lines].join(', ')}
+      accessibilityHint={`Opens your ${title.toLowerCase()}`}
+      // Its screen opens with navigate, not push: a quick double tap would open it twice.
+      onPress={onPress}
       style={({ pressed }) => (pressed ? styles.pressed : null)}>
       <ThemedView type="backgroundElement" style={styles.card}>
-        <ThemedText type="heading">Weekly plan</ThemedText>
-        <ThemedText type="small" themeColor={!plan.data && plan.isError ? 'danger' : 'textSecondary'}>
-          {text}
-        </ThemedText>
+        <ThemedText type="heading">{title}</ThemedText>
+        {lines.map((line) => (
+          <ThemedText key={line} type="small" themeColor={isError ? 'danger' : 'textSecondary'}>
+            {line}
+          </ThemedText>
+        ))}
       </ThemedView>
     </Pressable>
   );
