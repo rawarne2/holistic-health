@@ -3,12 +3,11 @@ import {
   COOKED_KIND_INFO,
   COOKED_KINDS,
   micronutrientsPer100,
+  MICRONUTRIENT_DECIMALS,
   per100FromServing,
+  perServing,
   prefillCookedKind,
-  type ExtraPer100,
   type LabelDraft,
-  type MicronutrientAmounts,
-  type Per100,
   type SoldState,
   type StoredCookedKind,
 } from '@hh/shared';
@@ -22,6 +21,7 @@ import { FormField } from '@/components/form-field';
 import { NutrientFields } from '@/components/nutrient-fields';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import type { FoodToEdit, FoodValues } from '@/lib/my-foods';
 import { nutrientTextFrom, readNutrients } from '@/lib/nutrient-form';
 
 /** The form's fields as text, exactly as typed. */
@@ -43,20 +43,6 @@ export type FoodFormText = {
 };
 
 export type FoodFieldKey = Exclude<keyof FoodFormText, 'unit'>;
-
-/** What a valid form saves: the food's identity, its serving, and nutrients per 100 g or ml. */
-export type FoodFormValues = Per100 &
-  ExtraPer100 & {
-    name: string;
-    detail: string | null;
-    brand: string | null;
-    basis_unit: 'g' | 'ml';
-    serving_label: string;
-    serving_amount: number;
-    cooked_kind: StoredCookedKind;
-    /** Per 100 g or ml, like the rest. Empty when none are known. */
-    micronutrients: MicronutrientAmounts;
-  };
 
 const EMPTY: FoodFormText = {
   name: '',
@@ -96,6 +82,37 @@ export function formTextFromLabel(draft: LabelDraft): Partial<FoodFormText> {
   };
 }
 
+/**
+ * Prefills the form from one of your foods, per serving. Each number is one that converts back to exactly what is stored,
+ * so saving it again unchanged changes nothing.
+ */
+export function formFromFood(food: FoodToEdit): Pick<Props, 'initial' | 'micronutrients' | 'cooksLike'> {
+  const amount = food.serving_amount ?? 100;
+  const each = (per100: number | null) => (per100 === null ? '' : String(perServing(per100, amount)));
+  return {
+    initial: {
+      name: food.name,
+      detail: text(food.detail),
+      brand: text(food.brand),
+      servingLabel: food.serving_label ?? `${amount} ${food.basis_unit}`,
+      servingAmount: String(amount),
+      unit: food.basis_unit,
+      kcal: each(food.kcal_per_100),
+      protein: each(food.protein_g_per_100),
+      carbs: each(food.carbs_g_per_100),
+      fat: each(food.fat_g_per_100),
+      satFat: each(food.sat_fat_g_per_100),
+      fiber: each(food.fiber_g_per_100),
+      sugar: each(food.sugar_g_per_100),
+      sodium: each(food.sodium_mg_per_100),
+    },
+    micronutrients: Object.fromEntries(
+      Object.entries(food.micronutrients).map(([key, per100]) => [key, perServing(per100, amount, MICRONUTRIENT_DECIMALS)]),
+    ),
+    cooksLike: food.cooked_kind,
+  };
+}
+
 /** The fields a reviewer should check: required ones the AI left blank, and the name if it found none. */
 export function fieldsToCheck(draft: LabelDraft): FoodFieldKey[] {
   const pairs: [FoodFieldKey, unknown][] = [
@@ -123,7 +140,7 @@ type Props = {
   saveLabel: string;
   saving: boolean;
   error: string | null;
-  onSave: (values: FoodFormValues) => void;
+  onSave: (values: FoodValues) => void;
   /** Extra buttons under Save, such as "Scan a label instead". */
   footer?: ReactNode;
   /**
@@ -133,8 +150,12 @@ type Props = {
   showExamples?: boolean;
   /** What the label reader said about how the food is sold; prefills "Cooks like". */
   soldState?: SoldState | null;
-  /** The vitamins and minerals read from the label, per serving. */
+  /** The vitamins and minerals known at the start, per serving. */
   micronutrients?: LabelDraft['micronutrients'];
+  /** Those were read from a photo of the label just now. */
+  scanned?: boolean;
+  /** What the food was saved with. Without it, "Cooks like" follows the name. */
+  cooksLike?: StoredCookedKind | null;
 };
 
 export function FoodForm({
@@ -149,6 +170,8 @@ export function FoodForm({
   showExamples = true,
   soldState = null,
   micronutrients,
+  scanned = micronutrients !== undefined,
+  cooksLike = null,
 }: Props) {
   const [form, setForm] = useState<FoodFormText>({ ...EMPTY, ...initial });
   const set = (key: keyof FoodFormText) => (value: string) => setForm((current) => ({ ...current, [key]: value }));
@@ -168,7 +191,7 @@ export function FoodForm({
     sodium_mg: optional(form.sodium),
   };
   // "Cooks like" follows the name until you pick one yourself.
-  const [chosenKind, setChosenKind] = useState<StoredCookedKind | null>(null);
+  const [chosenKind, setChosenKind] = useState<StoredCookedKind | null>(cooksLike);
   const kcalPer100 = Number.isFinite(serving) && serving > 0 && Number.isFinite(perServing.kcal) ? (perServing.kcal * 100) / serving : 0;
   const cookedKind = chosenKind ?? prefillCookedKind(soldState, form.name, kcalPer100);
   const numbersValid = Object.values(perServing).every((value) => value === null || (Number.isFinite(value) && value >= 0));
@@ -247,7 +270,7 @@ export function FoodForm({
         value={nutrientText}
         onChange={(key, value) => setNutrientText((current) => ({ ...current, [key]: value }))}
         problems={nutrients.problems}
-        scanned={micronutrients !== undefined}
+        scanned={scanned}
       />
 
       <View style={styles.field}>

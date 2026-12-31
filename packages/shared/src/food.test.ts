@@ -4,8 +4,11 @@ import {
   caloriesLookOff,
   defaultPortion,
   mealTypeForHour,
+  micronutrientsPer100,
+  MICRONUTRIENT_DECIMALS,
   nutrientsFor,
   per100FromServing,
+  perServing,
   sumNutrients,
   type Food,
 } from "./index";
@@ -109,5 +112,38 @@ describe("mealTypeForHour", () => {
     [2, "snack"],
   ])("hour %i is %s", (hour, meal) => {
     expect(mealTypeForHour(hour)).toBe(meal);
+  });
+});
+
+describe("perServing", () => {
+  const typed = [0, 0.1, 0.5, 1, 1.3, 2.75, 8, 12.5, 33, 120, 199.9, 2400];
+  const servings = [0.5, 1, 3, 15, 28, 28.35, 30, 40, 55, 170, 236.6, 240, 500, 1000];
+
+  it("gives back what was typed on a label", () => {
+    // 8 g in 30 g is stored as 26.67 per 100, which is 8.001 in 30 g.
+    expect(perServing(26.67, 30)).toBe(8);
+    expect(perServing(0, 30)).toBe(0);
+    expect(perServing(42.86, 28)).toBe(12);
+  });
+
+  it("converts back to exactly the stored number, so saving again changes nothing", () => {
+    for (const serving of servings) {
+      for (const amount of typed) {
+        const stored = per100FromServing({ kcal: amount, protein_g: 0, carbs_g: 0, fat_g: 0, sodium_mg: amount }, serving);
+        const again = perServing(stored.kcal_per_100, serving);
+        const resaved = per100FromServing({ kcal: again, protein_g: 0, carbs_g: 0, fat_g: 0, sodium_mg: again }, serving);
+        expect(resaved, `${amount} in ${serving}`).toEqual(stored);
+      }
+    }
+  });
+
+  it("does the same for vitamins and minerals, which keep three decimals", () => {
+    for (const serving of servings) {
+      for (const amount of [...typed, 0.012, 0.6]) {
+        const stored = micronutrientsPer100({ iron_mg: amount }, serving);
+        const again = perServing(stored.iron_mg!, serving, MICRONUTRIENT_DECIMALS);
+        expect(micronutrientsPer100({ iron_mg: again }, serving), `${amount} in ${serving}`).toEqual(stored);
+      }
+    }
   });
 });

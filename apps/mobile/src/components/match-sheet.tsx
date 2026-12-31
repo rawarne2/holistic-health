@@ -34,7 +34,7 @@ function MatchSheetBody({ item, onClose, onPick }: { item: TrayItem } & Omit<Pro
   const [error, setError] = useState<string | null>(null);
   const term = useDebounced(query.trim(), 250);
   const results = useQuery({
-    queryKey: ['match-search', term],
+    queryKey: ['foods', 'match-search', term],
     queryFn: () => searchFoods(term),
     enabled: term.length >= 2,
   });

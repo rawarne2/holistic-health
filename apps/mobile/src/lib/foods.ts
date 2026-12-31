@@ -3,11 +3,8 @@ import {
   FoodSchema,
   isStoreBarcode,
   PortionSchema,
-  type ExtraPer100,
   type Food,
-  type Per100,
   type Portion,
-  type StoredCookedKind,
 } from '@hh/shared';
 import { z } from 'zod';
 
@@ -47,16 +44,23 @@ export async function foodPortions(foodId: string): Promise<Portion[]> {
   return PortionSchema.array().parse(data);
 }
 
-const BARCODE_FOOD_COLUMNS =
+/** What a food is, for reading `foods` itself rather than through a function. */
+export const FOOD_COLUMNS =
   'id, owner_id, name, detail, brand, source, basis_unit, kcal_per_100, protein_g_per_100, carbs_g_per_100, fat_g_per_100, serving_label, serving_amount, label_photo_path, cooked_kind';
 
-const BarcodeFoodRowSchema = FoodSchema.omit({ is_mine: true, times_logged: true, last_logged_at: true }).extend({
+const FoodRowSchema = FoodSchema.omit({ is_mine: true, times_logged: true, last_logged_at: true }).extend({
   owner_id: z.string().nullable(),
 });
 
+/** A row of FOOD_COLUMNS as a food. How often it was logged is not in it. */
+export function foodFromRow(row: unknown): Food {
+  const { owner_id, ...food } = FoodRowSchema.parse(row);
+  return { ...food, is_mine: owner_id !== null, times_logged: 0, last_logged_at: null };
+}
+
 /** The food with this (normalized) barcode that you can see: your own first, newest first, then a shared one. */
 export async function foodByBarcode(code: string): Promise<Food | null> {
-  let query = supabase.from('foods').select(BARCODE_FOOD_COLUMNS).eq('barcode', code);
+  let query = supabase.from('foods').select(FOOD_COLUMNS).eq('barcode', code);
   // A store's own code means a different product in each store: only your own food counts.
   if (isStoreBarcode(code)) query = query.not('owner_id', 'is', null);
   const { data, error } = await query
@@ -64,10 +68,7 @@ export async function foodByBarcode(code: string): Promise<Food | null> {
     .order('created_at', { ascending: false })
     .limit(1);
   if (error) throw new Error(error.message);
-  const rows = BarcodeFoodRowSchema.array().parse(data);
-  if (rows.length === 0) return null;
-  const { owner_id, ...food } = rows[0];
-  return { ...food, is_mine: owner_id !== null, times_logged: 0, last_logged_at: null };
+  return data.length > 0 ? foodFromRow(data[0]) : null;
 }
 
 const LookupReplySchema = z.object({ status: z.enum(['found', 'not_found', 'unavailable']) });
@@ -95,61 +96,11 @@ export async function findFoodByBarcode(code: string): Promise<BarcodeOutcome> {
   return saved ? { status: 'found', food: saved } : { status: 'unavailable' };
 }
 
-export type NewFood = Per100 &
-  ExtraPer100 & {
-    source: 'manual' | 'label';
-    name: string;
-    detail: string | null;
-    brand: string | null;
-    basis_unit: 'g' | 'ml';
-    serving_label: string;
-    serving_amount: number;
-    cooked_kind: StoredCookedKind;
-    barcode?: string | null;
-  };
-
 export async function signedInUserId(): Promise<string> {
   const { data } = await supabase.auth.getSession();
   const userId = data.session?.user.id;
   if (!userId) throw new Error('Please sign in again.');
   return userId;
-}
-
-/** Creates a food that belongs to the signed-in user, with its serving as a named portion. */
-export async function createFood(input: NewFood): Promise<Food> {
-  const userId = await signedInUserId();
-
-  const { data, error } = await supabase
-    .from('foods')
-    .insert({ ...input, owner_id: userId })
-    .select('id')
-    .single();
-  if (error) throw new Error(error.message);
-
-  const { error: portionError } = await supabase
-    .from('food_portions')
-    .insert({ food_id: data.id, label: input.serving_label, amount: input.serving_amount });
-  if (portionError) throw new Error(portionError.message);
-
-  return {
-    id: data.id,
-    name: input.name,
-    detail: input.detail,
-    brand: input.brand,
-    source: input.source,
-    basis_unit: input.basis_unit,
-    kcal_per_100: input.kcal_per_100,
-    protein_g_per_100: input.protein_g_per_100,
-    carbs_g_per_100: input.carbs_g_per_100,
-    fat_g_per_100: input.fat_g_per_100,
-    serving_label: input.serving_label,
-    serving_amount: input.serving_amount,
-    label_photo_path: null,
-    cooked_kind: input.cooked_kind,
-    is_mine: true,
-    times_logged: 0,
-    last_logged_at: null,
-  };
 }
 
 /**
@@ -168,6 +119,16 @@ export async function saveLabelPhoto(foodId: string, jpegBase64: string): Promis
   const { error } = await supabase.from('foods').update({ label_photo_path: path }).eq('id', foodId);
   if (error) throw new Error(error.message);
   return path;
+}
+
+/** Deletes a label photo. False when it could not be, so it is still stored. One that is already gone counts as deleted. */
+export async function removeLabelPhoto(path: string): Promise<boolean> {
+  try {
+    const { error } = await supabase.storage.from(LABEL_BUCKET).remove([path]);
+    return !error;
+  } catch {
+    return false;
+  }
 }
 
 /** Short-lived links to label photos, keyed by their storage path. */

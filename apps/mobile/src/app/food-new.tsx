@@ -5,17 +5,17 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { FoodForm, type FoodFormValues } from '@/components/food-form';
+import { FoodForm } from '@/components/food-form';
 import { PortionSheet } from '@/components/portion-sheet';
 import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTray } from '@/ctx/tray';
-import { createFoodWithNutrients } from '@/lib/food-nutrients';
+import { createFood, type FoodValues } from '@/lib/my-foods';
 import { notKeptText } from '@/lib/nutrient-form';
 
-type Saved = Awaited<ReturnType<typeof createFoodWithNutrients>>;
+type Saved = Awaited<ReturnType<typeof createFood>>;
 
 export default function NewFoodScreen() {
   const queryClient = useQueryClient();
@@ -23,7 +23,7 @@ export default function NewFoodScreen() {
   const [created, setCreated] = useState<Saved | null>(null);
 
   const save = useMutation({
-    mutationFn: (values: FoodFormValues) => createFoodWithNutrients({ ...values, source: 'manual' }),
+    mutationFn: (values: FoodValues) => createFood({ ...values, source: 'manual' }),
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: ['foods'] });
       setCreated(saved);

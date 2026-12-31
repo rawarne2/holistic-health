@@ -69,9 +69,11 @@ export type MicronutrientAmounts = Partial<Record<StoredMicronutrientKey, number
 /** Micrograms in each unit. */
 export const MICROGRAMS = { g: 1e6, mg: 1e3, mcg: 1 } as const;
 
+/** How many are kept of an amount per 100: some are fractions of a milligram. */
+export const MICRONUTRIENT_DECIMALS = 3;
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
 
-/** What a label states per serving, per 100 g or ml. Three decimals, since some are fractions of a milligram. */
+/** What a label states per serving, per 100 g or ml. */
 export function micronutrientsPer100(perServing: MicronutrientAmounts, servingAmount: number): MicronutrientAmounts {
   const factor = per100Factor(servingAmount);
   return Object.fromEntries(Object.entries(perServing).map(([key, amount]) => [key, round3(amount * factor)]));

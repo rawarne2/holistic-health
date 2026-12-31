@@ -75,6 +75,7 @@ function RootNavigator() {
         <Stack.Screen name="profile" options={{ presentation: 'modal' }} />
         <Stack.Screen name="capture" options={{ presentation: 'modal' }} />
         <Stack.Screen name="food-new" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="my-foods" options={{ presentation: 'modal' }} />
         <Stack.Screen name="label-scan" options={{ presentation: 'modal' }} />
         <Stack.Screen name="tray" options={{ presentation: 'modal' }} />
         <Stack.Screen name="scan-packaging" options={{ presentation: 'modal' }} />

@@ -12,16 +12,18 @@ type Props = {
   onPress: () => void;
   /** A label photo to show beside the food, if it has one. */
   thumbnailUri?: string;
-  /** Shown under the name in place of "Mine" or "Logged before", e.g. "Estimated". */
+  /** Shown under the name in place of "Mine" or "Logged before", e.g. "Estimated". Empty for none. */
   tag?: string;
   /** Whether a food logged before says so. Off in Recents, where every food was. */
   showLoggedBefore?: boolean;
+  /** What a tap does, for VoiceOver. */
+  hint?: string;
   /** Its place in a list drawn as one card (`groupedRow`). A card of its own without it. */
   shape?: ViewStyle;
 };
 
-/** One food in a search or My foods list: what it is, and calories for a typical amount. */
-export function FoodRow({ food, onPress, thumbnailUri, tag: tagOverride, showLoggedBefore = true, shape }: Props) {
+/** One food in a search or Your foods list: what it is, and calories for a typical amount. */
+export function FoodRow({ food, onPress, thumbnailUri, tag: tagOverride, showLoggedBefore = true, hint = 'Choose how much to add', shape }: Props) {
   const largeText = useLargeText();
   const amount = food.serving_amount ?? 100;
   const amountLabel = food.serving_label ?? `100 ${food.basis_unit}`;
@@ -32,7 +34,7 @@ export function FoodRow({ food, onPress, thumbnailUri, tag: tagOverride, showLog
   const spoken = [food.name, food.detail, food.brand, `${kcal} calories per ${amountLabel}`, tag].filter(Boolean).join(', ');
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Choose how much to add" onPress={onPress}>
+    <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={hint} onPress={onPress}>
       {({ pressed }) => (
         <ThemedView
           type={pressed ? 'backgroundSelected' : 'backgroundElement'}
